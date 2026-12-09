@@ -50,6 +50,7 @@ public sealed class StudioWindow : Window
     private readonly List<Control> locked = [];
     private readonly Button cancel = new() { Content = "Cancelar operação", IsEnabled = false };
     private CancellationTokenSource? operation;
+    private readonly YouTubePanel youtube = new();
 
     public StudioWindow()
     {
@@ -71,7 +72,10 @@ public sealed class StudioWindow : Window
             if (list.SelectedItem is LessonRow row) { editTitle.Text = row.Lesson.Titulo; editModule.Text = row.Lesson.Modulo; }
         };
         cancel.Click += (_, _) => operation?.Cancel();
-        Closing += (_, e) => { if (operation != null) { e.Cancel = true; operation.Cancel(); status.Text = "Cancelando. Feche após a conclusão."; } };
+        Closing += (_, e) => { if (operation != null) { e.Cancel = true; operation.Cancel(); status.Text = "Cancelando. Feche após a conclusão."; } else if(!Program.VerifyUi&&!youtube.SaveForClose())e.Cancel=true; };
+        youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
+        youtube.Course=CourseName;youtube.Ffmpeg=()=>ffmpeg.Text;
+        if(!Program.VerifyUi)Opened+=(_,_)=>youtube.InitializePersistence();
         var config = new StackPanel { Spacing = 6, Children = {
             Pair(course,module), Pair(root, ActionButton("Procurar pasta", PickFolder)),
             direct, Pair(downloader,ffmpeg), Pair(Labeled("Downloads simultâneos",concurrency),Labeled("Saída",compilation))
@@ -100,7 +104,7 @@ public sealed class StudioWindow : Window
                 new TextBlock { Text = "Prévia Linux: exporte TXT ou JSON pela extensão e importe manualmente na biblioteca. Native Messaging seguro ainda não foi migrado.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 ActionButton("Importar lista da extensão", ImportFile)
             }}},
-            new TabItem { Header = "YouTube Studio", Content = new TextBlock { Margin = new Thickness(18), TextWrapping = Avalonia.Media.TextWrapping.Wrap, Text = "Integração OAuth em migração. Nesta prévia nenhum token é armazenado e nenhum vídeo é enviado ao YouTube. Utilize a versão Windows para as funcionalidades já validadas." }}
+            new TabItem { Header = "YouTube Studio", Content = youtube }
         }};
         var header = new DockPanel { Margin = new Thickness(14), LastChildFill = true };
         var theme = new Button { Content = "Alternar tema" };
@@ -246,6 +250,7 @@ public sealed class StudioWindow : Window
         rows[0].Update("Concluído",100);Refresh();
         if(totalProgress.Value!=50)throw new InvalidOperationException("Progresso geral incorreto.");
         if(Application.Current is { } app)app.RequestedThemeVariant=ThemeVariant.Light;
-        Console.WriteLine("PASS: Avalonia UI import, progress and theme");
+        youtube.VerifyPersistence();youtube.VerifyPlaylistUi();youtube.VerifyUploadUi();
+        Console.WriteLine("PASS: Avalonia UI import, progress, theme, encrypted persistence and upload states");
     }
 }
