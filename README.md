@@ -3,6 +3,8 @@
 Adaptação local do N_m3u8DL-RE GUI para organização de aulas, com interface PT-BR em .NET 10 / WPF e importação TXT, CSV e JSON. A nova aplicação não exige Python.
 
 - [Guia completo em português](docs/COURSE-STUDIO.md)
+- [Versão portátil Windows x64: como baixar](docs/PORTABLE.md)
+- [GitHub Actions - downloads compilados](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml)
 - Solução: CourseDownloader.sln
 - Executar: `dotnet run --project src/CourseDownloader.Desktop`
 - Testar: `dotnet run --project tests/CourseDownloader.SmokeTests`

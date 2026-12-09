@@ -25,7 +25,7 @@ Os links devem ser HTTP(S) terminados em .m3u8 no caminho; parâmetros de consul
 ## Download
 1. Importe o arquivo ou copie as linhas e clique em Colar links e títulos.
 2. Edite curso, módulo, ordem, título e destino.
-3. Confirme autorização. Escolha 1 download para execução estritamente sequencial; 2–4 permitem paralelismo.
+3. Confirme autorização. Escolha 1 download para execução estritamente sequencial; 2 ou mais permitem paralelismo.
 4. Clique em Baixar / tentar novamente. Os nomes são prefixados por 001, 002 etc. Arquivos concluídos são ignorados na próxima execução por caminho; confira os títulos antes de reexecutar.
 5. Cancelar encerra os processos iniciados pela aplicação. Arquivos parciais permanecem em .incompletos. Retomar fragmentos depende do motor; não há garantia de retomada.
 6. Exportar JSON grava a lista para futuras sessões.
@@ -34,10 +34,12 @@ Os links devem ser HTTP(S) terminados em .m3u8 no caminho; parâmetros de consul
 scripts/exportar-titulos.js coleta apenas títulos visíveis por seletor CSS informado pelo usuário e associa links de download autorizados fornecidos manualmente, na mesma ordem. Execute somente se permitido pela política local. Não captura automaticamente tráfego ou links protegidos. O arquivo curso.json resultante pode ser importado na interface.
 
 ## Limitações
-A nova interface não utiliza o programa WPF original como janela principal: o código original foi preservado para rastreabilidade e a lógica BatchInputParser foi reutilizada. O histórico persistente, extensão própria, progresso por fragmento, integração com YouTube e publicação self-contained ainda não fazem parte desta versão. Arquivos existentes são identificados pelo caminho, não pelo hash. O motor original e FFmpeg possuem suas próprias licenças; confira-as antes de redistribuir. Não publique materiais de terceiros sem autorização.
+A nova interface não utiliza o programa WPF original como janela principal: o código original foi preservado para rastreabilidade e a lógica BatchInputParser foi reutilizada. O histórico persistente, extensão própria, progresso por fragmento, integração com YouTube ainda não fazem parte desta versão. Arquivos existentes são identificados pelo caminho, não pelo hash. O motor original e FFmpeg possuem suas próprias licenças; confira-as antes de redistribuir. Não publique materiais de terceiros sem autorização.
 
 ## Aparência
 Use o switch arredondado de tema no cabeçalho (lua e indicador roxo no modo escuro; sol e indicador cinza no modo claro) para alternar sem reiniciar. O texto indica o tema de destino: Tema claro no modo escuro e Tema escuro no modo claro. A preferência fica em %LOCALAPPDATA%\CourseDownloaderStudio\theme.txt; a instalação começa no tema claro. A interface usa o tema Fluent do WPF e recursos dinâmicos para a paleta do aplicativo. Os diálogos nativos seguem o comportamento do Windows.
 ## Fila dinamica de downloads
 O seletor aceita qualquer numero inteiro positivo ou Ilimitado (sem teto de tarefas imposto pelo aplicativo). O padrao e 2; acima de 8 e no modo ilimitado ha confirmacao de risco. A fila libera uma vaga assim que uma aula termina; os nomes numerados preservam a ordem original. Cada motor usa 4 threads por aula. O limite opcional em Mbps e por download, nao global. As novas tentativas sao configuraveis de 0 a 3, com espera crescente.
 Selecione uma aula e use Pausar aula ou Retomar aula. Pausar encerra o processo daquela aula e conserva os fragmentos existentes; retomar reinicia o motor e o reaproveitamento dos fragmentos depende dele. Cancelar encerra a fila inteira. A telemetria usa a saida do motor: quando nao houver dados, mostra um traco; a estimativa agregada considera apenas downloads ativos e nao a fila inteira. O progresso individual pode refletir a faixa de audio ou video atualmente reportada, nao uma estimativa exata de todo o arquivo. O modo ilimitado nao remove cotas ou limites do servidor, da rede, do sistema ou do dispositivo.
+## Versão portátil
+Consulte [PORTABLE.md](PORTABLE.md) para baixar a publicação self-contained Windows x64 gerada no GitHub Actions.

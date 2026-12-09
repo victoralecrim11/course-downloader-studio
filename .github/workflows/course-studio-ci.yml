@@ -4,16 +4,32 @@ on:
     branches: [main, 'feature/**']
   pull_request:
     branches: [main]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet build CourseDownloader.sln -c Release --nologo
-      - run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
+      - name: Build
+        run: dotnet build CourseDownloader.sln -c Release --nologo
+      - name: Smoke tests
+        run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
+      - name: Publish portable Windows x64
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: ./scripts/publish-portable.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-win-x64"
+      - name: Upload portable ZIP
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-win-x64
+          path: ${{ runner.temp }}/CourseDownloaderStudio-win-x64/
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 6
