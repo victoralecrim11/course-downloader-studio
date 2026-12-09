@@ -17,6 +17,7 @@ function render(){
   for(const [label,delta] of [["↑",-1],["↓",1]]){const b=document.createElement("button");b.textContent=label;b.disabled=i+delta<0||i+delta>=items.length;b.onclick=()=>move(x.url,delta);a.append(b);}
   const b=document.createElement("button");b.textContent="Remover";b.onclick=()=>remove(x.url);a.append(b);root.append(a);
  });
+ $("scope").textContent=session?.active ? "Origens permitidas nesta sessão: "+session.origins.join(", ") : "";
  message((session?.active?"Monitoramento ativo":"Monitoramento pausado")+" · "+items.length+" playlists registradas. Revise possíveis variantes do mesmo vídeo.");
 }
 async function mutate(action,fields={}){const result=await chrome.runtime.sendMessage({action,...fields});if(!result?.ok)throw Error("Não foi possível alterar a lista.");await refresh();}
@@ -27,7 +28,7 @@ async function start(){
  if(!$("authorized").checked)throw Error("Confirme a autorização.");
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});const page=new URL(tab.url);
  if(!/^https?:$/.test(page.protocol))throw Error("Abra uma página HTTP(S).");
- const origins=[page.origin];if($("origin").value.trim()){const extra=new URL($("origin").value.trim());if(!/^https?:$/.test(extra.protocol)||extra.username||extra.password)throw Error("Origem inválida.");origins.push(extra.origin);}
+ const origins=[page.origin];for(const raw of $("origin").value.split(/[;,\s]+/).filter(Boolean)){const extra=new URL(raw);if(!/^https?:$/.test(extra.protocol)||extra.username||extra.password)throw Error("Origem inválida.");origins.push(extra.origin);}
  const granted=await chrome.permissions.request({origins:[...new Set(origins)].map(o=>o+"/*")});if(!granted)throw Error("Permissão não concedida.");
  await saveSettings();await mutate("session",{value:{active:true,tabId:tab.id,pageOrigin:page.origin,origins,module:settings.module,auto:settings.auto,moduleSelector:settings.moduleSelector}});await refresh();render();
 }
@@ -38,5 +39,19 @@ function bind(id,fn){$(id).onclick=()=>Promise.resolve().then(fn).catch(e=>messa
 bind("start",start);bind("stop",stop);bind("clear",async()=>{if(confirm("Limpar os registros desta sessão?")){await mutate("clear");render();}});
 bind("txt",async()=>{const m=await manifest();exportFile(m.aulas.map(a=>a.titulo.replace(/[\r\n|]/g," ")+" | "+a.url).join("\n"),"aulas.txt","text/plain");message("TXT exportado. Módulos individuais só são preservados em JSON.");});
 bind("json",async()=>{exportFile(JSON.stringify(await manifest(),null,2),"aulas.json","application/json");message("JSON preparado.");});
-bind("send",async()=>{const result=await chrome.runtime.sendNativeMessage("com.coursestudio.capture",{type:"import",manifest:await manifest()});if(!result?.ok)throw Error("Host não aceitou a lista. Exporte JSON.");message("Lista enviada. Abra a aba Extensão do Studio e atualize a caixa de entrada.");});
+bind("send",async()=>{const result=await chrome.runtime.sendNativeMessage("com.coursestudio.capture",{type:"import",manifest:await manifest()});if(!result?.ok)throw Error(result?.error||"Host não aceitou a lista. Exporte JSON.");message("Lista enviada. Abra a aba Extensão do Studio e atualize a caixa de entrada.");});
 (async()=>{await refresh();for(const k of ["course","module","origin","moduleSelector"])$(k).value=settings[k]||"";$("auto").checked=settings.auto!==false;render();})();
+
+$("ping").onclick=async()=>{
+ const status=$("connection");
+ status.textContent="Testando host...";
+ try{
+  const r=await chrome.runtime.sendNativeMessage("com.coursestudio.capture",{type:"ping"});
+  status.textContent=r?.ok&&r.protocol===1?"Studio conectado (protocolo 1).":"Host sem suporte a teste de conexão. Atualize o Studio.";
+ }catch(e){status.textContent="Falha de conexão: "+e.message;}
+};
+chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area!=="session"||(!changes.items&&!changes.session))return;
+ if(document.activeElement && $("items").contains(document.activeElement))return;
+ refresh().then(render).catch(e=>message(e.message));
+});

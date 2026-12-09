@@ -16,6 +16,7 @@ internal static class NativeInbox
     public static void Run(Stream input, Stream output, string? testFolder = null)
     {
         bool ok = false;
+        string? error = null;
         try
         {
             var header = new byte[4];
@@ -25,7 +26,9 @@ internal static class NativeInbox
             byte[] bytes = new byte[length];
             input.ReadExactly(bytes);
             using var document = JsonDocument.Parse(bytes);
-            if (document.RootElement.GetProperty("type").GetString() != "import") throw new InvalidDataException();
+            var type = document.RootElement.GetProperty("type").GetString();
+            if (type == "ping") { WriteResponse(output, true, null); return; }
+            if (type != "import") throw new InvalidDataException();
             var manifest = document.RootElement.GetProperty("manifest").Deserialize<CourseManifest>(Options) ?? throw new InvalidDataException();
             if (manifest.Aulas is not { Count: > 0 and <= 500 }) throw new InvalidDataException();
             manifest = CourseManifest.Validate(manifest);
@@ -38,8 +41,12 @@ internal static class NativeInbox
             File.Move(path + ".tmp", path);
             ok = true;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or FormatException or InvalidOperationException or KeyNotFoundException or ArgumentException) { }
-        var response = JsonSerializer.SerializeToUtf8Bytes(new { ok });
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or FormatException or InvalidOperationException or KeyNotFoundException or ArgumentException) { error = "Mensagem inválida, caixa cheia ou acesso indisponível."; }
+        WriteResponse(output, ok, error);
+    }
+    private static void WriteResponse(Stream output, bool ok, string? error)
+    {
+        var response = JsonSerializer.SerializeToUtf8Bytes(new { ok, protocol = 1, error });
         var size = new byte[4];
         BinaryPrimitives.WriteInt32LittleEndian(size, response.Length);
         output.Write(size); output.Write(response); output.Flush();

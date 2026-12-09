@@ -390,6 +390,20 @@ public partial class MainWindow : Window
             var received = NativeInbox.Read(inboxFolder);
             if (received.Count != 1 || received[0].Manifest.Aulas[1].Modulo != "Módulo B")
                 throw new InvalidOperationException("Native message module preservation failed.");
+            using (var pingInput = new MemoryStream())
+            using (var pingOutput = new MemoryStream())
+            {
+                var pingBytes = System.Text.Encoding.UTF8.GetBytes("{\"type\":\"ping\"}");
+                using (var writer = new BinaryWriter(pingInput, System.Text.Encoding.UTF8, true)) { writer.Write(pingBytes.Length); writer.Write(pingBytes); }
+                pingInput.Position = 0;
+                NativeInbox.Run(pingInput,pingOutput,inboxFolder);
+                using var ping = System.Text.Json.JsonDocument.Parse(pingOutput.ToArray().AsMemory(4));
+                if (!ping.RootElement.GetProperty("ok").GetBoolean() || ping.RootElement.GetProperty("protocol").GetInt32() != 1)
+                    throw new InvalidOperationException("Native ping failed.");
+                if (NativeInbox.Read(inboxFolder).Count != 1) throw new InvalidOperationException("Ping changed inbox.");
+            }
+            CapturePanel.UpdateInbox(received,true);
+            CapturePanel.UpdateInbox([],true);
             NativeInbox.Remove(received[0]);
             if (NativeInbox.Read(inboxFolder).Count != 0) throw new InvalidOperationException("Inbox removal failed.");
             StudioTabs.SelectedIndex = 1; UpdateLayout();
