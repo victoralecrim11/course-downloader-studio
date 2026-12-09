@@ -145,7 +145,8 @@ public partial class MainWindow : Window
             if (string.IsNullOrWhiteSpace(Destination.Text)) throw new FormatException("Informe a pasta de destino.");
             var manifest = Current();
             var path = manifest.Destination(Path.GetFullPath(Destination.Text));
-            var engine = new DownloadEngine(Path.Combine(AppContext.BaseDirectory, "N_m3u8DL-RE.exe"), Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe"));
+            var paths = EnginePaths.Resolve();
+            var engine = new DownloadEngine(paths.Downloader, paths.FFmpeg);
             var selected = rows.ToDictionary(r => r.Ordem);
             var text = Concurrency.Text.Trim();
             int? limit = null;

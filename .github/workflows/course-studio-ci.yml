@@ -10,7 +10,7 @@ permissions:
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -20,16 +20,16 @@ jobs:
         run: dotnet build CourseDownloader.sln -c Release --nologo
       - name: Smoke tests
         run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
-      - name: Publish portable Windows x64
+      - name: Publish and verify single executable
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
-        run: ./scripts/publish-portable.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-win-x64"
-      - name: Upload portable ZIP
+        run: ./scripts/publish-single-file.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-single-file"
+      - name: Upload single EXE
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-win-x64
-          path: ${{ runner.temp }}/CourseDownloaderStudio-win-x64/
+          name: CourseDownloaderStudio-single-file-win-x64
+          path: ${{ runner.temp }}/CourseDownloaderStudio-single-file/CourseDownloaderStudio.exe
           if-no-files-found: error
           retention-days: 30
-          compression-level: 6
+          compression-level: 0

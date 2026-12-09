@@ -9,9 +9,23 @@
     <Version>1.0.0</Version>
     <Product>Course Downloader Studio</Product>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\CourseDownloader.Core\CourseDownloader.Core.csproj"/>
+    <EmbeddedResource Include="..\..\LICENSE" LogicalName="CourseStudio.Notices.LICENSE.txt"/>
+    <EmbeddedResource Include="..\..\docs\THIRD-PARTY.md" LogicalName="CourseStudio.Notices.THIRD-PARTY.md"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishSingleFile)' != 'true'">
     <None Include="..\..\N_m3u8DL-RE.exe" Link="N_m3u8DL-RE.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
     <None Include="..\..\ffmpeg.exe" Link="ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <EmbeddedResource Include="..\..\N_m3u8DL-RE.exe" LogicalName="CourseStudio.Tools.N_m3u8DL-RE.exe"/>
+    <EmbeddedResource Include="..\..\ffmpeg.exe" LogicalName="CourseStudio.Tools.ffmpeg.exe"/>
   </ItemGroup>
 </Project>

@@ -1,20 +1,22 @@
 # Course Downloader Studio - Windows x64 portátil
 
-## Baixar e executar
+## Versão em um único EXE (recomendada)
 1. Abra https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml
 2. Selecione uma execução bem-sucedida da branch main.
-3. Em Artifacts, baixe CourseDownloaderStudio-win-x64. O GitHub entrega um ZIP (login pode ser necessário).
-4. Extraia todo o ZIP para uma pasta e execute CourseDownloaderStudio.exe. Mantenha os demais arquivos ao lado do executável.
+3. Em Artifacts, baixe CourseDownloaderStudio-single-file-win-x64. O GitHub Actions entrega um ZIP contendo apenas CourseDownloaderStudio.exe (login pode ser necessário).
+4. Extraia o EXE e execute. Não há DLLs ou motores separados para copiar.
 5. Use apenas em dispositivos autorizados e para conteúdos cujo download seja permitido.
 
-A publicação self-contained inclui o runtime .NET 10 para Windows x64, portanto não exige SDK nem instalação separada do runtime. Não é um instalador nem um EXE único: o pacote usa os arquivos auxiliares do WPF, N_m3u8DL-RE e FFmpeg. A preferência de tema continua em %LOCALAPPDATA%/CourseDownloaderStudio/theme.txt. O pacote não requer Python.
+A publicação self-contained e single-file inclui o runtime .NET 10 para Windows x64, o N_m3u8DL-RE e o FFmpeg. O .NET extrai bibliotecas nativas durante a execução. Ao iniciar um download, o aplicativo extrai e verifica os motores em %LOCALAPPDATA%/CourseDownloaderStudio/tools/<hash>/, reutilizando arquivos íntegros. A preferência de tema permanece em %LOCALAPPDATA%/CourseDownloaderStudio/theme.txt. Não exige SDK, Python ou instalação separada do runtime. O arquivo não altera permissões do Windows; a extração e a execução dos motores dependem das políticas do dispositivo. O espaço em disco usado após executar será maior que o tamanho do EXE.
 
-## Atualizações
-Cada push na main gera um novo artefato depois de passar nos testes. Também é possível executar o workflow manualmente na main. Os artefatos têm retenção de 30 dias; baixe a versão correspondente ao commit desejado. BUILD-INFO.txt identifica o commit e SHA256SUMS.txt contém os hashes dos arquivos.
+## Atualizações e validação
+Cada push na main gera um novo artefato depois dos testes. A pipeline exige exatamente um arquivo de saída e executa o bundle em modo --verify-package, verificando os hashes dos motores incorporados e executando apenas seus comandos de versão, sem baixar vídeos. O SHA-256 do EXE fica no log da publicação. Os artefatos têm retenção de 30 dias.
+Não há publicação automática em Releases enquanto a conformidade de redistribuição dos motores herdados não estiver integralmente auditada. Consulte THIRD-PARTY.md.
 
 ## Compilar localmente (somente se autorizado e com SDK disponível)
 Na raiz:
 ```powershell
-./scripts/publish-portable.ps1
+./scripts/publish-single-file.ps1
 ```
-A saída padrão é artifacts/CourseDownloaderStudio-win-x64. Use um diretório vazio ou informe -OutputDirectory. Não altere restrições de segurança do dispositivo para executar a aplicação. A publicação não implica autorização da empresa.
+A saída padrão é artifacts/CourseDownloaderStudio-single-file. Use um diretório vazio ou informe -OutputDirectory. O comando --verify-package é destinado à validação do pacote.
+A versão anterior em pasta continua disponível pelo script ./scripts/publish-portable.ps1. Mantenha seus arquivos auxiliares juntos. Não altere restrições de segurança do dispositivo para executar a aplicação.
