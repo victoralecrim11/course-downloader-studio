@@ -16,6 +16,16 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Validate extension scripts
+        run: |
+          node --check extensions/course-downloader-capture/worker.js
+          node --check extensions/course-downloader-capture/popup.js
+      - name: Upload extension source
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderCapture-Chrome-Edge
+          path: extensions/course-downloader-capture/
+          if-no-files-found: error
       - name: Build
         run: dotnet build CourseDownloader.sln -c Release --nologo
       - name: Smoke tests

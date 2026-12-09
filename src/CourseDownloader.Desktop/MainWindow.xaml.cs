@@ -66,6 +66,14 @@ public partial class MainWindow : Window
         LessonGrid.ItemsSource = rows;
         ThemeToggle.IsChecked = ThemePreferences.Load();
         ApplyTheme(ThemeToggle.IsChecked == true);
+        CapturePanel.Import = manifest =>
+        {
+            if (cancellation != null) { MessageBox.Show("Aguarde o término dos downloads."); return false; }
+            if (rows.Count > 0 && MessageBox.Show(this, $"Substituir a lista atual por {manifest.Aulas.Count} aulas de {manifest.Curso}? Nenhum vídeo será excluído.", "Importar da extensão", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return false;
+            LoadManifest(manifest); StudioTabs.SelectedIndex = 0; return true;
+        };
+        PublicationPanel.Course = () => CourseName.Text;
+        PublicationPanel.Library = GetUploadRows;
         themeReady = true;
         ScanExisting();
     }
@@ -360,6 +368,29 @@ public partial class MainWindow : Window
     internal void VerifyImportRendering(string path)
     {
         VerifyDialogThemes();
+        var inboxFolder = Path.Combine(Path.GetTempPath(), "studio-inbox-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var input = new MemoryStream();
+            using var output = new MemoryStream();
+            var payload = System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new {
+                type = "import", manifest = new CourseManifest("Teste", null, [new(1,"Aula A","https://example.com/a.m3u8", Modulo:"Módulo A"),new(2,"Aula B","https://example.com/b.m3u8", Modulo:"Módulo B")])
+            });
+            using (var writer = new BinaryWriter(input, System.Text.Encoding.UTF8, true)) { writer.Write(payload.Length); writer.Write(payload); }
+            input.Position = 0;
+            NativeInbox.Run(input, output, inboxFolder);
+            var received = NativeInbox.Read(inboxFolder);
+            if (received.Count != 1 || received[0].Manifest.Aulas[1].Modulo != "Módulo B")
+                throw new InvalidOperationException("Native message module preservation failed.");
+            NativeInbox.Remove(received[0]);
+            if (NativeInbox.Read(inboxFolder).Count != 0) throw new InvalidOperationException("Inbox removal failed.");
+            StudioTabs.SelectedIndex = 1; UpdateLayout();
+            if (!CapturePanel.IsVisible) throw new InvalidOperationException("Extension tab not visible.");
+            StudioTabs.SelectedIndex = 2; UpdateLayout();
+            if (!PublicationPanel.IsVisible) throw new InvalidOperationException("YouTube tab not visible.");
+            StudioTabs.SelectedIndex = 0; UpdateLayout();
+        }
+        finally { if (Directory.Exists(inboxFolder)) Directory.Delete(inboxFolder,true); }
         ImportFile(path);
         if (rows.Count != 2) throw new InvalidOperationException("Expected two imported lessons.");
         LessonGrid.ScrollIntoView(rows[0], LessonGrid.Columns[5]);
@@ -737,8 +768,23 @@ public partial class MainWindow : Window
         Authorized.IsEnabled = !busy; StartButton.IsEnabled = !busy; CancelButton.IsEnabled = busy; PauseButton.IsEnabled = busy; ResumeButton.IsEnabled = busy;
     }
     private void CancelClick(object sender, RoutedEventArgs e) => cancellation?.Cancel();
+    private IEnumerable<UploadRow> GetUploadRows()
+    {
+        if (cancellation != null) throw new InvalidOperationException("Aguarde o término dos downloads.");
+        var manifest = Current(organize: true);
+        var root = Root();
+        foreach (var row in rows.OrderBy(r => r.Ordem))
+        {
+            var lesson = row.ToLesson();
+            var path = row.LocalPath ?? Path.Combine(manifest.Destination(root, lesson, Direct), CourseManifest.FileStem(lesson) + ".mp4");
+            if (LocalLibrary.IsInside(root, path) && ExistingVideos.IsUsable(path))
+                yield return new UploadRow(lesson.Ordem, CourseManifest.FileStem(lesson), lesson.Modulo ?? manifest.Modulo ?? "", path);
+        }
+    }
+
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
+        if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
         if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; }
     }
     private static void Try(Action action)

@@ -1,3 +1,8 @@
+## Integrações (versão inicial)
+
+- [Extensão Chrome / Edge](docs/BROWSER-EXTENSION.md)
+- [YouTube Studio / OAuth](docs/YOUTUBE-INTEGRATION.md)
+
 # Course Downloader Studio
 
 Adaptação local do N_m3u8DL-RE GUI para organização de aulas, com interface PT-BR em .NET 10 / WPF e importação TXT, CSV e JSON. A nova aplicação não exige Python.
