@@ -32,15 +32,23 @@ public partial class MainWindow : Window
         Destination.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Cursos");
         LessonGrid.ItemsSource = rows;
         ThemeToggle.IsChecked = ThemePreferences.Load();
-        ThemePreferences.Apply(this, ThemeToggle.IsChecked == true);
+        ApplyTheme(ThemeToggle.IsChecked == true);
         themeReady = true;
     }
     private void ThemeChanged(object sender, RoutedEventArgs e)
     {
         if (!themeReady) return;
         var dark = ThemeToggle.IsChecked == true;
-        ThemePreferences.Apply(this, dark);
+        ApplyTheme(dark);
         ThemePreferences.Save(dark);
+    }
+    private void ApplyTheme(bool dark)
+    {
+        ThemePreferences.Apply(this, dark);
+        var label = dark ? "Tema claro" : "Tema escuro";
+        ThemeToggle.Content = label;
+        ThemeToggle.ToolTip = dark ? "Mudar para o tema claro" : "Mudar para o tema escuro";
+        System.Windows.Automation.AutomationProperties.SetName(ThemeToggle, label);
     }
     private void LoadManifest(CourseManifest manifest)
     {
