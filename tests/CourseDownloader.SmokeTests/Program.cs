@@ -101,5 +101,8 @@ var mixed = CourseManifest.FromText("Introducao | https://example.com/a.m3u8\nht
 Check(mixed.Aulas[0].Titulo == "Introducao" && mixed.Aulas[1].Titulo == "FastAPI" && mixed.Aulas[1].Url == "https://example.com/b.m3u8?x=1,2", "Both title and URL orders supported");
 Check(CourseManifest.FileStem(mixed.Aulas[1]) == "002 - FastAPI" && mixed.Aulas[2].Titulo == "Aula 003", "Imported titles become ordered filenames");
 Invalid(() => CourseManifest.FromText("https://example.com/a.mp4 | Aula", "Curso"), "Reverse format still validates M3U8");
+var localOnly = new CourseManifest("Curso", null, new List<Lesson> { new(1, "Aula", ""), new(2, "Outra", "invalid") });
+Check(CourseManifest.Validate(localOnly, organizeOnly: true).Aulas.Count == 2, "Organization ignores URL validation");
+Invalid(() => CourseManifest.Validate(localOnly), "Network still requires valid URLs");
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

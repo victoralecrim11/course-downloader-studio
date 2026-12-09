@@ -56,6 +56,8 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LessonRow> rows = [];
     private CancellationTokenSource? cancellation;
     private bool themeReady;
+    private DownloadHistory history = new();
+    private int historyFailures;
     private readonly Dictionary<int, DownloadJobGate> gates = new();
     public MainWindow()
     {
@@ -98,9 +100,28 @@ public partial class MainWindow : Window
         if (!LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell, true) ||
             !LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true))
             throw new FormatException("Corrija a edição da tabela.");
-        if (organize && rows.Any(r => string.IsNullOrWhiteSpace(r.Url) && r.LocalPath == null)) throw new FormatException("Há aulas sem link e sem vídeo local.");
-        return CourseManifest.Validate(Snapshot(), allowMissingUrls: organize);
+
+        return CourseManifest.Validate(Snapshot(), organizeOnly: organize);
     }
+    private List<LessonRow> SelectedRows() => LessonGrid.SelectedItems.OfType<LessonRow>()
+        .Concat(LessonGrid.SelectedCells.Select(c => c.Item).OfType<LessonRow>()).Distinct().OrderBy(r => r.Ordem).ToList();
+    private void SelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => UpdateSelectionLabel();
+    private void CellsChanged(object sender, System.Windows.Controls.SelectedCellsChangedEventArgs e) => UpdateSelectionLabel();
+    private void UpdateSelectionLabel()
+    {
+        if (LibraryLabel == null || LessonGrid == null) return;
+        LibraryLabel.Text = $"Aulas: {rows.Count} | Selecionadas: {SelectedRows().Count} • Ctrl/Shift para selecionar";
+    }
+    private void SelectAllClick(object sender, RoutedEventArgs e) => LessonGrid.SelectAllCells();
+    private CourseManifest BatchManifest()
+    {
+        var manifest = Current(organize: true);
+        if (SelectedOnly.IsChecked != true) return manifest;
+        var ids = SelectedRows().Select(r => r.Ordem).ToHashSet();
+        if (ids.Count == 0) throw new FormatException("Selecione uma ou mais aulas na tabela.");
+        return manifest with { Aulas = manifest.Aulas.Where(a => ids.Contains(a.Ordem)).ToList() };
+    }
+
     private bool Direct => DirectDestination.IsChecked == true;
     private string Root() => ExistingVideos.NormalizeRoot(Destination.Text);
     private CourseManifest Snapshot() => new(CourseName.Text, ModuleName.Text, rows.Select(r => r.ToLesson()).ToList());
@@ -132,8 +153,8 @@ public partial class MainWindow : Window
     }
     private void ScanClick(object sender, RoutedEventArgs e) => Try(() =>
     {
-        if (rows.Count > 0) Current();
-        ScanExisting();
+        if (rows.Count > 0) Current(organize: true);
+        ScanExisting(loadWhenEmpty: true);
     });
 
     private void ScanExisting(bool loadWhenEmpty = false)
@@ -183,6 +204,7 @@ public partial class MainWindow : Window
             files = Math.Max(files, rows.Count(r => r.LocalPath != null && LocalLibrary.IsInside(root, r.LocalPath) && ExistingVideos.IsUsable(r.LocalPath)));
             ExistingSummary.Text = $"MP4 encontrados: {files} | Correspondências exatas: {exact} | Por ordem (confirmar): {possible}";
             if (rows.Count > 0) { Progress.Maximum = rows.Count; RefreshMetrics(); }
+            UpdateSelectionLabel();
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         { ExistingSummary.Text = "Não foi possível verificar a pasta: " + ex.Message; }
@@ -203,7 +225,7 @@ public partial class MainWindow : Window
         rows.Clear();
         foreach (var video in videos)
         {
-            var row = new LessonRow(video.Lesson) { LocalPath = video.Path, Status = "Já existe (local)" };
+            var row = new LessonRow(video.Lesson with { Url = history.Read(video.Path) ?? "" }) { LocalPath = video.Path, Status = "Já existe (local)" };
             row.ResetTelemetry(completed: true);
             rows.Add(row);
         }
@@ -225,22 +247,34 @@ public partial class MainWindow : Window
     });
     private int OrganizeFiles(string root, CourseManifest manifest, List<Lesson> updated, bool keepLocalFolder)
     {
-        var sources = rows.Where(r => r.LocalPath != null).ToDictionary(r => r.Ordem, r => r.LocalPath!);
-        int count = LessonFileRenamer.Organize(root, manifest, updated, sources, Direct, keepLocalFolder);
         var byOrder = updated.ToDictionary(a => a.Ordem);
-        foreach (var row in rows.Where(r => r.LocalPath != null))
+        var involved = rows.Where(r => byOrder.ContainsKey(r.Ordem)).ToList();
+        var sources = involved.Where(r => r.LocalPath != null).ToDictionary(r => r.Ordem, r => r.LocalPath!);
+        var previous = manifest.Aulas.ToDictionary(a => a.Ordem, a => sources.TryGetValue(a.Ordem, out var path) ? path :
+            Path.Combine(manifest.Destination(root, a, Direct), CourseManifest.FileStem(a) + ".mp4"));
+        var known = previous.ToDictionary(p => p.Key, p => history.Read(p.Value));
+        int count = LessonFileRenamer.Organize(root, manifest, updated, sources, Direct, keepLocalFolder);
+        foreach (var row in involved)
         {
             var lesson = byOrder[row.Ordem];
-            var folder = keepLocalFolder ? Path.GetDirectoryName(row.LocalPath!)! : manifest.Destination(root, lesson, Direct);
+            var from = previous[row.Ordem];
+            var folder = keepLocalFolder && sources.ContainsKey(row.Ordem) ? Path.GetDirectoryName(from)! : manifest.Destination(root, lesson, Direct);
             var path = Path.Combine(folder, CourseManifest.FileStem(lesson) + ".mp4");
-            if (ExistingVideos.IsUsable(path)) row.LocalPath = path;
+            if (!ExistingVideos.IsUsable(path)) continue;
+            if (row.LocalPath != null) row.LocalPath = path;
+            if (known[row.Ordem] is { } url && !string.Equals(from, path, StringComparison.OrdinalIgnoreCase)
+                && !File.Exists(from))
+            {
+                if (history.Save(path, url)) history.Forget(from);
+                else historyFailures++;
+            }
         }
         return count;
     }
 
     private void AssociateClick(object sender, RoutedEventArgs e) => Try(() =>
     {
-        var manifest = Current();
+        var manifest = Current(organize: true);
         var root = Root();
         var matches = manifest.Aulas.Select(a => (Lesson: a, Match: ExistingVideos.Find(root, manifest, a, Direct)))
             .Where(x => x.Match is { Exact: false }).ToList();
@@ -256,7 +290,7 @@ public partial class MainWindow : Window
     });
     private void ModulesClick(object sender, RoutedEventArgs e) => Try(() =>
     {
-        var manifest = Current();
+        var manifest = BatchManifest();
         var dialog = new ModulesWindow(manifest.Aulas) { Owner = this };
         if (dialog.ShowDialog() != true || dialog.Result == null) return;
         int moved = 0;
@@ -268,9 +302,9 @@ public partial class MainWindow : Window
             moved = OrganizeFiles(root, manifest, dialog.Result, keepLocalFolder: false);
         }
         var modules = dialog.Result.ToDictionary(a => a.Ordem);
-        foreach (var row in rows) row.Modulo = modules[row.Ordem].Modulo;
+        foreach (var row in rows.Where(r => modules.ContainsKey(r.Ordem))) row.Modulo = modules[row.Ordem].Modulo;
         LessonGrid.Items.Refresh(); ScanExisting();
-        Summary.Text = $"{rows.Count} aulas distribuídas; {moved} MP4 movidos. Confira os módulos antes de baixar.";
+        Summary.Text = $"{modules.Count} aulas distribuídas; {moved} MP4 movidos. Confira os módulos antes de baixar.";
     });
     private void ImportClick(object sender, RoutedEventArgs e)
     {
@@ -349,6 +383,47 @@ public partial class MainWindow : Window
             ScanExisting(loadWhenEmpty: true);
             if (rows.Count != 7 || rows.Any(r => r.LocalPath == null || !string.IsNullOrEmpty(r.Url) || r.PercentValue != 100))
                 throw new InvalidOperationException("Seven local MP4 rows were not loaded.");
+            history = new DownloadHistory(Path.Combine(testRoot, "history"));
+            const string sourceUrl = "https://example.com/a.m3u8?token=synthetic";
+            var firstPath = rows[0].LocalPath!;
+            if (!history.Save(firstPath, sourceUrl) || history.Read(firstPath) != sourceUrl)
+                throw new InvalidOperationException("History roundtrip failed.");
+            if (Directory.EnumerateFiles(Path.Combine(testRoot, "history")).Any(p => System.Text.Encoding.UTF8.GetString(File.ReadAllBytes(p)).Contains(sourceUrl)))
+                throw new InvalidOperationException("History stores URL in plaintext.");
+            rows.Clear();
+            LoadLocalRows(localFolder);
+            if (rows[0].Url != sourceUrl || rows.Skip(1).Any(r => !string.IsNullOrEmpty(r.Url)))
+                throw new InvalidOperationException("History restored wrong URLs.");
+            LessonGrid.SelectedCells.Clear();
+            LessonGrid.SelectedCells.Add(new System.Windows.Controls.DataGridCellInfo(rows[0], LessonGrid.Columns[1]));
+            LessonGrid.SelectedCells.Add(new System.Windows.Controls.DataGridCellInfo(rows[2], LessonGrid.Columns[1]));
+            SelectedOnly.IsChecked = true;
+            var subset = BatchManifest();
+            if (!subset.Aulas.Select(a => a.Ordem).SequenceEqual(new[] { 1, 3 }))
+                throw new InvalidOperationException("Batch selection failed.");
+            var renamedSubset = CourseManifest.ApplyTitles(subset.Aulas, "Primeiro\nTerceiro");
+            if (OrganizeFiles(localFolder, subset, renamedSubset, true) != 2 || history.Read(rows[0].LocalPath!) != sourceUrl || history.Read(firstPath) != null)
+                throw new InvalidOperationException("Selected rename or history migration failed.");
+            foreach (var row in rows.Where(r => r.Ordem == 1 || r.Ordem == 3))
+                row.Titulo = renamedSubset.Single(a => a.Ordem == row.Ordem).Titulo;
+            if (rows[1].Titulo != "Aula 002") throw new InvalidOperationException("Unselected row changed.");
+            SelectedOnly.IsChecked = false;
+            if (BatchManifest().Aulas.Count != 7) throw new InvalidOperationException("All-row batch failed.");
+            // Invoke the actual two buttons, dismissing their dialogs after checking they opened.
+            bool titlesOpened = false, modulesOpened = false;
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                var dialog = OwnedWindows.OfType<TitlesWindow>().FirstOrDefault();
+                if (dialog != null) { titlesOpened = true; dialog.Close(); }
+            }));
+            TitlesClick(this, new RoutedEventArgs());
+            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() =>
+            {
+                var dialog = OwnedWindows.OfType<ModulesWindow>().FirstOrDefault();
+                if (dialog != null) { modulesOpened = true; dialog.Close(); }
+            }));
+            ModulesClick(this, new RoutedEventArgs());
+            if (!titlesOpened || !modulesOpened) throw new InvalidOperationException("Local batch buttons did not open.");
             var local = Current(organize: true);
             var named = CourseManifest.ApplyTitles(local.Aulas, string.Join("\n", Enumerable.Range(1, 7).Select(i => $"Titulo {i}")));
             if (OrganizeFiles(localFolder, local, named, keepLocalFolder: true) != 7)
@@ -362,6 +437,13 @@ public partial class MainWindow : Window
             ScanExisting();
             if (rows.Any(r => r.PercentValue != 100 || !File.Exists(r.LocalPath) || !r.LocalPath!.Contains("Modulo ")))
                 throw new InvalidOperationException("Local file state lost after moving.");
+            var finalPath = rows[0].LocalPath!;
+            if (history.Read(finalPath) != sourceUrl) throw new InvalidOperationException("History lost on module move.");
+            rows.Clear();
+            LoadLocalRows(localFolder);
+            if (rows[0].Url != sourceUrl) throw new InvalidOperationException("History lost on reload.");
+            File.AppendAllText(finalPath, "changed");
+            if (history.Read(finalPath) != null) throw new InvalidOperationException("Stale cache accepted.");
         }
         finally { if (Directory.Exists(testRoot)) Directory.Delete(testRoot, true); }
     }
@@ -404,7 +486,7 @@ public partial class MainWindow : Window
     {
         Try(() =>
         {
-            var manifest = Current();
+            var manifest = BatchManifest();
             var dialog = new TitlesWindow(manifest.Aulas) { Owner = this };
             if (dialog.ShowDialog() != true || dialog.Result == null) return;
             var renamed = dialog.Result.ToDictionary(a => a.Ordem);
@@ -419,7 +501,7 @@ public partial class MainWindow : Window
                     "Renomear arquivos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
                 moved = OrganizeFiles(directory, manifest, dialog.Result, keepLocalFolder: true);
             }
-            foreach (var row in rows)
+            foreach (var row in rows.Where(r => renamed.ContainsKey(r.Ordem)))
             {
                 if (row.Titulo == renamed[row.Ordem].Titulo) continue;
                 row.Titulo = renamed[row.Ordem].Titulo;
@@ -428,8 +510,8 @@ public partial class MainWindow : Window
                 row.ResetTelemetry(completed: exists);
             }
             LessonGrid.Items.Refresh();
-            RefreshMetrics();
-            Summary.Text = $"{rows.Count} títulos associados por ordem. " +
+            ScanExisting();
+            Summary.Text = $"{renamed.Count} títulos associados por ordem. " +
                 (dialog.RenameFiles ? $"{moved} arquivos renomeados." : "Arquivos já baixados não foram renomeados.");
         });
     }
@@ -447,7 +529,8 @@ public partial class MainWindow : Window
     }
     private void RemoveClick(object sender, RoutedEventArgs e)
     {
-        if (LessonGrid.SelectedItem is LessonRow row) { rows.Remove(row); ScanExisting(); }
+        foreach (var row in SelectedRows()) rows.Remove(row);
+        ScanExisting(); UpdateSelectionLabel();
     }
     private void OpenClick(object sender, RoutedEventArgs e)
     {
@@ -494,6 +577,7 @@ public partial class MainWindow : Window
                 maxSpeed = mbps.ToString(System.Globalization.CultureInfo.InvariantCulture) + "M";
             }
             int retries = Math.Max(0, RetryCount.SelectedIndex);
+            historyFailures = 0;
             cancellation = new();
             var token = cancellation.Token;
             foreach (var lesson in manifest.Aulas) gates.Add(lesson.Ordem, new());
@@ -531,6 +615,11 @@ public partial class MainWindow : Window
                                 { row.UpdateTelemetry(sample); RefreshMetrics(); }
                             });
                             row.Status = await engine.DownloadAsync(lesson, manifest.Destination(root, lesson, direct), attempt, progress, maxSpeed);
+                            if (row.Status == "Concluído")
+                            {
+                                var output = Path.Combine(manifest.Destination(root, lesson, direct), CourseManifest.FileStem(lesson) + ".mp4");
+                                if (!history.Save(output, lesson.Url)) historyFailures++;
+                            }
                             row.ResetTelemetry(completed: true);
                             break;
                         }
@@ -558,6 +647,7 @@ public partial class MainWindow : Window
                 finally { RefreshMetrics(); }
             }, token);
             RefreshMetrics();
+            if (historyFailures > 0) Summary.Text += $" | {historyFailures} links não puderam ser salvos no histórico.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally
