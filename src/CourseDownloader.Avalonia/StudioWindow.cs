@@ -47,6 +47,10 @@ public sealed class StudioWindow : Window
     private readonly TextBlock counters = new();
     private readonly ProgressBar totalProgress = new() { Minimum = 0, Maximum = 100, Height = 8 };
     private readonly ListBox list = new();
+    private readonly DownloadHistory history=new();
+    private readonly Dictionary<LessonRow,DownloadJobGate> gates=new();
+    private readonly Button pause=new(){Content="Pausar aula",IsEnabled=false};
+    private readonly Button resume=new(){Content="Retomar aula",IsEnabled=false};
     private readonly List<Control> locked = [];
     private readonly Button cancel = new() { Content = "Cancelar operação", IsEnabled = false };
     private CancellationTokenSource? operation;
@@ -79,6 +83,8 @@ public sealed class StudioWindow : Window
             if (list.SelectedItem is LessonRow row) { editTitle.Text = row.Lesson.Titulo; editModule.Text = row.Lesson.Modulo; }
         };
         cancel.Click += (_, _) => operation?.Cancel();
+        pause.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Pause();row.Update("Pausado");Refresh();}};
+        resume.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Resume();row.Update("Aguardando",0);Refresh();}};
         Closing += (_, e) => { if (operation != null) { e.Cancel = true; operation.Cancel(); status.Text = "Cancelando. Feche após a conclusão."; } else if(!Program.VerifyUi&&!youtube.SaveForClose())e.Cancel=true; };
         youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
         youtube.Course=CourseName;youtube.Ffmpeg=()=>ffmpeg.Text;
@@ -99,7 +105,7 @@ public sealed class StudioWindow : Window
         }};
         var bottom = new StackPanel { Spacing = 5, Children = {
             authorized,totalProgress,counters,status,
-            new WrapPanel { Children = { ActionButton("Baixar", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),cancel } }
+            new WrapPanel { Children = { ActionButton("Baixar", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),pause,resume,cancel } }
         }};
         locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,batchTitles,groupPrefix,groupStart,groupSize,renameLocal]);
         var library = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(14) };
@@ -184,8 +190,8 @@ public sealed class StudioWindow : Window
         var folder=direct.IsChecked==true?Root():Path.Combine(Root(),CourseManifest.SafeName(CourseName()));
         var found=LocalLibrary.Read(folder,true);
         if(found.Count==0){status.Text="Nenhum MP4 encontrado na pasta do curso.";return;}
-        rows.Clear();foreach(var item in found)rows.Add(new(item.Lesson,item.Path));Refresh();
-        status.Text="Biblioteca local carregada. Os arquivos originais não serão renomeados.";
+        rows.Clear();foreach(var item in found)rows.Add(new(item.Lesson with {Url=history.Read(item.Path)??""},item.Path));Refresh();
+        status.Text="Biblioteca local carregada. Links anteriores só são recuperados quando constam no histórico protegido.";
     }
     private void RefreshInbox()
     {
@@ -222,7 +228,7 @@ public sealed class StudioWindow : Window
             if(renameLocal.IsChecked==true&&row.LocalPath!=null)
             {
                 var target=Path.Combine(keepFolder?Path.GetDirectoryName(row.LocalPath)!:manifest.Destination(Root(),next,direct.IsChecked==true),CourseManifest.FileStem(next)+".mp4");
-                if(File.Exists(target))row.LocalPath=target;
+                if(File.Exists(target)){var old=row.LocalPath;row.LocalPath=target;if(!File.Exists(old)&&!string.IsNullOrWhiteSpace(row.Lesson.Url)&&history.Save(target,row.Lesson.Url))history.Forget(old);}
             }
             row.Edit(next);
         }
@@ -236,7 +242,7 @@ public sealed class StudioWindow : Window
     private void Busy(bool value)
     {
         foreach(var control in locked)control.IsEnabled=!value;
-        cancel.IsEnabled=value;
+        cancel.IsEnabled=value;pause.IsEnabled=value&&gates.Count>0;resume.IsEnabled=value&&gates.Count>0;
     }
     private async Task StartDownloads()
     {
@@ -246,35 +252,52 @@ public sealed class StudioWindow : Window
         var engine=new DownloadEngine(ToolPaths.Resolve(downloader.Text,"N_m3u8DL-RE"),ToolPaths.Resolve(ffmpeg.Text,"ffmpeg"));
         var mode=(CompilationMode)compilation.SelectedIndex;
         using var slots=new SemaphoreSlim(int.Parse((string)concurrency.SelectedItem!));
+        foreach(var row in rows)gates[row]=new DownloadJobGate();
+        int historyFailures=0;
         operation=new();Busy(true);var token=operation.Token;
         try
         {
             async Task Work(LessonRow row)
             {
-                bool entered=false;
+                var gate=gates[row];
                 try
                 {
-                    await slots.WaitAsync(token);entered=true;row.LocalPath=null;row.Update("Baixando",0);Refresh();
-                    var progress=new Progress<DownloadTelemetry>(p=>{
-                        if(!row.State.StartsWith("Baixando",StringComparison.Ordinal))return;
-                        var speed=p.BytesPerSecond is double b?$" · {b/1048576:0.00} MiB/s":"";
-                        var eta=p.Eta is TimeSpan t?$" · restante {t:hh\\:mm\\:ss}":"";
-                        row.Update("Baixando"+speed+eta,p.Percent);Refresh();
-                    });
-                    var folder=manifest.Destination(destination,row.Lesson,isDirect);
-                    var result=await engine.DownloadAsync(row.Lesson,folder,token,progress);
-                    row.LocalPath=Path.Combine(folder,CourseManifest.FileStem(row.Lesson)+".mp4");row.Update(result,100);
+                    while(true)
+                    {
+                        await gate.WaitAsync(token);
+                        await slots.WaitAsync(token);
+                        try
+                        {
+                            if(gate.IsPaused)continue;
+                            var attempt=gate.Begin(token);
+                            row.LocalPath=null;row.Update("Baixando",0);Refresh();
+                            var progress=new Progress<DownloadTelemetry>(p=>{
+                                if(!row.State.StartsWith("Baixando",StringComparison.Ordinal))return;
+                                var speed=p.BytesPerSecond is double b?$" · {b/1048576:0.00} MiB/s":"";
+                                var eta=p.Eta is TimeSpan t?" · restante "+t.ToString(@"hh\:mm\:ss"):"";
+                                row.Update("Baixando"+speed+eta,p.Percent);Refresh();
+                            });
+                            var folder=manifest.Destination(destination,row.Lesson,isDirect);
+                            var result=await engine.DownloadAsync(row.Lesson,folder,attempt,progress);
+                            row.LocalPath=Path.Combine(folder,CourseManifest.FileStem(row.Lesson)+".mp4");row.Update(result,100);
+                            if(result=="Concluído"&&!history.Save(row.LocalPath,row.Lesson.Url))historyFailures++;
+                            break;
+                        }
+                        catch(OperationCanceledException) when(!token.IsCancellationRequested&&gate.IsPaused){row.Update("Pausado");}
+                        finally{gate.End();slots.Release();Refresh();}
+                    }
                 }
                 catch(OperationCanceledException){row.Update("Cancelado");}
                 catch(Exception){row.Update("Falhou");}
-                finally{if(entered)slots.Release();Refresh();}
+                finally{gates.Remove(row);gate.Dispose();Refresh();}
             }
             await Task.WhenAll(rows.Select(Work));
             if(!token.IsCancellationRequested&&mode!=CompilationMode.Separate&&rows.All(r=>r.LocalPath!=null))
                 await Compile(manifest,destination,isDirect,mode,token);
             status.Text=token.IsCancellationRequested?"Operação cancelada.":"Fila concluída; confira os estados individuais.";
+            if(historyFailures>0)status.Text+=$" Histórico protegido indisponível para {historyFailures} aula(s).";
         }
-        finally{operation.Dispose();operation=null;Busy(false);Refresh();}
+        finally{foreach(var gate in gates.Values)gate.Dispose();gates.Clear();operation.Dispose();operation=null;Busy(false);Refresh();}
     }
     private async Task CompileLocal()
     {
