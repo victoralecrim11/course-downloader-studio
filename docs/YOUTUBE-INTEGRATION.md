@@ -14,3 +14,13 @@ Sem credenciais reais, o login e upload remoto não foram testados. Não há ret
 Referências: https://developers.google.com/youtube/data/reference/rest/v3/videos/insert
 https://developers.google.com/youtube/data/guides/using_resumable_upload_protocol
 https://developers.google.com/identity/protocols/oauth2/native-app
+
+
+## Acompanhamento de uploads e diagnóstico
+A grade permanece habilitada e somente leitura enquanto uma operação estiver em andamento, preservando as cores. Cada vídeo tem percentual de transferência, velocidade média e estimativa de tempo restante quando houver dados. A barra geral representa a média dos percentuais dos itens selecionados, não a proporção ponderada por bytes.
+Recebido significa que o servidor retornou um ID; Processado significa que a consulta videos.list confirmou processamento bem-sucedido. Atualizar situação no YouTube consulta os IDs conhecidos da sessão, sem enviar vídeos. Os contadores separam recebidos, processados, processamento pendente, falhas/rejeições, estados não confirmados, cancelados e itens aguardando, com aviso de playlists pendentes. A contagem total de recebidos inclui os IDs posteriormente rejeitados.
+Erros conhecidos de arquivo/metadados individuais não impedem as demais aulas elegíveis. Limites de conta/API, falhas de playlist e respostas ambíguas interrompem a fila para evitar duplicidade; os itens restantes ficam aguardando. Erros da API são apresentados por código e descrição; um envio não confirmado não é repetido automaticamente. O histórico ainda é apenas de sessão: confira o canal antes de reenviar após reiniciar o aplicativo.
+Vídeos acima de 15 minutos exigem habilitação de recursos do canal. Use Verificar canal para acessar a verificação oficial. Após habilitar, confira os vídeos rejeitados no YouTube Studio; não há remoção ou reenvio automático. Limites diários do canal são distintos das cotas do projeto Google Cloud.
+Referências: https://support.google.com/youtube/answer/71673
+https://developers.google.com/youtube/data/reference/rest/v3/errors
+https://developers.google.com/youtube/data/guides/implementation/videos

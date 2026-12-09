@@ -410,6 +410,7 @@ public partial class MainWindow : Window
             if (!CapturePanel.IsVisible) throw new InvalidOperationException("Extension tab not visible.");
             StudioTabs.SelectedIndex = 2; UpdateLayout();
             if (!PublicationPanel.IsVisible) throw new InvalidOperationException("YouTube tab not visible.");
+            PublicationPanel.VerifyUploadUi();
             StudioTabs.SelectedIndex = 0; UpdateLayout();
         }
         finally { if (Directory.Exists(inboxFolder)) Directory.Delete(inboxFolder,true); }

@@ -174,5 +174,11 @@ try {
         Check(LocalLibrary.Read(compileRoot,true).Count == 3,"Compiled videos excluded from local lesson list");
     }
 } finally { Directory.Delete(compileRoot,true); }
+Check(UploadOutcome.FromRemote("uploaded","processing")==UploadState.Received,"YouTube received is not processed");
+Check(UploadOutcome.FromRemote("processed","succeeded")==UploadState.Processed,"YouTube processed");
+Check(UploadOutcome.FromRemote("rejected",null)==UploadState.Rejected && UploadOutcome.Explain("length").Contains("Duração"),"YouTube rejection reason");
+Check(UploadOutcome.FromRemote("failed","failed")==UploadState.Failed,"YouTube processing failure");
+Check(UploadOutcome.IsDefiniteFailure("uploadLimitExceeded")&&!UploadOutcome.ContinueAfterUploadError("uploadLimitExceeded"),"Daily limit stops queue without retry");
+Check(UploadOutcome.ContinueAfterUploadError("invalidTitle")&&!UploadOutcome.IsDefiniteFailure(null),"Only known metadata failures continue; uncertain result blocked");
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
