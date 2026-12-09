@@ -1,0 +1,40 @@
+using Avalonia;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Styling;
+using Avalonia.Themes.Fluent;
+
+namespace CourseDownloader.AvaloniaDesktop;
+internal static class Program
+{
+    internal static bool VerifyUi;
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        VerifyUi = args.Contains("--verify-ui");
+        return AppBuilder.Configure<StudioApp>().UsePlatformDetect().LogToTrace()
+            .StartWithClassicDesktopLifetime(args);
+    }
+}
+public sealed class StudioApp : Application
+{
+    public override void Initialize()
+    {
+        Styles.Add(new FluentTheme());
+        RequestedThemeVariant = ThemeVariant.Dark;
+    }
+    public override void OnFrameworkInitializationCompleted()
+    {
+        if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
+        {
+            var window = new StudioWindow();
+            desktop.MainWindow = window;
+            if (Program.VerifyUi)
+                window.Opened += (_, _) =>
+                {
+                    try { window.VerifyUi(); desktop.Shutdown(0); }
+                    catch (Exception ex) { Console.Error.WriteLine(ex.Message); desktop.Shutdown(1); }
+                };
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+}
