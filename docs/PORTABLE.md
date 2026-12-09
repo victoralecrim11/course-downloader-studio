@@ -20,3 +20,6 @@ Na raiz:
 ```
 A saída padrão é artifacts/CourseDownloaderStudio-single-file. Use um diretório vazio ou informe -OutputDirectory. O comando --verify-package é destinado à validação do pacote.
 A versão anterior em pasta continua disponível pelo script ./scripts/publish-portable.ps1. Mantenha seus arquivos auxiliares juntos. Não altere restrições de segurança do dispositivo para executar a aplicação.
+
+## Formatos alternativos
+O workflow também disponibiliza CourseDownloaderStudio-multi-file-win-x64 como alternativa ao EXE único, com o mesmo código e funcionalidades. Os dois scripts de publicação executam o teste de regressão de importação TXT e atualização da barra de progresso WPF antes de aprovar o pacote. O problema de fechamento durante a importação era uma associação TwoWay a uma propriedade somente leitura, não o empacotamento.

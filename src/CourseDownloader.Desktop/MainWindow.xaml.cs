@@ -102,9 +102,39 @@ public partial class MainWindow : Window
     }
     private void ImportClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFileDialog { Filter = "Listas de aulas|*.txt;*.csv;*.json" };
-        if (dialog.ShowDialog() == true) Try(() => LoadManifest(CourseManifest.Import(dialog.FileName)));
+        Try(() =>
+        {
+            var dialog = new OpenFileDialog { Filter = "Listas de aulas|*.txt;*.csv;*.json" };
+            if (dialog.ShowDialog(this) == true) ImportFile(dialog.FileName);
+        });
     }
+    private void ImportFile(string path) => LoadManifest(CourseManifest.Import(path));
+
+    // Real WPF rendering regression: a valid import must instantiate the progress cells.
+    internal void VerifyImportRendering(string path)
+    {
+        ImportFile(path);
+        if (rows.Count != 2) throw new InvalidOperationException("Expected two imported lessons.");
+        LessonGrid.ScrollIntoView(rows[0], LessonGrid.Columns[4]);
+        UpdateLayout();
+        Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+        var cell = LessonGrid.Columns[4].GetCellContent(rows[0])
+            ?? throw new InvalidOperationException("Progress cell was not rendered.");
+        var bar = FindProgressBar(cell) ?? throw new InvalidOperationException("ProgressBar missing.");
+        rows[0].UpdateTelemetry(new DownloadTelemetry(42, 1048576, TimeSpan.FromSeconds(10)));
+        Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+        if (Math.Abs(bar.Value - 42) > 0.01)
+            throw new InvalidOperationException("Progress binding did not update.");
+    }
+    private static System.Windows.Controls.ProgressBar? FindProgressBar(DependencyObject element)
+    {
+        if (element is System.Windows.Controls.ProgressBar bar) return bar;
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(element); i++)
+            if (FindProgressBar(System.Windows.Media.VisualTreeHelper.GetChild(element, i)) is { } found)
+                return found;
+        return null;
+    }
+
     private void PasteClick(object sender, RoutedEventArgs e)
     {
         Try(() =>

@@ -21,6 +21,12 @@ foreach ($name in $required) {
         throw "Missing package component: $name"
     }
 }
+# Exercise the WPF grid with a synthetic TXT before distributing the executable.
+$importExe = Join-Path $out 'CourseDownloaderStudio.exe'
+$importCheck = Start-Process -FilePath $importExe -ArgumentList '--verify-import' -PassThru
+if (!$importCheck.WaitForExit(60000)) { $importCheck.Kill($true); throw 'Import regression timed out.' }
+if ($importCheck.ExitCode -ne 0) { throw "Import regression failed: $($importCheck.ExitCode)" }
+Write-Host 'PASS: TXT import and WPF progress binding'
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $out 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'docs/PORTABLE.md') -Destination (Join-Path $out 'LEIA-ME.md')
 Copy-Item -LiteralPath (Join-Path $repo 'docs/THIRD-PARTY.md') -Destination (Join-Path $out 'THIRD-PARTY.md')

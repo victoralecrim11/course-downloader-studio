@@ -78,14 +78,14 @@
         <DataGridTextColumn Header="Ordem" Binding="{Binding Ordem, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
         <DataGridTextColumn Header="Nome da aula" Binding="{Binding Titulo, UpdateSourceTrigger=PropertyChanged}" Width="2*"/>
         <DataGridTextColumn Header="URL M3U8" Binding="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
-        <DataGridTextColumn Header="Situação" Binding="{Binding Status}" Width="145" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Situação" Binding="{Binding Status, Mode=OneWay}" Width="145" IsReadOnly="True"/>
         <DataGridTemplateColumn Header="Progresso" Width="115" IsReadOnly="True">
           <DataGridTemplateColumn.CellTemplate><DataTemplate>
-            <Grid Margin="5,3"><ProgressBar Minimum="0" Maximum="100" Value="{Binding PercentValue}" IsIndeterminate="{Binding Indeterminate}" Height="17" VerticalAlignment="Center"/><Border Background="{DynamicResource StudioSurface}" CornerRadius="3" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="4,0"><TextBlock Text="{Binding PercentText}" FontSize="11"/></Border></Grid>
+            <Grid Margin="5,3"><ProgressBar Minimum="0" Maximum="100" Value="{Binding PercentValue, Mode=OneWay}" IsIndeterminate="{Binding Indeterminate, Mode=OneWay}" Height="17" VerticalAlignment="Center"/><Border Background="{DynamicResource StudioSurface}" CornerRadius="3" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="4,0"><TextBlock Text="{Binding PercentText, Mode=OneWay}" FontSize="11"/></Border></Grid>
           </DataTemplate></DataGridTemplateColumn.CellTemplate>
         </DataGridTemplateColumn>
-        <DataGridTextColumn Header="Velocidade" Binding="{Binding SpeedText}" Width="100" IsReadOnly="True"/>
-        <DataGridTextColumn Header="Restante" Binding="{Binding EtaText}" Width="90" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Velocidade" Binding="{Binding SpeedText, Mode=OneWay}" Width="100" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Restante" Binding="{Binding EtaText, Mode=OneWay}" Width="90" IsReadOnly="True"/>
       </DataGrid.Columns>
     </DataGrid>
     <StackPanel Grid.Row="4" Margin="0,14,0,0">

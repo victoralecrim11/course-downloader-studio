@@ -24,6 +24,26 @@ public partial class App : Application
             }
             return;
         }
+        if (e.Args.Contains("--verify-import", StringComparer.Ordinal))
+        {
+            var file = Path.Combine(Path.GetTempPath(), "course-studio-import-" + Guid.NewGuid().ToString("N") + ".txt");
+            try
+            {
+                File.WriteAllText(file, "Aula 1 | https://example.com/a.m3u8\nAula 2 | https://example.com/b.m3u8");
+                var window = new MainWindow { ShowInTaskbar = false, Width = 1250, Height = 800 };
+                MainWindow = window;
+                window.Show();
+                window.VerifyImportRendering(file);
+                Shutdown(0);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Trace.WriteLine(ex);
+                Shutdown(1);
+            }
+            finally { if (File.Exists(file)) File.Delete(file); }
+            return;
+        }
         base.OnStartup(e);
         MainWindow = new MainWindow();
         MainWindow.Show();

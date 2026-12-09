@@ -24,6 +24,12 @@ if (!$process.WaitForExit(120000)) {
     throw 'Single-file verification timed out.'
 }
 if ($process.ExitCode -ne 0) { throw "Single-file verification failed: $($process.ExitCode)" }
+# Exercise the WPF grid with a synthetic TXT before distributing the executable.
+$importExe = Join-Path $out 'CourseDownloaderStudio.exe'
+$importCheck = Start-Process -FilePath $importExe -ArgumentList '--verify-import' -PassThru
+if (!$importCheck.WaitForExit(60000)) { $importCheck.Kill($true); throw 'Import regression timed out.' }
+if ($importCheck.ExitCode -ne 0) { throw "Import regression failed: $($importCheck.ExitCode)" }
+Write-Host 'PASS: TXT import and WPF progress binding'
 $hash = Get-FileHash -LiteralPath $exe -Algorithm SHA256
 Write-Host "Verified single EXE: $exe"
 Write-Host "SHA256: $($hash.Hash)"
