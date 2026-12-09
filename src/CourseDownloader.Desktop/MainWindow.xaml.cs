@@ -16,8 +16,36 @@ public sealed class LessonRow(Lesson lesson) : INotifyPropertyChanged
     public string Titulo { get; set; } = lesson.Titulo;
     public string Url { get; set; } = lesson.Url;
     public string? Duracao { get; set; } = lesson.Duracao;
+    private double? percent;
+    private double? speed;
+    private TimeSpan? eta;
+    public double PercentValue => percent ?? 0;
+    public string PercentText => percent.HasValue ? $"{percent:0.#}%" : "—";
+    public string SpeedText => FormatSpeed(speed);
+    public string EtaText => eta.HasValue ? eta.Value.ToString(@"hh\:mm\:ss") : "—";
+    public double? BytesPerSecond => speed;
+    public TimeSpan? Eta => eta;
+    public bool Indeterminate => Status == "Baixando..." && !percent.HasValue;
+    public static string FormatSpeed(double? value) => value is not { } b ? "—" :
+        b >= 1048576 ? $"{b / 1048576:0.##} MB/s" : $"{b / 1024:0.##} KB/s";
+    public void UpdateTelemetry(DownloadTelemetry sample)
+    {
+        if (sample.Percent.HasValue) percent = sample.Percent;
+        if (sample.BytesPerSecond.HasValue) speed = sample.BytesPerSecond;
+        if (sample.Eta.HasValue) eta = sample.Eta;
+        NotifyTelemetry();
+    }
+    public void ResetTelemetry(bool completed = false)
+    {
+        percent = completed ? 100 : null; speed = null; eta = null; NotifyTelemetry();
+    }
+    private void NotifyTelemetry()
+    {
+        foreach (var name in new[] { nameof(PercentValue), nameof(PercentText), nameof(SpeedText), nameof(EtaText), nameof(Indeterminate) })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
     private string status = "Na fila";
-    public string Status { get => status; set { status = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); } }
+    public string Status { get => status; set { status = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); NotifyTelemetry(); } }
     public event PropertyChangedEventHandler? PropertyChanged;
     public Lesson ToLesson() => new(Ordem, Titulo, Url, Duracao);
 }
@@ -26,6 +54,7 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<LessonRow> rows = [];
     private CancellationTokenSource? cancellation;
     private bool themeReady;
+    private readonly Dictionary<int, DownloadJobGate> gates = new();
     public MainWindow()
     {
         InitializeComponent();
@@ -118,44 +147,123 @@ public partial class MainWindow : Window
             var path = manifest.Destination(Path.GetFullPath(Destination.Text));
             var engine = new DownloadEngine(Path.Combine(AppContext.BaseDirectory, "N_m3u8DL-RE.exe"), Path.Combine(AppContext.BaseDirectory, "ffmpeg.exe"));
             var selected = rows.ToDictionary(r => r.Ordem);
+            var text = Concurrency.Text.Trim();
+            int? limit = null;
+            if (!text.Equals("Ilimitado", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!int.TryParse(text, out int value) || value < 1) throw new FormatException("Informe um número positivo ou Ilimitado.");
+                limit = value;
+            }
+            if ((!limit.HasValue || limit > 8) && MessageBox.Show(
+                "Muitos downloads simultâneos podem sobrecarregar a máquina, a rede e o servidor. Continue somente com permissão e respeite os limites do serviço. Deseja prosseguir?",
+                "Concorrência alta", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            string? maxSpeed = null;
+            if (!string.IsNullOrWhiteSpace(SpeedLimit.Text))
+            {
+                if (!int.TryParse(SpeedLimit.Text, out int mbps) || mbps <= 0) throw new FormatException("Informe um limite inteiro positivo em Mbps.");
+                maxSpeed = mbps.ToString(System.Globalization.CultureInfo.InvariantCulture) + "M";
+            }
+            int retries = Math.Max(0, RetryCount.SelectedIndex);
             cancellation = new();
             var token = cancellation.Token;
-            int max = Concurrency.SelectedIndex + 1;
+            foreach (var lesson in manifest.Aulas) gates.Add(lesson.Ordem, new());
             SetBusy(true);
             Progress.Maximum = manifest.Aulas.Count;
             Progress.Value = 0;
-            foreach (var row in rows) row.Status = "Na fila";
-            int done = 0, failed = 0, skipped = 0;
-            // Batches preserve dispatch order; filenames preserve playback order even in parallel.
-            foreach (var batch in manifest.Aulas.Chunk(max))
+            foreach (var row in rows) { row.Status = "Na fila"; row.ResetTelemetry(); }
+            RefreshMetrics();
+            await DownloadQueue.RunAsync(manifest.Aulas, limit.HasValue ? Math.Min(limit.Value, manifest.Aulas.Count) : null, async (lesson, slots, global) =>
             {
-                if (token.IsCancellationRequested) break;
-                await Task.WhenAll(batch.Select(async lesson =>
+                var row = selected[lesson.Ordem];
+                var gate = gates[lesson.Ordem];
+                int failures = 0;
+                int generation = 0;
+                try
                 {
-                    var row = selected[lesson.Ordem];
-                    row.Status = "Baixando...";
-                    try
+                    while (true)
                     {
-                        row.Status = await engine.DownloadAsync(lesson, path, token);
-                        if (row.Status == "Concluído") done++; else skipped++;
+                        global.ThrowIfCancellationRequested();
+                        await gate.WaitAsync(global);
+                        row.Status = "Na fila"; RefreshMetrics();
+                        var acquired = false;
+                        try
+                        {
+                            if (slots != null) { await slots.WaitAsync(global); acquired = true; }
+                            if (gate.IsPaused) continue;
+                            var attempt = gate.Begin(global);
+                            var currentGeneration = ++generation;
+                            row.ResetTelemetry();
+                            row.Status = "Baixando..."; RefreshMetrics();
+                            var progress = new Progress<DownloadTelemetry>(sample =>
+                            {
+                                if (currentGeneration == generation && !attempt.IsCancellationRequested && row.Status == "Baixando...")
+                                { row.UpdateTelemetry(sample); RefreshMetrics(); }
+                            });
+                            row.Status = await engine.DownloadAsync(lesson, path, attempt, progress, maxSpeed);
+                            row.ResetTelemetry(completed: true);
+                            break;
+                        }
+                        catch (OperationCanceledException) when (!global.IsCancellationRequested)
+                        {
+                            row.Status = gate.IsPaused ? "Pausado" : "Na fila"; row.ResetTelemetry();
+                        }
+                        catch (IOException) when (!global.IsCancellationRequested && !gate.IsPaused && failures < retries)
+                        {
+                            failures++;
+                            row.Status = $"Nova tentativa {failures}/{retries}"; row.ResetTelemetry();
+                        }
+                        finally
+                        {
+                            generation++;
+                            gate.End();
+                            if (acquired) slots!.Release();
+                            RefreshMetrics();
+                        }
+                        if (row.Status.StartsWith("Nova tentativa")) await Task.Delay(TimeSpan.FromSeconds(3 * failures), global);
                     }
-                    catch (OperationCanceledException) { row.Status = "Cancelado"; }
-                    catch (Exception) { row.Status = "Falhou — tente novamente"; failed++; }
-                    Progress.Value++;
-                    Summary.Text = $"Concluídas: {done} | existentes: {skipped} | falhas: {failed}";
-                }));
-            }
-            if (token.IsCancellationRequested)
-                foreach (var row in rows.Where(r => r.Status == "Na fila")) row.Status = "Cancelado";
-            Summary.Text = $"Concluídas: {done} | existentes: {skipped} | falhas: {failed}" + (token.IsCancellationRequested ? " | Cancelado" : "");
+                }
+                catch (OperationCanceledException) { row.Status = "Cancelado"; row.ResetTelemetry(); }
+                catch (Exception) { row.Status = "Falhou - tente novamente"; row.ResetTelemetry(); }
+                finally { RefreshMetrics(); }
+            }, token);
+            RefreshMetrics();
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
-        finally { cancellation?.Dispose(); cancellation = null; SetBusy(false); }
+        finally
+        {
+            foreach (var gate in gates.Values) gate.Dispose();
+            gates.Clear(); cancellation?.Dispose(); cancellation = null; SetBusy(false);
+        }
+    }
+    private void RefreshMetrics()
+    {
+        int done = rows.Count(r => r.Status == "Concluído");
+        int skipped = rows.Count(r => r.Status.StartsWith("Já existe"));
+        int failed = rows.Count(r => r.Status.StartsWith("Falhou"));
+        int canceled = rows.Count(r => r.Status == "Cancelado");
+        int paused = rows.Count(r => r.Status == "Pausado");
+        var active = rows.Where(r => r.Status == "Baixando...").ToArray();
+        double? speed = active.Any(r => r.BytesPerSecond.HasValue) ? active.Sum(r => r.BytesPerSecond ?? 0) : null;
+        var eta = active.Length > 0 && active.All(r => r.Eta.HasValue) ? active.Max(r => r.Eta) : null;
+        Progress.Value = done + skipped + failed + canceled;
+        Metrics.Text = $"Ativos: {active.Length} | Velocidade medida: {LessonRow.FormatSpeed(speed)} | Restante dos ativos: {(eta.HasValue ? eta.Value.ToString(@"hh\:mm\:ss") : "—")}";
+        Summary.Text = $"Concluídas: {done} | Existentes: {skipped} | Falhas: {failed} | Pausadas: {paused} | Canceladas: {canceled}";
+    }
+    private void PauseClick(object sender, RoutedEventArgs e)
+    {
+        if (LessonGrid.SelectedItem is LessonRow row && gates.TryGetValue(row.Ordem, out var gate) &&
+            (row.Status == "Baixando..." || row.Status == "Na fila" || row.Status.StartsWith("Nova tentativa")))
+        { gate.Pause(); row.Status = "Pausado"; row.ResetTelemetry(); RefreshMetrics(); }
+    }
+    private void ResumeClick(object sender, RoutedEventArgs e)
+    {
+        if (LessonGrid.SelectedItem is LessonRow row && gates.TryGetValue(row.Ordem, out var gate) && gate.IsPaused)
+        { gate.Resume(); row.Status = "Na fila"; RefreshMetrics(); }
     }
     private void SetBusy(bool busy)
     {
         Options.IsEnabled = !busy; ImportActions.IsEnabled = !busy; LessonGrid.IsReadOnly = busy;
-        Authorized.IsEnabled = !busy; StartButton.IsEnabled = !busy; CancelButton.IsEnabled = busy;
+        Authorized.IsEnabled = !busy; StartButton.IsEnabled = !busy; CancelButton.IsEnabled = busy; PauseButton.IsEnabled = busy; ResumeButton.IsEnabled = busy;
     }
     private void CancelClick(object sender, RoutedEventArgs e) => cancellation?.Cancel();
     private void WindowClosing(object? sender, CancelEventArgs e)
