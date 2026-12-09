@@ -1,0 +1,51 @@
+name: Course Studio Linux preview
+on:
+  push:
+    branches: [main, 'feature/linux-avalonia']
+    paths:
+      - 'src/CourseDownloader.Avalonia/**'
+      - 'src/CourseDownloader.Core/**'
+      - 'tests/CourseDownloader.SmokeTests/**'
+      - 'scripts/publish-linux.sh'
+      - 'docs/LINUX.md'
+      - '.github/workflows/course-studio-linux.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/CourseDownloader.Avalonia/**'
+      - 'src/CourseDownloader.Core/**'
+      - 'tests/CourseDownloader.SmokeTests/**'
+      - 'scripts/publish-linux.sh'
+      - 'docs/LINUX.md'
+      - '.github/workflows/course-studio-linux.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Linux runtime and synthetic test dependencies
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1
+      - name: Build Avalonia
+        run: dotnet build src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release --nologo
+      - name: Shared core tests on Linux
+        env:
+          COURSE_STUDIO_TEST_FFMPEG: /usr/bin/ffmpeg
+        run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release
+      - name: Publish portable Linux preview and verify graphical startup
+        env:
+          VERIFY_LINUX_UI: '1'
+        run: bash scripts/publish-linux.sh "$RUNNER_TEMP/course-studio-linux"
+      - name: Upload portable tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-x64-preview
+          path: ${{ runner.temp }}/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz
+          if-no-files-found: error
+          retention-days: 30

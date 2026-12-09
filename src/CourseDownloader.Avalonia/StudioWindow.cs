@@ -90,7 +90,7 @@ public sealed class StudioWindow : Window
             authorized,totalProgress,counters,status,
             new WrapPanel { Children = { ActionButton("Baixar", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),cancel } }
         }};
-        locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,list]);
+        locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation]);
         var library = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(14) };
         library.Children.Add(top); Grid.SetRow(list,1); library.Children.Add(list);
         Grid.SetRow(bottom,2); library.Children.Add(bottom);
@@ -188,7 +188,7 @@ public sealed class StudioWindow : Window
     private async Task StartDownloads()
     {
         if(authorized.IsChecked!=true){status.Text="Confirme a autorização antes de baixar.";return;}
-        if(rows.Any(r=>r.LocalPath!=null)){status.Text="Use uma lista de links para baixar; MP4 locais podem ser compilados separadamente.";return;}
+        if(rows.Any(r=>string.IsNullOrWhiteSpace(r.Lesson.Url))){status.Text="Use uma lista de links para baixar; MP4 locais podem ser compilados separadamente.";return;}
         var manifest=Snapshot();var destination=Root();var isDirect=direct.IsChecked==true;
         var engine=new DownloadEngine(ToolPaths.Resolve(downloader.Text,"N_m3u8DL-RE"),ToolPaths.Resolve(ffmpeg.Text,"ffmpeg"));
         var mode=(CompilationMode)compilation.SelectedIndex;
@@ -201,11 +201,12 @@ public sealed class StudioWindow : Window
                 bool entered=false;
                 try
                 {
-                    await slots.WaitAsync(token);entered=true;row.Update("Baixando",0);Refresh();
+                    await slots.WaitAsync(token);entered=true;row.LocalPath=null;row.Update("Baixando",0);Refresh();
                     var progress=new Progress<DownloadTelemetry>(p=>{
-                        if(row.State!="Baixando")return;
+                        if(!row.State.StartsWith("Baixando",StringComparison.Ordinal))return;
                         var speed=p.BytesPerSecond is double b?$" · {b/1048576:0.00} MiB/s":"";
-                        row.Update("Baixando",p.Percent);status.Text=$"Transferência ativa{speed}";Refresh();
+                        var eta=p.Eta is TimeSpan t?$" · restante {t:hh\\:mm\\:ss}":"";
+                        row.Update("Baixando"+speed+eta,p.Percent);Refresh();
                     });
                     var folder=manifest.Destination(destination,row.Lesson,isDirect);
                     var result=await engine.DownloadAsync(row.Lesson,folder,token,progress);

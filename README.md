@@ -49,6 +49,10 @@ Exemplo de lista TXT (URLs ilustrativas):
 002 - Fundamentos | https://example.com/b.m3u8
 ```
 
+## Linux (prévia em migração)
+
+O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A edição Linux não possui paridade completa com Windows.
+
 ## Desenvolvimento local
 
 Requisitos: Windows x64, Git, SDK .NET 10 e Node.js para os testes da extensão.
@@ -91,6 +95,7 @@ course-downloader-studio/
 | [Studio](docs/COURSE-STUDIO.md) | Importação, downloads, módulos, edição e compilação. |
 | [Extensão](docs/BROWSER-EXTENSION.md) | Instalação, permissões, Native Messaging e diagnóstico. |
 | [YouTube Studio](docs/YOUTUBE-INTEGRATION.md) | OAuth, fila persistente, playlists, limites e recuperação. |
+| [Linux / CachyOS](docs/LINUX.md) | Prévia Avalonia, instalação e limitações. |
 | [Pacotes portáteis](docs/PORTABLE.md) | Download, compilação e atualização dos executáveis. |
 | [Componentes de terceiros](docs/THIRD-PARTY.md) | Procedência, licenças e obrigações de redistribuição. |
 
