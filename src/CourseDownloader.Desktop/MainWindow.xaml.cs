@@ -17,6 +17,7 @@ public sealed class LessonRow(Lesson lesson) : INotifyPropertyChanged
     public string Url { get; set; } = lesson.Url;
     public string? Duracao { get; set; } = lesson.Duracao;
     public string? Modulo { get; set; } = lesson.Modulo;
+    public string? LocalPath { get; set; }
     private double? percent;
     private double? speed;
     private TimeSpan? eta;
@@ -92,12 +93,13 @@ public partial class MainWindow : Window
         Metrics.Text = "Ativos: 0 | Velocidade: - | Restante: -";
         ScanExisting();
     }
-    private CourseManifest Current()
+    private CourseManifest Current(bool organize = false)
     {
         if (!LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell, true) ||
             !LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row, true))
             throw new FormatException("Corrija a edição da tabela.");
-        return CourseManifest.Validate(new(CourseName.Text, ModuleName.Text, rows.Select(r => r.ToLesson()).ToList()));
+        if (organize && rows.Any(r => string.IsNullOrWhiteSpace(r.Url) && r.LocalPath == null)) throw new FormatException("Há aulas sem link e sem vídeo local.");
+        return CourseManifest.Validate(Snapshot(), allowMissingUrls: organize);
     }
     private bool Direct => DirectDestination.IsChecked == true;
     private string Root() => ExistingVideos.NormalizeRoot(Destination.Text);
@@ -117,16 +119,16 @@ public partial class MainWindow : Window
             }
         });
     }
-    private void DestinationChanged(object sender, RoutedEventArgs e) => ScanExisting();
-    private void DestinationModeChanged(object sender, RoutedEventArgs e) => ScanExisting();
+    private void DestinationChanged(object sender, RoutedEventArgs e) => ScanExisting(loadWhenEmpty: ReferenceEquals(sender, Destination));
+    private void DestinationModeChanged(object sender, RoutedEventArgs e) => ScanExisting(loadWhenEmpty: true);
     private void DestinationKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {
-        if (e.Key == System.Windows.Input.Key.Enter) { ScanExisting(); e.Handled = true; }
+        if (e.Key == System.Windows.Input.Key.Enter) { ScanExisting(loadWhenEmpty: true); e.Handled = true; }
     }
     private void LessonEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
     {
         if (e.EditAction == System.Windows.Controls.DataGridEditAction.Commit)
-            Dispatcher.BeginInvoke(new Action(ScanExisting), System.Windows.Threading.DispatcherPriority.Background);
+            Dispatcher.BeginInvoke(new Action(() => ScanExisting()), System.Windows.Threading.DispatcherPriority.Background);
     }
     private void ScanClick(object sender, RoutedEventArgs e) => Try(() =>
     {
@@ -134,12 +136,13 @@ public partial class MainWindow : Window
         ScanExisting();
     });
 
-    private void ScanExisting()
+    private void ScanExisting(bool loadWhenEmpty = false)
     {
         if (!themeReady || cancellation != null) return;
         try
         {
             var root = Root();
+            if (loadWhenEmpty && rows.Count == 0) LoadLocalRows(root);
             var manifest = Snapshot();
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root };
             if (!string.IsNullOrWhiteSpace(manifest.Curso))
@@ -151,6 +154,14 @@ public partial class MainWindow : Window
             int files = folders.Sum(ExistingVideos.Count), exact = 0, possible = 0;
             foreach (var row in rows)
             {
+                if (row.LocalPath != null)
+                {
+                    var present = LocalLibrary.IsInside(root, row.LocalPath) && ExistingVideos.IsUsable(row.LocalPath);
+                    row.Status = present ? "Já existe (local)" : "Arquivo local ausente";
+                    row.ResetTelemetry(completed: present);
+                    if (present) exact++;
+                    continue;
+                }
                 var match = string.IsNullOrWhiteSpace(manifest.Curso) ? null : ExistingVideos.Find(root, manifest, row.ToLesson(), Direct);
                 if (match?.Exact == true)
                 {
@@ -169,11 +180,62 @@ public partial class MainWindow : Window
                     row.Status = "Na fila"; row.ResetTelemetry();
                 }
             }
+            files = Math.Max(files, rows.Count(r => r.LocalPath != null && LocalLibrary.IsInside(root, r.LocalPath) && ExistingVideos.IsUsable(r.LocalPath)));
             ExistingSummary.Text = $"MP4 encontrados: {files} | Correspondências exatas: {exact} | Por ordem (confirmar): {possible}";
             if (rows.Count > 0) { Progress.Maximum = rows.Count; RefreshMetrics(); }
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         { ExistingSummary.Text = "Não foi possível verificar a pasta: " + ex.Message; }
+    }
+
+    private void LoadLocalRows(string root)
+    {
+        var manifest = Snapshot();
+        var folder = Direct || string.IsNullOrWhiteSpace(manifest.Curso) ? root : manifest.CourseDirectory(root);
+        var videos = LocalLibrary.Read(folder, includeModules: Direct || !string.Equals(folder, root, StringComparison.OrdinalIgnoreCase));
+        bool rootFallback = false;
+        if (videos.Count == 0 && !Direct)
+        {
+            videos = LocalLibrary.Read(root, includeModules: false);
+            rootFallback = videos.Count > 0;
+        }
+        if (videos.Count == 0) return;
+        rows.Clear();
+        foreach (var video in videos)
+        {
+            var row = new LessonRow(video.Lesson) { LocalPath = video.Path, Status = "Já existe (local)" };
+            row.ResetTelemetry(completed: true);
+            rows.Add(row);
+        }
+        if (string.IsNullOrWhiteSpace(CourseName.Text))
+            CourseName.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) is { Length: > 0 } name ? name : "Curso";
+        if (rootFallback || string.Equals(folder, root, StringComparison.OrdinalIgnoreCase))
+            DirectDestination.IsChecked = true;
+        Progress.Maximum = rows.Count;
+        LessonGrid.Items.Refresh();
+        Summary.Text = $"{rows.Count} vídeos locais carregados. Confira a ordem antes de organizar.";
+    }
+    private void LoadFolderClick(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        var root = Root();
+        if (rows.Count > 0 && MessageBox.Show(this, "Substituir a lista atual pelos vídeos da pasta? Nenhum arquivo será excluído.",
+            "Carregar vídeos", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        LoadLocalRows(root);
+        ScanExisting();
+    });
+    private int OrganizeFiles(string root, CourseManifest manifest, List<Lesson> updated, bool keepLocalFolder)
+    {
+        var sources = rows.Where(r => r.LocalPath != null).ToDictionary(r => r.Ordem, r => r.LocalPath!);
+        int count = LessonFileRenamer.Organize(root, manifest, updated, sources, Direct, keepLocalFolder);
+        var byOrder = updated.ToDictionary(a => a.Ordem);
+        foreach (var row in rows.Where(r => r.LocalPath != null))
+        {
+            var lesson = byOrder[row.Ordem];
+            var folder = keepLocalFolder ? Path.GetDirectoryName(row.LocalPath!)! : manifest.Destination(root, lesson, Direct);
+            var path = Path.Combine(folder, CourseManifest.FileStem(lesson) + ".mp4");
+            if (ExistingVideos.IsUsable(path)) row.LocalPath = path;
+        }
+        return count;
     }
 
     private void AssociateClick(object sender, RoutedEventArgs e) => Try(() =>
@@ -203,7 +265,7 @@ public partial class MainWindow : Window
             var root = Root();
             if (MessageBox.Show(this, "Mover os MP4 correspondentes para as novas pastas de módulo, sem sobrescrever?\n" + root,
                 "Organizar arquivos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-            moved = LessonFileRenamer.Rename(root, manifest, dialog.Result, Direct);
+            moved = OrganizeFiles(root, manifest, dialog.Result, keepLocalFolder: false);
         }
         var modules = dialog.Result.ToDictionary(a => a.Ordem);
         foreach (var row in rows) row.Modulo = modules[row.Ordem].Modulo;
@@ -256,6 +318,29 @@ public partial class MainWindow : Window
             if (modules.Result is not { Count: 2 } || modules.Result[0].Modulo != "Módulo 1" || modules.Result[1].Modulo != "Módulo 2")
                 throw new InvalidOperationException("Module preview failed.");
             modules.Close();
+            var localFolder = Path.Combine(testRoot, "local");
+            Directory.CreateDirectory(localFolder);
+            for (int i = 1; i <= 7; i++)
+                File.WriteAllText(Path.Combine(localFolder, $"{i:D3} - Aula {i:D3}.mp4"), $"synthetic {i}");
+            rows.Clear();
+            Destination.Text = localFolder;
+            DirectDestination.IsChecked = true;
+            ScanExisting(loadWhenEmpty: true);
+            if (rows.Count != 7 || rows.Any(r => r.LocalPath == null || !string.IsNullOrEmpty(r.Url) || r.PercentValue != 100))
+                throw new InvalidOperationException("Seven local MP4 rows were not loaded.");
+            var local = Current(organize: true);
+            var named = CourseManifest.ApplyTitles(local.Aulas, string.Join("\n", Enumerable.Range(1, 7).Select(i => $"Titulo {i}")));
+            if (OrganizeFiles(localFolder, local, named, keepLocalFolder: true) != 7)
+                throw new InvalidOperationException("Local title batch failed.");
+            foreach (var row in rows) row.Titulo = named.Single(a => a.Ordem == row.Ordem).Titulo;
+            local = Current(organize: true);
+            var assigned = CourseManifest.ApplyModules(local.Aulas, "Modulo", 1, 1);
+            if (OrganizeFiles(localFolder, local, assigned, keepLocalFolder: false) != 7)
+                throw new InvalidOperationException("Local module move failed.");
+            foreach (var row in rows) row.Modulo = assigned.Single(a => a.Ordem == row.Ordem).Modulo;
+            ScanExisting();
+            if (rows.Any(r => r.PercentValue != 100 || !File.Exists(r.LocalPath) || !r.LocalPath!.Contains("Modulo ")))
+                throw new InvalidOperationException("Local file state lost after moving.");
         }
         finally { if (Directory.Exists(testRoot)) Directory.Delete(testRoot, true); }
     }
@@ -293,7 +378,7 @@ public partial class MainWindow : Window
                 if (MessageBox.Show(this, "Confirme a ordem e a pasta dos arquivos:\n" + directory +
                     "\n\nOs MP4 que correspondem aos nomes antigos serão renomeados sem sobrescrever arquivos. Continuar?",
                     "Renomear arquivos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                moved = LessonFileRenamer.Rename(directory, manifest, dialog.Result, Direct);
+                moved = OrganizeFiles(directory, manifest, dialog.Result, keepLocalFolder: true);
             }
             foreach (var row in rows)
             {
@@ -314,6 +399,7 @@ public partial class MainWindow : Window
     {
         Try(() =>
         {
+            if (rows.Any(r => r.LocalPath != null && string.IsNullOrWhiteSpace(r.Url))) throw new FormatException("A lista local não contém os links originais. Para exportar uma lista de downloads, importe ou informe as URLs.");
             var manifest = Current();
             var dialog = new SaveFileDialog { Filter = "JSON|*.json", FileName = "curso.json" };
             if (dialog.ShowDialog() == true)
@@ -338,6 +424,7 @@ public partial class MainWindow : Window
         if (cancellation != null) return;
         try
         {
+            if (rows.Count > 0 && rows.All(r => r.LocalPath != null)) { ScanExisting(); Summary.Text = "Lista de vídeos locais. Use os botões de organização; não é necessário baixar novamente."; return; }
             if (Authorized.IsChecked != true) throw new InvalidOperationException("Confirme as autorizações antes de iniciar.");
             if (string.IsNullOrWhiteSpace(Destination.Text)) throw new FormatException("Informe a pasta de destino.");
             var manifest = Current();

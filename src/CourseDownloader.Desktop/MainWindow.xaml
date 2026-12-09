@@ -70,7 +70,7 @@
       </Grid>
     </Border>
     <StackPanel Grid.Row="2" Margin="0,0,0,12">
-      <WrapPanel x:Name="ImportActions"><Button Content="Importar TXT / CSV / JSON" Click="ImportClick"/><Button Content="Colar links e títulos" Click="PasteClick"/><Button Content="Aplicar títulos em lote" Click="TitlesClick"/><Button Content="Distribuir módulos" Click="ModulesClick"/><Button Content="Verificar vídeos existentes" Click="ScanClick"/><Button Content="Associar vídeos por ordem" Click="AssociateClick"/><Button Content="Exportar JSON" Click="ExportClick"/><Button Content="Remover aula" Click="RemoveClick"/></WrapPanel>
+      <WrapPanel x:Name="ImportActions"><Button Content="Importar TXT / CSV / JSON" Click="ImportClick"/><Button Content="Colar links e títulos" Click="PasteClick"/><Button Content="Aplicar títulos em lote" Click="TitlesClick"/><Button Content="Distribuir módulos" Click="ModulesClick"/><Button Content="Verificar vídeos existentes" Click="ScanClick"/><Button Content="Carregar vídeos da pasta" Click="LoadFolderClick"/><Button Content="Associar vídeos por ordem" Click="AssociateClick"/><Button Content="Exportar JSON" Click="ExportClick"/><Button Content="Remover aula" Click="RemoveClick"/></WrapPanel>
       <TextBlock Text="Edite os nomes e números diretamente na tabela. TXT: Título | URL (uma aula por linha)." Foreground="{DynamicResource StudioMuted}" Margin="0,8,0,0" TextWrapping="Wrap"/>
     </StackPanel>
     <DataGrid Grid.Row="3" x:Name="LessonGrid" CellEditEnding="LessonEditEnding" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="True" SelectionMode="Single" HeadersVisibility="Column" Background="{DynamicResource StudioSurface}" RowBackground="{DynamicResource StudioSurface}" AlternatingRowBackground="{DynamicResource StudioAlternate}" Foreground="{DynamicResource StudioText}" RowHeight="38" BorderBrush="{DynamicResource StudioBorder}" HorizontalGridLinesBrush="{DynamicResource StudioBorder}" VerticalGridLinesBrush="{DynamicResource StudioBorder}">
@@ -91,7 +91,7 @@
     <StackPanel Grid.Row="4" Margin="0,14,0,0">
       <CheckBox x:Name="Authorized" Content="Tenho autorização para baixar estes vídeos e para executar a ferramenta neste computador." Margin="0,0,0,10"/>
       <ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="1"/>
-      <TextBlock x:Name="Metrics" Text="Ativos: 0 | Velocidade: — | Restante: —" Foreground="{DynamicResource StudioMuted}" Margin="0,8,0,0"/><TextBlock x:Name="Summary" Text="Importe as aulas para começar." Margin="0,8,0,10" TextWrapping="Wrap"/>
+      <TextBlock x:Name="Metrics" Text="Ativos: 0 | Velocidade: — | Restante: —" Foreground="{DynamicResource StudioMuted}" Margin="0,8,0,0"/><TextBlock x:Name="Summary" Text="Selecione uma pasta com MP4 ou importe uma lista de aulas." Margin="0,8,0,10" TextWrapping="Wrap"/>
       <WrapPanel><Button x:Name="StartButton" Content="Baixar / tentar novamente" Background="{DynamicResource StudioPrimary}" Foreground="{DynamicResource StudioPrimaryText}" FontWeight="SemiBold" Click="StartClick"/><Button x:Name="CancelButton" Content="Cancelar" Click="CancelClick" IsEnabled="False"/><Button x:Name="PauseButton" Content="Pausar aula" Click="PauseClick" IsEnabled="False"/><Button x:Name="ResumeButton" Content="Retomar aula" Click="ResumeClick" IsEnabled="False"/><Button Content="Abrir pasta de destino" Click="OpenClick"/></WrapPanel>
     </StackPanel>
   </Grid>

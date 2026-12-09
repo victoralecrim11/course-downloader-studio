@@ -8,7 +8,18 @@ public static class LessonFileRenamer
     public static int Rename(string root, CourseManifest manifest, IReadOnlyList<Lesson> renamed, bool direct = false)
         => RenameCore(manifest.Aulas, renamed, a => manifest.Destination(root, a, direct), a => manifest.Destination(root, a, direct));
 
-    private static int RenameCore(IReadOnlyList<Lesson> original, IReadOnlyList<Lesson> renamed, Func<Lesson, string> fromDirectory, Func<Lesson, string> toDirectory)
+    public static int Organize(string root, CourseManifest manifest, IReadOnlyList<Lesson> renamed,
+        IReadOnlyDictionary<int, string> localSources, bool direct, bool keepLocalFolder)
+    {
+        foreach (var path in localSources.Values)
+            if (!LocalLibrary.IsInside(root, path)) throw new IOException("Vídeo fora da pasta escolhida. Recarregue a pasta.");
+        if (localSources.Values.Distinct(StringComparer.OrdinalIgnoreCase).Count() != localSources.Count)
+            throw new IOException("Um arquivo foi associado a mais de uma aula.");
+        return RenameCore(manifest.Aulas, renamed, a => manifest.Destination(root, a, direct),
+            a => manifest.Destination(root, a, direct), localSources, keepLocalFolder);
+    }
+
+    private static int RenameCore(IReadOnlyList<Lesson> original, IReadOnlyList<Lesson> renamed, Func<Lesson, string> fromDirectory, Func<Lesson, string> toDirectory, IReadOnlyDictionary<int, string>? localSources = null, bool keepLocalFolder = false)
     {
         var targets = renamed.ToDictionary(a => a.Ordem);
         if (targets.Count != original.Count || original.Any(a => !targets.ContainsKey(a.Ordem)))
@@ -16,8 +27,10 @@ public static class LessonFileRenamer
         var moves = new List<(string From, string To)>();
         foreach (var lesson in original)
         {
-            var from = Path.Combine(fromDirectory(lesson), CourseManifest.FileStem(lesson) + ".mp4");
-            var to = Path.Combine(toDirectory(targets[lesson.Ordem]), CourseManifest.FileStem(targets[lesson.Ordem]) + ".mp4");
+            var isLocal = localSources != null && localSources.ContainsKey(lesson.Ordem);
+            var from = isLocal ? localSources![lesson.Ordem] : Path.Combine(fromDirectory(lesson), CourseManifest.FileStem(lesson) + ".mp4");
+            var to = Path.Combine(isLocal && keepLocalFolder ? Path.GetDirectoryName(from)! : toDirectory(targets[lesson.Ordem]), CourseManifest.FileStem(targets[lesson.Ordem]) + ".mp4");
+            if (isLocal && !ExistingVideos.IsUsable(from)) throw new IOException("Um vídeo local não está mais disponível. Recarregue a pasta.");
             if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase) || !File.Exists(from)) continue;
             if (File.Exists(to) || Directory.Exists(to))
                 throw new IOException($"Já existe um destino para a aula {lesson.Ordem}. Nenhum arquivo foi alterado.");

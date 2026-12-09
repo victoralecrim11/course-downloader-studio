@@ -90,7 +90,7 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
         return Validate(new(course, null, lessons));
     }
 
-    public static CourseManifest Validate(CourseManifest manifest)
+    public static CourseManifest Validate(CourseManifest manifest, bool allowMissingUrls = false)
     {
         if (string.IsNullOrWhiteSpace(manifest.Curso) || manifest.Aulas is not { Count: > 0 })
             throw new FormatException("Informe o curso e pelo menos uma aula.");
@@ -104,6 +104,7 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
             var url = (lesson.Url ?? "").Trim().TrimStart('\uFEFF').Trim();
             if (url.Length >= 2 && ((url[0] == '"' && url[^1] == '"') || (url[0] == '\'' && url[^1] == '\'')))
                 url = url[1..^1].Trim();
+            if (allowMissingUrls && string.IsNullOrWhiteSpace(url)) { normalized.Add(lesson with { Url = "" }); continue; }
             if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http") ||
                 !uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(uri.UserInfo) ||
                 url.Any(char.IsWhiteSpace))

@@ -76,5 +76,26 @@ try {
     File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(list with { Aulas = per }));
     Check(CourseManifest.Import(json).Aulas[1].Modulo == "Modulo 2", "JSON preserves individual modules");
 } finally { Directory.Delete(moduleRoot,true); }
+var libraryRoot = Path.Combine(Path.GetTempPath(), "course-library-" + Guid.NewGuid());
+Directory.CreateDirectory(libraryRoot);
+try {
+    for (int i = 1; i <= 7; i++) File.WriteAllText(Path.Combine(libraryRoot, $"{i:D3} - Aula {i:D3}.mp4"), $"file {i}");
+    File.WriteAllBytes(Path.Combine(libraryRoot, "008 - Vazio.mp4"), []);
+    Directory.CreateDirectory(Path.Combine(libraryRoot, ".incompletos"));
+    File.WriteAllText(Path.Combine(libraryRoot, ".incompletos", "009 - Parcial.mp4"), "partial");
+    var videos = LocalLibrary.Read(libraryRoot, true);
+    Check(videos.Count == 7 && videos[0].Lesson.Ordem == 1 && videos[6].Lesson.Ordem == 7, "Seven local MP4s listed in original order");
+    Check(videos.All(v => v.Lesson.Url == ""), "Local videos have no invented URL");
+    var local = new CourseManifest("Curso", null, videos.Select(v => v.Lesson).ToList());
+    Invalid(() => CourseManifest.Validate(local), "Network validation still rejects missing URLs");
+    Check(CourseManifest.Validate(local, allowMissingUrls: true).Aulas.Count == 7, "Organization allows local rows");
+    var named = CourseManifest.ApplyTitles(local.Aulas, string.Join("\n", Enumerable.Range(1,7).Select(i => $"Titulo {i}")));
+    var sources = videos.ToDictionary(v => v.Lesson.Ordem, v => v.Path);
+    Check(LessonFileRenamer.Organize(libraryRoot, local, named, sources, true, true) == 7, "Local title batch uses actual source paths");
+    var newPaths = named.ToDictionary(a => a.Ordem, a => Path.Combine(libraryRoot, CourseManifest.FileStem(a)+".mp4"));
+    var modules = CourseManifest.ApplyModules(named, "Modulo", 1, 1);
+    Check(LessonFileRenamer.Organize(libraryRoot, local with { Aulas = named }, modules, newPaths, true, false) == 7, "Local video module batch moves all seven files");
+    Check(LocalLibrary.Read(libraryRoot, true).Count == 7 && File.ReadAllText(Path.Combine(libraryRoot,"Modulo 7","007 - Titulo 7.mp4")) == "file 7", "Reload module folders without losing content");
+} finally { Directory.Delete(libraryRoot,true); }
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
