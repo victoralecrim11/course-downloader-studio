@@ -412,6 +412,7 @@ public partial class MainWindow : Window
             if (!PublicationPanel.IsVisible) throw new InvalidOperationException("YouTube tab not visible.");
             PublicationPanel.VerifyUploadUi();
             PublicationPanel.VerifyPersistence();
+            PublicationPanel.VerifyPlaylistUi();
             StudioTabs.SelectedIndex = 0; UpdateLayout();
         }
         finally { if (Directory.Exists(inboxFolder)) Directory.Delete(inboxFolder,true); }

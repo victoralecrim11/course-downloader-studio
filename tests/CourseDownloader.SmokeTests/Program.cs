@@ -187,5 +187,6 @@ Check(UploadPreflight.Validate(100,TimeSpan.FromMinutes(15),false)==null&&Upload
 Check(UploadPreflight.Validate(100,TimeSpan.FromHours(2),true)==null,"Verified long video allowed");
 Check(UploadPreflight.Validate(256_000_000_001L,TimeSpan.FromMinutes(1),true)!=null&&UploadPreflight.Validate(100,TimeSpan.FromHours(13),true)!=null,"Maximum file size and duration enforced");
 Check(UploadPreflight.ParseDuration("  Duration: 00:15:10.25, start: 0.000000")==TimeSpan.FromSeconds(910.25)&&UploadPreflight.ParseDuration("Duration: N/A")==null,"FFmpeg duration parsing");
+Check(UploadOutcome.Explain("playlistNotFound").Contains("Playlist não encontrada")&&!UploadOutcome.ContinueAfterUploadError("playlistNotFound"),"Missing playlist diagnostic");
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

@@ -18,6 +18,8 @@ public static class UploadOutcome
         "quotaExceeded" or "dailyLimitExceeded" => "Cota da API atingida.",
         "rateLimitExceeded" or "userRateLimitExceeded" => "Limite de requisições atingido.",
         "forbidden" or "insufficientPermissions" or "youtubeSignupRequired" => "Permissão ou configuração do canal insuficiente.",
+        "playlistNotFound" => "Playlist não encontrada. Atualize a lista e selecione a playlist correta.",
+        "playlistForbidden" or "playlistItemsNotAccessible" => "Acesso à playlist negado pelo YouTube.",
         "invalidTitle" => "Título rejeitado pela API.",
         "invalidCategoryId" => "Categoria rejeitada pela API.",
         "invalidDescription" => "Descrição rejeitada pela API.",
