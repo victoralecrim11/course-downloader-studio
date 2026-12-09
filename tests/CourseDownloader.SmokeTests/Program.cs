@@ -188,5 +188,16 @@ Check(UploadPreflight.Validate(100,TimeSpan.FromHours(2),true)==null,"Verified l
 Check(UploadPreflight.Validate(256_000_000_001L,TimeSpan.FromMinutes(1),true)!=null&&UploadPreflight.Validate(100,TimeSpan.FromHours(13),true)!=null,"Maximum file size and duration enforced");
 Check(UploadPreflight.ParseDuration("  Duration: 00:15:10.25, start: 0.000000")==TimeSpan.FromSeconds(910.25)&&UploadPreflight.ParseDuration("Duration: N/A")==null,"FFmpeg duration parsing");
 Check(UploadOutcome.Explain("playlistNotFound").Contains("Playlist não encontrada")&&!UploadOutcome.ContinueAfterUploadError("playlistNotFound"),"Missing playlist diagnostic");
+var reversedPlaylist=new[]{new OrderedPlaylistItem("b","v2","002 - Module 2",0),new OrderedPlaylistItem("a","v1","001 - Module 1",1)};
+var orderMoves=PlaylistOrdering.Plan(reversedPlaylist,i=>PlaylistOrdering.Number(i.Title));
+Check(orderMoves.Count==1&&orderMoves[0]==new PlaylistMove("b",1),"Reverse playlist corrected");
+Check(PlaylistOrdering.Number("010 - Aula")==10&&PlaylistOrdering.Number("Sem número")==null,"Numbered title parsing");
+var mixedPlaylist=new[]{new OrderedPlaylistItem("c","3","003 - C",0),new OrderedPlaylistItem("x","x","Unnumbered",1),new OrderedPlaylistItem("b","2","002 - B",2),new OrderedPlaylistItem("y","y","Other",3),new OrderedPlaylistItem("a","1","001 - A",4)};
+var moves=PlaylistOrdering.Plan(mixedPlaylist,i=>PlaylistOrdering.Number(i.Title));
+var actual=mixedPlaylist.Select(i=>i.Id).ToList();
+foreach(var move in moves){actual.Remove(move.Id);actual.Insert(move.Position,move.Id);}
+Check(actual.SequenceEqual(new[]{"a","x","b","y","c"})&&moves.All(m=>m.Id!="x"&&m.Id!="y"),"Playlist preserves unrelated positions");
+Check(PlaylistOrdering.Plan(mixedPlaylist,i=>null).Count==0,"No numbered entries leaves playlist unchanged");
+Check(UploadOutcome.Explain("manualSortRequired").Contains("classificação manual"),"Manual ordering diagnostic");
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

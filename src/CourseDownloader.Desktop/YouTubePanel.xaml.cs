@@ -85,6 +85,7 @@ public sealed class UploadRow(int order, string title, string module, string pat
     private void Changed() => PropertyChanged?.Invoke(this,new PropertyChangedEventArgs(null));
 }
 
+internal sealed record AccountChoice(string Id,string Label);
 internal sealed record PlaylistChoice(string Id,string Title,string Privacy) { public string Label => $"{Title} ({Privacy}) · {Id}"; }
 public partial class YouTubePanel : UserControl
 {
@@ -114,7 +115,7 @@ public partial class YouTubePanel : UserControl
         Privacy.SelectionChanged+=(_,_)=>SaveQuietly();PlaylistMode.SelectionChanged+=(_,_)=>{UpdatePlaylistPicker();SaveQuietly();};
         ExistingPlaylists.SelectionChanged+=(_,_)=>{if(!loading&&!updatingPlaylists){selectedPlaylistId=ExistingPlaylists.SelectedValue as string;PlaylistNotice.Text=selectedPlaylistId==null?"Selecione uma playlist do canal.":"Playlist selecionada.";SaveQuietly();}}; UpdatePlaylistPicker();
         Audience.SelectionChanged+=(_,_)=>SaveQuietly();PlaylistName.LostFocus+=(_,_)=>SaveQuietly();
-        LongVideos.Checked+=(_,_)=>SaveQuietly();LongVideos.Unchecked+=(_,_)=>SaveQuietly();
+        LongVideos.Checked+=(_,_)=>SaveQuietly();LongVideos.Unchecked+=(_,_)=>SaveQuietly();AutoOrder.Checked+=(_,_)=>SaveQuietly();AutoOrder.Unchecked+=(_,_)=>SaveQuietly();
     }
     private void Busy(bool value) { Options.IsEnabled=Authorized.IsEnabled=!value; Upload.IsEnabled=!value&&service!=null; Queue.IsReadOnly=value; Cancel.IsEnabled=value; }
     internal async void InitializePersistence()
@@ -122,12 +123,13 @@ public partial class YouTubePanel : UserControl
         disk=new(ProtectedStudioStore.DefaultDirectory);
         refreshTimer.Start();
         Busy(false);
+        RefreshAccounts();
         await RestoreConnection();
     }
     private void Persist()
     {
         if(disk==null||string.IsNullOrEmpty(channelId)||loading)return;
-        disk.Save(ProtectedStudioStore.QueueName(channelId),new SavedQueue(rows.Select(r=>r.Snapshot()).ToList(),new(playlists),blockedUntil,Privacy.SelectedIndex,PlaylistMode.SelectedIndex,PlaylistName.Text,Audience.SelectedIndex,LongVideos.IsChecked==true,selectedPlaylistId));
+        disk.Save(ProtectedStudioStore.QueueName(channelId),new SavedQueue(rows.Select(r=>r.Snapshot()).ToList(),new(playlists),blockedUntil,Privacy.SelectedIndex,PlaylistMode.SelectedIndex,PlaylistName.Text,Audience.SelectedIndex,LongVideos.IsChecked==true,selectedPlaylistId,AutoOrder.IsChecked==true));
     }
     private void SaveQuietly()
     {
@@ -148,7 +150,7 @@ public partial class YouTubePanel : UserControl
         {
             rows.Clear();uploaded.Clear();playlists.Clear();blockedUntil=null;
             Authorized.IsChecked=false;
-            selectedPlaylistId=null;catalog=[];Privacy.SelectedIndex=0;PlaylistMode.SelectedIndex=0;PlaylistName.Text="";Audience.SelectedIndex=0;LongVideos.IsChecked=false;
+            selectedPlaylistId=null;catalog=[];Privacy.SelectedIndex=0;PlaylistMode.SelectedIndex=0;PlaylistName.Text="";Audience.SelectedIndex=0;LongVideos.IsChecked=false;AutoOrder.IsChecked=true;
             if(saved!=null)
             {
                 foreach(var entry in saved.Rows)
@@ -159,20 +161,21 @@ public partial class YouTubePanel : UserControl
                 foreach(var pair in saved.Playlists)playlists[pair.Key]=pair.Value;
                 blockedUntil=saved.BlockedUntil;Privacy.SelectedIndex=Math.Clamp(saved.Privacy,0,2);
                 selectedPlaylistId=saved.ExistingPlaylistId??(saved.Mode==3?saved.Name:null);PlaylistName.Text=saved.Mode==3&&saved.ExistingPlaylistId==null?"":saved.Name;PlaylistMode.SelectedIndex=Math.Clamp(saved.Mode,0,3);
-                Audience.SelectedIndex=Math.Clamp(saved.Audience,0,2);LongVideos.IsChecked=saved.LongVideos;
+                Audience.SelectedIndex=Math.Clamp(saved.Audience,0,2);LongVideos.IsChecked=saved.LongVideos;AutoOrder.IsChecked=saved.AutoOrder;
             }
         }
         finally{loading=false;UpdatePlaylistPicker();RefreshCounters();}
     }
-    private async Task RestoreConnection()
+    private async Task RestoreConnection(SavedOAuth? chosen=null)
     {
-        if(IsBusy||disk==null||service!=null)return;
+        if(IsBusy||disk==null||(service!=null&&chosen==null))return;
         operation=new CancellationTokenSource(TimeSpan.FromSeconds(45));Busy(true);restoring=true;
         try
         {
-            var saved=ProtectedOAuthStore.Load(disk);
+            var saved=chosen??ProtectedOAuthStore.Load(disk);
             if(saved==null){Status.Text="Conecte o Google uma vez para salvar a sessão neste usuário Windows.";return;}
-            Channel.Text="Restaurando sessão Google...";
+            if(service==null)Channel.Text="Restaurando sessão Google...";
+            Persist();
             var secrets=new ClientSecrets{ClientId=saved.ClientId,ClientSecret=saved.ClientSecret};
             var token=Newtonsoft.Json.JsonConvert.DeserializeObject<TokenResponse>(saved.TokenJson)??throw new InvalidDataException();
             var store=new ProtectedOAuthStore(disk,secrets);
@@ -181,8 +184,8 @@ public partial class YouTubePanel : UserControl
             var credential=new UserCredential(flow,ProtectedOAuthStore.User,token);
             await AcceptCredential(credential,store,saved.ChannelId,operation.Token);
         }
-        catch(OperationCanceledException){Channel.Text="Sessão não confirmada";Status.Text="Restauração cancelada ou sem resposta. Atualize a situação para tentar novamente.";}
-        catch(Exception ex){Channel.Text="Sessão não confirmada";Status.Text=ex is Google.Apis.Auth.OAuth2.Responses.TokenResponseException?"Autorização expirada ou revogada. Conecte novamente pelo JSON OAuth.":"Não foi possível restaurar a sessão. Confira conexão ou reconecte. A fila local foi preservada.";}
+        catch(OperationCanceledException){if(service==null)Channel.Text="Sessão não confirmada";Status.Text="Restauração cancelada ou sem resposta. Atualize a situação para tentar novamente.";}
+        catch(Exception ex){if(service==null)Channel.Text="Sessão não confirmada";Status.Text=ex is Google.Apis.Auth.OAuth2.Responses.TokenResponseException?"Autorização expirada ou revogada. Conecte novamente pelo JSON OAuth.":"Não foi possível restaurar a sessão. Confira conexão ou reconecte. A fila local foi preservada.";}
         finally{restoring=false;operation.Dispose();operation=null;Busy(false);RefreshCounters();}
     }
     private async Task AcceptCredential(UserCredential credential,ProtectedOAuthStore? store,string? expected,CancellationToken token)
@@ -197,11 +200,15 @@ public partial class YouTubePanel : UserControl
             if(expected!=null&&expected!=channel.Id)throw new InvalidOperationException("Canal diferente da sessão salva.");
             if(disk!=null)
             {
+                Persist();
+                var savedQueue=disk.Read<SavedQueue>(ProtectedStudioStore.QueueName(channel.Id));
+                if(savedQueue?.Rows.Any(r=>r.ChannelId!=null&&r.ChannelId!=channel.Id)==true)throw new InvalidDataException("Fila de outro canal.");
+                store?.Activate(channel.Id,credential.Token,channel.Snippet.Title??channel.Id);
                 LoadQueue(channel.Id);
-                store?.Activate(channel.Id,credential.Token);
             }
             oauth?.Deactivate();service?.Dispose();
             oauth=store;service=candidate;channelId=channel.Id;accepted=true;
+            RefreshAccounts();
             Channel.Text=channel.Snippet.Title+" ("+channel.Id+") — conectado";
             Status.Text=restoring?"Sessão restaurada. Fila recuperada; nenhum envio automático.":"Conta conectada. Sessão protegida no Windows.";
             if(string.IsNullOrEmpty(credential.Token.RefreshToken))Status.Text+=" Google não forneceu token de renovação; nova autorização pode ser necessária.";
@@ -210,25 +217,61 @@ public partial class YouTubePanel : UserControl
         }
         finally{if(!accepted)candidate.Dispose();}
     }
+    private void RefreshAccounts()
+    {
+        if(disk==null)return;
+        try
+        {
+            SavedAccounts.ItemsSource=ProtectedOAuthStore.Accounts(disk).Select(a=>new AccountChoice(a.ChannelId,(string.IsNullOrWhiteSpace(a.Title)?a.ChannelId:a.Title+" ("+a.ChannelId+")"))).OrderBy(a=>a.Label).ToList();
+            SavedAccounts.SelectedValue=string.IsNullOrEmpty(channelId)?ProtectedOAuthStore.Load(disk)?.ChannelId:channelId;
+        }
+        catch{Status.Text="Não foi possível ler as contas salvas. As filas foram preservadas.";}
+    }
+    private async void SwitchAccountClick(object sender,RoutedEventArgs e)
+    {
+        if(IsBusy||disk==null||SavedAccounts.SelectedValue is not string id)return;
+        if(service!=null&&id==channelId)return;
+        SavedOAuth? saved;try{saved=ProtectedOAuthStore.Accounts(disk).SingleOrDefault(a=>a.ChannelId==id);}catch{Status.Text="Não foi possível ler a conta salva.";return;}
+        if(saved!=null)await RestoreConnection(saved);
+        RefreshAccounts();
+    }
     private async void ConnectClick(object sender,RoutedEventArgs e)
     {
         if(IsBusy)return;
-        if(service!=null){Status.Text="Já conectado. Desconecte antes de trocar de conta.";return;}
         var dialog=new OpenFileDialog{Filter="Credenciais OAuth desktop|*.json"};
         if(dialog.ShowDialog(Window.GetWindow(this))!=true)return;
-        operation=new CancellationTokenSource(TimeSpan.FromMinutes(5));Busy(true);
         try
         {
             using var json=JsonDocument.Parse(File.ReadAllBytes(dialog.FileName));
             var installed=json.RootElement.GetProperty("installed");
-            var secrets=new ClientSecrets{ClientId=installed.GetProperty("client_id").GetString(),ClientSecret=installed.GetProperty("client_secret").GetString()};
+            await AuthorizeNew(new ClientSecrets{ClientId=installed.GetProperty("client_id").GetString(),ClientSecret=installed.GetProperty("client_secret").GetString()});
+        }
+        catch{Status.Text="Credenciais OAuth desktop inválidas ou inacessíveis.";}
+    }
+    private async void AddAccountClick(object sender,RoutedEventArgs e)
+    {
+        if(IsBusy||disk==null)return;
+        try
+        {
+            var saved=ProtectedOAuthStore.Load(disk)??ProtectedOAuthStore.Accounts(disk).FirstOrDefault();
+            if(saved==null){Status.Text="Conecte primeiro pelo JSON OAuth.";return;}
+            await AuthorizeNew(new ClientSecrets{ClientId=saved.ClientId,ClientSecret=saved.ClientSecret});
+        }
+        catch{Status.Text="Não foi possível recuperar a configuração OAuth. Use Conectar Google (.json OAuth).";}
+    }
+    private async Task AuthorizeNew(ClientSecrets secrets)
+    {
+        operation=new CancellationTokenSource(TimeSpan.FromMinutes(5));Busy(true);
+        try
+        {
+            Persist();
             var store=disk==null?null:new ProtectedOAuthStore(disk,secrets);
-            var credential=await GoogleWebAuthorizationBroker.AuthorizeAsync(new GoogleAuthorizationCodeFlow.Initializer{ClientSecrets=secrets,Prompt="consent"},[YouTubeService.Scope.YoutubeForceSsl],ProtectedOAuthStore.User,true,operation.Token,(IDataStore?)store??new NullDataStore());
+            var credential=await GoogleWebAuthorizationBroker.AuthorizeAsync(new GoogleAuthorizationCodeFlow.Initializer{ClientSecrets=secrets,Prompt="select_account consent"},[YouTubeService.Scope.YoutubeForceSsl],ProtectedOAuthStore.User,true,operation.Token,(IDataStore?)store??new NullDataStore());
             await AcceptCredential(credential,store,null,operation.Token);
         }
-        catch(OperationCanceledException){Status.Text="Conexão cancelada.";}
-        catch{Status.Text="Não foi possível conectar ou salvar a sessão. Confira credenciais desktop, API, permissões e espaço local.";}
-        finally{operation.Dispose();operation=null;Busy(false);RefreshCounters();}
+        catch(OperationCanceledException){Status.Text="Conexão cancelada. Nenhuma troca de canal realizada.";}
+        catch{Status.Text="Não foi possível conectar ou salvar a sessão. Confira credenciais, usuários de teste e permissões.";}
+        finally{operation.Dispose();operation=null;Busy(false);RefreshCounters();RefreshAccounts();}
     }
     private void DisconnectClick(object sender,RoutedEventArgs e)
     {
@@ -239,7 +282,7 @@ public partial class YouTubePanel : UserControl
             if(disk!=null)ProtectedOAuthStore.Forget(disk);
             oauth?.Deactivate();oauth=null;service?.Dispose();service=null;channelId="";
             rows.Clear();uploaded.Clear();playlists.Clear();blockedUntil=null;Authorized.IsChecked=false;catalog=[];selectedPlaylistId=null;UpdatePlaylistPicker();
-            Channel.Text="Nenhuma conta conectada";Status.Text="Sessão local removida. Fila preservada por canal. Revogue a concessão no Google se desejar.";
+            RefreshAccounts();Channel.Text="Nenhuma conta conectada";Status.Text="Sessão local removida. Fila preservada por canal. Revogue a concessão no Google se desejar.";
             Busy(false);RefreshCounters();
         }
         catch{Status.Text="Não foi possível salvar a fila ou remover as credenciais. Confira o armazenamento local.";}
@@ -492,6 +535,7 @@ public partial class YouTubePanel : UserControl
                 }
             }
             Status.Text=$"Associações regularizadas: {done}; falhas: {failed}; restantes: {pending.Count-done-failed}. Nenhum MP4 reenviado.";
+            if(done>0&&AutoOrder.IsChecked==true){try{foreach(var id in pending.Where(r=>!r.PlaylistPending&&r.PlaylistId!=null).Select(r=>r.PlaylistId!).Distinct())await OrderRemote(id,false,operation.Token);}catch(OperationCanceledException){throw;}catch(Exception ex){Status.Text+=" | Ordenação pendente: "+Describe(ex);}}
         }
         catch(OperationCanceledException){Status.Text=$"Regularização cancelada. {done} concluídas.";}
         catch(Exception ex){Status.Text="Regularização interrompida: "+Describe(ex);}
@@ -518,6 +562,55 @@ public partial class YouTubePanel : UserControl
         }
         catch(Exception ex){Status.Text="Vínculo não confirmado: "+Describe(ex);}
         finally{operation.Dispose();operation=null;Busy(false);RefreshCounters();}
+    }
+    private async Task<List<OrderedPlaylistItem>> ReadPlaylistOrder(string id,CancellationToken token)
+    {
+        await ValidatePlaylist(id,token);
+        var items=new List<OrderedPlaylistItem>();string? next=null;
+        do
+        {
+            var req=service!.PlaylistItems.List("id,snippet");req.PlaylistId=id;req.MaxResults=50;req.PageToken=next;
+            var result=await req.ExecuteAsync(token);
+            foreach(var item in result.Items??[])
+            {
+                if(string.IsNullOrEmpty(item.Id)||item.Snippet?.Position==null||item.Snippet.PlaylistId!=id)
+                    throw new InvalidOperationException("Playlist contém posições não confirmadas.");
+                items.Add(new(item.Id,item.Snippet.ResourceId?.VideoId??"",item.Snippet.Title??"",checked((int)item.Snippet.Position.Value)));
+            }
+            next=result.NextPageToken;
+        }while(!string.IsNullOrEmpty(next));
+        return items;
+    }
+    private async Task<int> OrderRemote(string id,bool manual,CancellationToken token)
+    {
+        var items=await ReadPlaylistOrder(id,token);
+        var ranks=rows.Where(r=>r.VideoId!=null&&r.ChannelId==channelId&&r.PlaylistId==id&&!r.PlaylistPending)
+            .GroupBy(r=>r.VideoId!).ToDictionary(g=>g.Key,g=>g.Min(r=>r.Ordem));
+        var moves=PlaylistOrdering.Plan(items,item=>manual?PlaylistOrdering.Number(item.Title):ranks.TryGetValue(item.VideoId,out var n)?n:null);
+        if(moves.Count==0)return 0;
+        if(manual&&MessageBox.Show(Window.GetWindow(this),$"Organizar os títulos numerados desta playlist? {moves.Count} ajuste(s) de posição. Vídeos sem número conservarão seus lugares. Nenhum MP4 será reenviado.","Ordenar playlist",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return 0;
+        foreach(var move in moves)
+        {
+            token.ThrowIfCancellationRequested();
+            var item=items.Single(i=>i.Id==move.Id);
+            if(string.IsNullOrEmpty(item.VideoId))throw new InvalidOperationException("Playlist contém vídeo sem ID confirmado.");
+            await service!.PlaylistItems.Update(new PlaylistItem{Id=item.Id,Snippet=new PlaylistItemSnippet{PlaylistId=id,ResourceId=new ResourceId{Kind="youtube#video",VideoId=item.VideoId},Position=move.Position}},"snippet").ExecuteAsync(token);
+        }
+        var verified=await ReadPlaylistOrder(id,token);
+        if(PlaylistOrdering.Plan(verified,item=>manual?PlaylistOrdering.Number(item.Title):ranks.TryGetValue(item.VideoId,out var n)?n:null).Count!=0)
+            throw new InvalidOperationException("Playlist não confirmou a ordem final. Confira a classificação manual no YouTube.");
+        return moves.Count;
+    }
+    private async void OrderPlaylistClick(object sender,RoutedEventArgs e)
+    {
+        if(IsBusy||service==null)return;
+        if(PlaylistMode.SelectedIndex!=3||ExistingPlaylists.SelectedItem is not PlaylistChoice target)
+        {Status.Text="Selecione a opção de playlist existente e escolha o destino.";return;}
+        operation=new CancellationTokenSource(TimeSpan.FromMinutes(3));Busy(true);
+        try{var moves=await OrderRemote(target.Id,true,operation.Token);Status.Text=moves==0?"Nenhuma alteração realizada (já ordenada, sem títulos numerados ou cancelada).":$"Ordem confirmada: {moves} ajuste(s). Nenhum vídeo reenviado.";}
+        catch(OperationCanceledException){Status.Text="Ordenação cancelada. Atualize a playlist para conferir alterações parciais.";}
+        catch(Exception ex){Status.Text="Ordenação não concluída: "+Describe(ex)+" Confira o YouTube; alterações parciais podem ter sido aplicadas.";}
+        finally{operation.Dispose();operation=null;Busy(false);}
     }
     private async void UploadClick(object sender, RoutedEventArgs e)
     {
@@ -626,11 +719,22 @@ public partial class YouTubePanel : UserControl
                 }
                 current=null;
             }
+            string? orderNotice=null;
+            if(AutoOrder.IsChecked==true&&mode>0&&stopped==null&&!token.IsCancellationRequested)
+            {
+                try
+                {
+                    foreach(var id in resolved.Values.Distinct())
+                        if(rows.Count(r=>r.VideoId!=null&&r.PlaylistId==id&&!r.PlaylistPending)>1)await OrderRemote(id,false,token);
+                }
+                catch(OperationCanceledException){throw;}
+                catch(Exception ex){orderNotice=" | Ordenação pendente: "+Describe(ex);}
+            }
             try{await RefreshRemote(token);}
             catch(OperationCanceledException){throw;}
             catch(Exception ex){if(IsAuthenticationError(ex))InvalidateConnection();stopped=(stopped==null?"":stopped+" | ")+"Consulta de processamento indisponível: "+Describe(ex);}
             Persist();
-            Status.Text=stopped==null?"Fila finalizada. Atualize a situação para acompanhar o processamento.":"Fila interrompida: "+stopped+" Vídeos restantes não foram enviados.";
+            Status.Text=(stopped==null?"Fila finalizada. Atualize a situação para acompanhar o processamento.":"Fila interrompida: "+stopped+" Vídeos restantes não foram enviados.")+orderNotice;
         }
         catch(OperationCanceledException)
         {
@@ -673,6 +777,17 @@ public partial class YouTubePanel : UserControl
             var queue=local.Read<SavedQueue>(ProtectedStudioStore.QueueName("channel-a"))!;
             if(queue.BlockedUntil!=until||queue.Playlists["key"]!="playlist-a"||!queue.LongVideos||UploadRow.Restore(queue.Rows[0]).VideoId!="synthetic-id"||!UploadRow.Restore(queue.Rows[0]).PlaylistPending||UploadRow.Restore(queue.Rows[1]).State!=UploadState.Unconfirmed||UploadRow.Restore(queue.Rows[2]).State!=UploadState.WaitingLimit)throw new InvalidOperationException("Queue persistence regression.");
             if(local.Read<SavedQueue>(ProtectedStudioStore.QueueName("channel-b"))!=null)throw new InvalidOperationException("Channel isolation failed.");
+            writer.Deactivate();
+            // Legacy file migration and separate encrypted channel sessions.
+            local.Save("oauth.bin",saved);
+            if(ProtectedOAuthStore.Load(local)?.ChannelId!="channel-a")throw new InvalidOperationException("Legacy session not recovered.");
+            var second=new ProtectedOAuthStore(local,secrets);
+            second.Activate("channel-b",new TokenResponse{AccessToken="second-access",RefreshToken="second-refresh"},"Second channel");
+            if(ProtectedOAuthStore.Accounts(local).Count!=2||ProtectedOAuthStore.Load(local)?.ChannelId!="channel-b")throw new InvalidOperationException("Multi-account persistence failed.");
+            second.Deactivate();ProtectedOAuthStore.Forget(local);
+            if(ProtectedOAuthStore.Accounts(local).Count!=1||ProtectedOAuthStore.Load(local)!=null)throw new InvalidOperationException("Disconnect removed another account.");
+            writer.Activate("channel-a",token,"First channel");
+            if(ProtectedOAuthStore.Load(local)?.ChannelId!="channel-a")throw new InvalidOperationException("Account switch failed.");
             writer.Deactivate();ProtectedOAuthStore.Forget(local);
             if(ProtectedOAuthStore.Load(local)!=null||local.Read<SavedQueue>(ProtectedStudioStore.QueueName("channel-a"))==null)throw new InvalidOperationException("Disconnect did not preserve queue.");
         }

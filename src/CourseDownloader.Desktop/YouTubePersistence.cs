@@ -36,7 +36,8 @@ internal sealed class ProtectedStudioStore(string directory)
     internal void Delete(string name){var path=Path.Combine(directory,name);if(File.Exists(path))File.Delete(path);}
     internal static string QueueName(string channel)=>"queue-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(channel)))+".bin";
 }
-internal sealed record SavedOAuth(string ClientId,string ClientSecret,string ChannelId,string TokenJson);
+internal sealed record SavedOAuth(string ClientId,string ClientSecret,string ChannelId,string TokenJson,string Title="");
+internal sealed record OAuthAccounts(string? Active,List<SavedOAuth> Accounts);
 internal sealed class ProtectedOAuthStore(ProtectedStudioStore disk,ClientSecrets secrets) : IDataStore
 {
     internal const string User="current-session";
@@ -44,21 +45,44 @@ internal sealed class ProtectedOAuthStore(ProtectedStudioStore disk,ClientSecret
     private readonly object gate=new();
     private string? json;
     private string? channel;
-    internal static SavedOAuth? Load(ProtectedStudioStore disk)=>disk.Read<SavedOAuth>(FileName);
-    internal static void Forget(ProtectedStudioStore disk)=>disk.Delete(FileName);
-    internal void Activate(string channelId,TokenResponse token)
+    private string title="";
+    private static OAuthAccounts Vault(ProtectedStudioStore disk)
+    {
+        var vault=disk.Read<OAuthAccounts>(FileName);
+        if(vault?.Accounts!=null)return vault;
+        var legacy=disk.Read<SavedOAuth>(FileName);
+        return legacy==null?new(null,[]):new(legacy.ChannelId,[legacy]);
+    }
+    internal static IReadOnlyList<SavedOAuth> Accounts(ProtectedStudioStore disk)=>Vault(disk).Accounts;
+    internal static SavedOAuth? Load(ProtectedStudioStore disk)
+    {
+        var vault=Vault(disk);return vault.Accounts.SingleOrDefault(a=>a.ChannelId==vault.Active);
+    }
+    internal static void Forget(ProtectedStudioStore disk)
+    {
+        var vault=Vault(disk);
+        var remaining=vault.Accounts.Where(a=>a.ChannelId!=vault.Active).ToList();
+        if(remaining.Count==0)disk.Delete(FileName);
+        else disk.Save(FileName,new OAuthAccounts(null,remaining));
+    }
+    internal void Activate(string channelId,TokenResponse token,string channelTitle="")
     {
         lock(gate)
         {
             json=Newtonsoft.Json.JsonConvert.SerializeObject(token);
-            channel=channelId;
-            Persist();
+            channel=channelId;title=channelTitle;
+            Persist(true);
         }
     }
     internal void Deactivate(){lock(gate){channel=null;json=null;}}
-    private void Persist()
+    private void Persist(bool activate=false)
     {
-        if(channel!=null&&json!=null)disk.Save(FileName,new SavedOAuth(secrets.ClientId,secrets.ClientSecret,channel,json));
+        if(channel==null||json==null)return;
+        var vault=Vault(disk);
+        if(!activate&&vault.Active!=channel)return;
+        var accounts=vault.Accounts.Where(a=>a.ChannelId!=channel).ToList();
+        accounts.Add(new SavedOAuth(secrets.ClientId,secrets.ClientSecret,channel,json,title));
+        disk.Save(FileName,new OAuthAccounts(channel,accounts));
     }
     public Task StoreAsync<T>(string key,T value)
     {
@@ -75,7 +99,7 @@ internal sealed class ProtectedOAuthStore(ProtectedStudioStore disk,ClientSecret
     }
     public Task DeleteAsync<T>(string key)
     {
-        lock(gate){if(key==User){if(channel!=null)Forget(disk);json=null;}}
+        lock(gate){if(key==User){if(channel!=null&&Load(disk)?.ChannelId==channel)Forget(disk);json=null;}}
         return Task.CompletedTask;
     }
     public Task ClearAsync()=>DeleteAsync<TokenResponse>(User);
@@ -84,4 +108,4 @@ internal sealed record SavedUpload(int Order,string Title,string Module,string P
     string? PlaylistId,bool PlaylistPending,string PlaylistIssue,UploadState State,string Detail,long Length,long LastWriteUtc,
     string? PlaylistKey,string? PlaylistTitle,string? PlaylistPrivacy);
 internal sealed record SavedQueue(List<SavedUpload> Rows,Dictionary<string,string> Playlists,DateTimeOffset? BlockedUntil,
-    int Privacy,int Mode,string Name,int Audience,bool LongVideos,string? ExistingPlaylistId=null);
+    int Privacy,int Mode,string Name,int Audience,bool LongVideos,string? ExistingPlaylistId=null,bool AutoOrder=true);
