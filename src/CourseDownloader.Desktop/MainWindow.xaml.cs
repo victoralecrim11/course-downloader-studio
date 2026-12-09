@@ -411,6 +411,7 @@ public partial class MainWindow : Window
             StudioTabs.SelectedIndex = 2; UpdateLayout();
             if (!PublicationPanel.IsVisible) throw new InvalidOperationException("YouTube tab not visible.");
             PublicationPanel.VerifyUploadUi();
+            PublicationPanel.VerifyPersistence();
             StudioTabs.SelectedIndex = 0; UpdateLayout();
         }
         finally { if (Directory.Exists(inboxFolder)) Directory.Delete(inboxFolder,true); }
@@ -872,10 +873,12 @@ public partial class MainWindow : Window
         }
     }
 
+    internal void InitializeYouTube()=>PublicationPanel.InitializePersistence();
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
         if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
-        if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; }
+        if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; return; }
+        if(!PublicationPanel.SaveForClose())e.Cancel=true;
     }
     private static void Try(Action action)
     {

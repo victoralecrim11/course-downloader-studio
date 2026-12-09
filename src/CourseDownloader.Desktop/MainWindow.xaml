@@ -131,7 +131,7 @@
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
           <TextBlock Text="Integrações e preferências" FontSize="22" Foreground="{DynamicResource StudioText}" FontWeight="SemiBold"/>
           <TextBlock Text="Extensão Chrome / Edge: instale a extensão autorizada e registre o host usando scripts/register-native-host.ps1. A exportação JSON funciona sem registro." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,12"/>
-          <TextBlock Text="YouTube: habilite a YouTube Data API v3 no Google Cloud, crie credenciais OAuth do tipo aplicativo para computador e selecione o JSON na aba YouTube Studio. A conta fica conectada apenas nesta sessão." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,12"/>
+          <TextBlock Text="YouTube: habilite a YouTube Data API v3 no Google Cloud, crie credenciais OAuth do tipo aplicativo para computador e selecione o JSON na aba YouTube Studio. A sessão e a fila são salvas de forma criptografada no Windows. Desconecte para remover as credenciais locais." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,12"/>
           <TextBlock Text="O tema segue a preferência do botão no cabeçalho. A limpeza de temporários e o histórico protegido de downloads continuam ativos." Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap" Margin="0,12"/>
         </StackPanel></ScrollViewer>
       </TabItem>

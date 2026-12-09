@@ -5,6 +5,7 @@ namespace CourseDownloader.Desktop;
 
 public partial class App : Application
 {
+    private System.Threading.Mutex? uiMutex;
     protected override void OnStartup(StartupEventArgs e)
     {
         if (NativeInbox.IsInvocation(e.Args)) { NativeInbox.Run(Console.OpenStandardInput(), Console.OpenStandardOutput()); Shutdown(0); return; }
@@ -47,8 +48,10 @@ public partial class App : Application
             finally { if (File.Exists(file)) File.Delete(file); }
             return;
         }
+        uiMutex=new System.Threading.Mutex(true,@"Local\CourseDownloaderStudio.PersistentSession",out var first);
+        if(!first){MessageBox.Show("O Studio já está aberto. Use a janela existente para evitar conflitos na fila.");uiMutex.Dispose();uiMutex=null;Shutdown(0);return;}
         base.OnStartup(e);
-        MainWindow = new MainWindow();
-        MainWindow.Show();
+        var main=new MainWindow(); MainWindow=main; main.Show(); main.InitializeYouTube();
     }
+    protected override void OnExit(ExitEventArgs e){if(uiMutex!=null){uiMutex.ReleaseMutex();uiMutex.Dispose();}base.OnExit(e);}
 }

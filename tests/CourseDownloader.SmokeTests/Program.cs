@@ -180,5 +180,12 @@ Check(UploadOutcome.FromRemote("rejected",null)==UploadState.Rejected && UploadO
 Check(UploadOutcome.FromRemote("failed","failed")==UploadState.Failed,"YouTube processing failure");
 Check(UploadOutcome.IsDefiniteFailure("uploadLimitExceeded")&&!UploadOutcome.ContinueAfterUploadError("uploadLimitExceeded"),"Daily limit stops queue without retry");
 Check(UploadOutcome.ContinueAfterUploadError("invalidTitle")&&!UploadOutcome.IsDefiniteFailure(null),"Only known metadata failures continue; uncertain result blocked");
+Check(UploadPreflight.IsLimit("uploadLimitExceeded")&&!UploadPreflight.IsLimit("invalidTitle"),"Upload limit classification");
+var now=DateTimeOffset.UtcNow;
+Check(UploadPreflight.SuggestedRetry("uploadLimitExceeded",now)==now.AddHours(24)&&UploadPreflight.SuggestedRetry("quotaExceeded",now)==null,"Channel cooldown is an estimate, API quota not guessed");
+Check(UploadPreflight.Validate(100,TimeSpan.FromMinutes(15),false)==null&&UploadPreflight.Validate(100,TimeSpan.FromSeconds(901),false)!=null,"15 minute preflight");
+Check(UploadPreflight.Validate(100,TimeSpan.FromHours(2),true)==null,"Verified long video allowed");
+Check(UploadPreflight.Validate(256_000_000_001L,TimeSpan.FromMinutes(1),true)!=null&&UploadPreflight.Validate(100,TimeSpan.FromHours(13),true)!=null,"Maximum file size and duration enforced");
+Check(UploadPreflight.ParseDuration("  Duration: 00:15:10.25, start: 0.000000")==TimeSpan.FromSeconds(910.25)&&UploadPreflight.ParseDuration("Duration: N/A")==null,"FFmpeg duration parsing");
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

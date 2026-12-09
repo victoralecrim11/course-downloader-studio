@@ -1,6 +1,6 @@
 namespace CourseDownloader.Core;
 
-public enum UploadState { Waiting, Sending, Received, Processed, Failed, Rejected, Unconfirmed, Cancelled }
+public enum UploadState { Waiting, Sending, Received, Processed, Failed, Rejected, Unconfirmed, Cancelled, WaitingLimit }
 
 public static class UploadOutcome
 {

@@ -6,14 +6,14 @@
       <TextBlock Text="Envie vídeos próprios ou licenciados. O envio e o processamento no YouTube são etapas distintas." TextWrapping="Wrap" Foreground="{DynamicResource StudioMuted}" Margin="0,5,0,10"/>
     </StackPanel>
     <StackPanel Grid.Row="1" x:Name="Options">
-      <WrapPanel><Button Content="Conectar Google (.json OAuth)" Click="ConnectClick"/><Button Content="Desconectar sessão" Click="DisconnectClick"/><Button Content="Carregar vídeos da biblioteca" Click="LoadClick"/><Button Content="Adicionar MP4" Click="FilesClick"/><Button Content="Atualizar situação no YouTube" Click="RefreshClick"/></WrapPanel>
+      <WrapPanel><Button Content="Conectar Google (.json OAuth)" Click="ConnectClick"/><Button Content="Desconectar sessão" Click="DisconnectClick"/><Button Content="Carregar vídeos da biblioteca" Click="LoadClick"/><Button Content="Adicionar MP4" Click="FilesClick"/><Button Content="Atualizar situação no YouTube" Click="RefreshClick"/><TextBox x:Name="ExistingVideoId" Width="125" Margin="4,0" ToolTip="ID de 11 caracteres do vídeo já existente no canal"/><Button Content="Vincular vídeo já enviado (ID)" Click="LinkExistingClick"/><Button Content="Regularizar playlist pendente" Click="RepairPlaylistClick"/></WrapPanel>
       <TextBlock x:Name="Channel" Text="Nenhuma conta conectada" Foreground="{DynamicResource StudioText}" Margin="0,4,0,8"/>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <StackPanel Margin="0,0,8,0"><TextBlock Text="Visibilidade" Foreground="{DynamicResource StudioText}"/><ComboBox x:Name="Privacy" SelectedIndex="0"><ComboBoxItem Content="Privado" Tag="private"/><ComboBoxItem Content="Não listado" Tag="unlisted"/><ComboBoxItem Content="Público" Tag="public"/></ComboBox></StackPanel>
         <StackPanel Grid.Column="1" Margin="0,0,8,0"><TextBlock Text="Playlists" Foreground="{DynamicResource StudioText}"/><ComboBox x:Name="PlaylistMode" SelectedIndex="0"><ComboBoxItem Content="Sem playlist"/><ComboBoxItem Content="Uma nova por curso"/><ComboBoxItem Content="Uma nova por módulo"/><ComboBoxItem Content="Playlist existente (ID)"/></ComboBox><TextBox x:Name="PlaylistName" ToolTip="Nome ou ID da playlist (conforme a opção)" Margin="0,4"/></StackPanel>
         <StackPanel Grid.Column="2"><TextBlock Text="Conteúdo para crianças?" Foreground="{DynamicResource StudioText}"/><ComboBox x:Name="Audience" SelectedIndex="0"><ComboBoxItem Content="Selecione..."/><ComboBoxItem Content="Sim"/><ComboBoxItem Content="Não"/></ComboBox></StackPanel>
       </Grid>
-      <TextBlock Text="Vídeos acima de 15 minutos podem exigir verificação do canal. Limites diários e cotas também se aplicam." Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap" Margin="0,4"/>
+      <CheckBox x:Name="LongVideos" Content="Meu canal possui recursos intermediários para vídeos acima de 15 minutos." Foreground="{DynamicResource StudioText}" Margin="0,4"/><TextBlock Text="Limites do canal e da API continuam aplicáveis. A fila é retomada apenas por sua confirmação." Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap" Margin="0,4"/>
     </StackPanel>
     <DataGrid Grid.Row="2" x:Name="Queue" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" Background="{DynamicResource StudioSurface}" RowBackground="{DynamicResource StudioSurface}" AlternatingRowBackground="{DynamicResource StudioAlternate}" Foreground="{DynamicResource StudioText}" BorderBrush="{DynamicResource StudioBorder}" HorizontalGridLinesBrush="{DynamicResource StudioBorder}" VerticalGridLinesBrush="{DynamicResource StudioBorder}" RowHeight="34" EnableRowVirtualization="True" HeadersVisibility="Column" Margin="0,8,0,0">
       <DataGrid.Columns>
@@ -21,7 +21,7 @@
         <DataGridTextColumn Header="Ordem" Binding="{Binding Ordem, Mode=OneWay}" Width="62" IsReadOnly="True"/>
         <DataGridTextColumn Header="Vídeo" Binding="{Binding Title}" Width="2*" MinWidth="160"/>
         <DataGridTextColumn Header="Módulo" Binding="{Binding Module}" Width="*" MinWidth="90"/>
-        <DataGridTextColumn Header="Situação" Binding="{Binding Status, Mode=OneWay}" Width="170" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Duração" Binding="{Binding DurationText, Mode=OneWay}" Width="85" IsReadOnly="True"/><DataGridTextColumn Header="Situação" Binding="{Binding Status, Mode=OneWay}" Width="170" IsReadOnly="True"/>
         <DataGridTemplateColumn Header="Upload" Width="115" IsReadOnly="True"><DataGridTemplateColumn.CellTemplate><DataTemplate><Grid Margin="4"><ProgressBar Minimum="0" Maximum="100" Value="{Binding Percent, Mode=OneWay}" Height="18"/><Border Background="{DynamicResource StudioSurface}" CornerRadius="3" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="4,0"><TextBlock Foreground="{DynamicResource StudioText}" Text="{Binding PercentText, Mode=OneWay}" FontSize="11"/></Border></Grid></DataTemplate></DataGridTemplateColumn.CellTemplate></DataGridTemplateColumn>
         <DataGridTextColumn Header="Velocidade" Binding="{Binding Speed, Mode=OneWay}" Width="100" IsReadOnly="True"/>
         <DataGridTextColumn Header="Restante" Binding="{Binding Remaining, Mode=OneWay}" Width="85" IsReadOnly="True"/>
@@ -32,8 +32,8 @@
       <CheckBox x:Name="Authorized" Content="Tenho os direitos necessários para publicar os vídeos selecionados no YouTube." Foreground="{DynamicResource StudioText}" Margin="0,0,0,5"/>
       <ProgressBar x:Name="OverallProgress" Minimum="0" Maximum="100" Height="8"/>
       <TextBlock x:Name="Counters" Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,4"/>
-      <TextBlock x:Name="Status" Text="Conecte sua conta e revise a fila." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap"/>
-      <WrapPanel Margin="0,6,0,0"><Button x:Name="Upload" Content="Enviar selecionados" Click="UploadClick"/><Button x:Name="Cancel" Content="Cancelar operação" Click="CancelClick" IsEnabled="False"/><Button Content="Verificar canal" Click="VerifyChannelClick"/></WrapPanel>
+      <TextBlock x:Name="LimitNotice" Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap"/><TextBlock x:Name="Status" Text="Conecte sua conta e revise a fila." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap"/>
+      <WrapPanel Margin="0,6,0,0"><Button x:Name="Upload" Content="Enviar / retomar selecionados" Click="UploadClick"/><Button x:Name="Cancel" Content="Cancelar operação" Click="CancelClick" IsEnabled="False"/><Button Content="Verificar canal" Click="VerifyChannelClick"/></WrapPanel>
     </StackPanel>
   </Grid>
 </UserControl>
