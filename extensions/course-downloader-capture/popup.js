@@ -55,3 +55,38 @@ chrome.storage.onChanged.addListener((changes,area)=>{
  if(document.activeElement && $("items").contains(document.activeElement))return;
  refresh().then(render).catch(e=>message(e.message));
 });
+bind("inspect",async()=>{
+ if(!$("authorized").checked)throw Error("Confirme a autorização antes de inspecionar.");
+ const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+ if(!tab?.url||!/^https?:/.test(tab.url))throw Error("Abra uma página HTTP(S).");
+ const page=new URL(tab.url);
+ let results, limited=false;
+ try { results=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:inspectMediaOrigins}); }
+ catch { limited=true; results=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspectMediaOrigins}); }
+ const found=new Map();
+ let playlists=0,blobs=0,frames=0;
+ for(const {result} of results){
+  if(!result)continue;
+  playlists+=result.playlists;blobs+=result.blobs;frames+=result.frames;
+  for(const item of result.origins){
+   const kinds=found.get(item.origin)||new Set();item.kinds.forEach(k=>kinds.add(k));found.set(item.origin,kinds);
+  }
+ }
+ const root=$("diagnostics");root.replaceChildren();
+ const summary=document.createElement("small");
+ summary.textContent="Inspeção: "+playlists+" referência(s) M3U8, "+frames+" iframe(s), "+blobs+" blob(s). Apenas origens, sem capturar URLs. "+(limited?"Frames externos sem permissão não foram inspecionados. ":"")+"As referências podem ser duplicadas ou antigas.";
+ root.append(summary);
+ const existing=new Set($("origin").value.split(/[;,\s]+/).filter(Boolean));
+ for(const [origin,kinds] of found){
+  if(origin===page.origin)continue;
+  const box=document.createElement("label"),check=document.createElement("input");check.type="checkbox";
+  check.checked=existing.has(origin);
+  box.append(check,document.createTextNode(" "+origin+" ("+[...kinds].join(", ")+")"));
+  check.onchange=()=>{if(check.checked)existing.add(origin);else existing.delete(origin);$("origin").value=[...existing].join("; ");};
+  root.append(box);
+ }
+ if(![...found.keys()].some(o=>o!==page.origin)){
+  const note=document.createElement("small");note.textContent="Nenhuma origem adicional visível. O player pode estar em um frame sem permissão ou a referência não estar disponível.";root.append(note);
+ }
+ message("Diagnóstico concluído. Selecione somente as origens autorizadas e clique Iniciar nesta aba. Nenhuma permissão foi concedida automaticamente.");
+});

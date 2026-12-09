@@ -7,6 +7,7 @@ chrome.webRequest.onCompleted.addListener(details => {
   chain = chain.catch(()=>{}).then(async () => {
     const {session,items=[]} = await chrome.storage.session.get(["session","items"]);
     if (!session?.active || session.tabId !== details.tabId || !session.origins.includes(url.origin)) return;
+    if (details.initiator && !session.origins.includes(details.initiator)) return;
     if (items.some(x => x.url === details.url) || items.length >= 500) return;
     const tab = await chrome.tabs.get(details.tabId).catch(()=>null);
     if (!tab?.url || new URL(tab.url).origin !== session.pageOrigin) return;

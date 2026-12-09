@@ -20,7 +20,8 @@ jobs:
         run: |
           node --check extensions/course-downloader-capture/worker.js
           node --check extensions/course-downloader-capture/popup.js
-          node --test extensions/course-downloader-capture/worker.test.cjs
+          node --check extensions/course-downloader-capture/diagnostics.js
+          node --test extensions/course-downloader-capture/worker.test.cjs extensions/course-downloader-capture/diagnostics.test.cjs
       - name: Upload extension source
         uses: actions/upload-artifact@v4
         with:
