@@ -23,3 +23,9 @@ A versão anterior em pasta continua disponível pelo script ./scripts/publish-p
 
 ## Formatos alternativos
 O workflow também disponibiliza CourseDownloaderStudio-multi-file-win-x64 como alternativa ao EXE único, com o mesmo código e funcionalidades. Os dois scripts de publicação executam o teste de regressão de importação TXT e atualização da barra de progresso WPF antes de aprovar o pacote. O problema de fechamento durante a importação era uma associação TwoWay a uma propriedade somente leitura, não o empacotamento.
+
+
+## Publicação local e limpeza de versões antigas
+Para atualizar ambas as versões locais, feche o aplicativo e execute, na raiz:
+    .\scripts\publish-current.ps1
+O script compila e valida os dois pacotes em uma pasta temporária antes de substituir as versões atuais em artifacts/CourseDownloaderStudio-single-file e artifacts/CourseDownloaderStudio-multi-file. Remove somente as pastas de publicação antigas conhecidas; não apaga o código-fonte, as pastas de download ou diretórios desconhecidos. Se detectar mídia, links de sistema de arquivos ou um executável em uso, interrompe a substituição para revisão. Se a nova compilação falhar, mantém os pacotes atuais. Não criar novas pastas permanentes com sufixos de correção a cada atualização.
