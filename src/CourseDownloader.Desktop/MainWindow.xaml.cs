@@ -368,6 +368,14 @@ public partial class MainWindow : Window
     internal void VerifyImportRendering(string path)
     {
         VerifyDialogThemes();
+        if (SelectedCompilation != CompilationMode.Separate) throw new InvalidOperationException("Default download mode changed.");
+        OutputMode.SelectedIndex = 1;
+        CompilationQuality.SelectedIndex = 1;
+        if (SelectedCompilation != CompilationMode.PerModule || CompilationHeight != 720) throw new InvalidOperationException("Module compilation controls failed.");
+        OutputMode.SelectedIndex = 2;
+        CompilationQuality.SelectedIndex = 0;
+        if (SelectedCompilation != CompilationMode.WholeCourse || CompilationHeight != 1080) throw new InvalidOperationException("Course compilation controls failed.");
+        OutputMode.SelectedIndex = 0;
         var inboxFolder = Path.Combine(Path.GetTempPath(), "studio-inbox-" + Guid.NewGuid().ToString("N"));
         try
         {
@@ -613,9 +621,58 @@ public partial class MainWindow : Window
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         });
     }
+    private CompilationMode SelectedCompilation => (CompilationMode)OutputMode.SelectedIndex;
+    private int CompilationHeight => CompilationQuality.SelectedIndex == 1 ? 720 : 1080;
+    private async Task CompileFiles(CourseManifest manifest, string root, bool direct, CompilationMode mode, int height, CancellationToken token)
+    {
+        var inputs = manifest.Aulas.Select(lesson =>
+        {
+            var row = rows.Single(r => r.Ordem == lesson.Ordem);
+            var path = row.LocalPath ?? Path.Combine(manifest.Destination(root, lesson, direct), CourseManifest.FileStem(lesson) + ".mp4");
+            if (!LocalLibrary.IsInside(root,path) || !ExistingVideos.IsUsable(path))
+                throw new IOException($"Aula {lesson.Ordem}: MP4 ausente. Conclua os downloads antes de unir.");
+            return new CompilationInput(lesson,path);
+        }).ToList();
+        var jobs = VideoCompiler.Plan(manifest,root,direct,mode,inputs);
+        if (jobs.Any(job => File.Exists(job.Output) || Directory.Exists(job.Output)))
+            throw new IOException("Já existe um compilado com o nome previsto. Renomeie ou mova o arquivo existente antes de gerar outro.");
+        var ffmpeg = EnginePaths.Resolve().FFmpeg;
+        PauseButton.IsEnabled = ResumeButton.IsEnabled = false;
+        Progress.IsIndeterminate = true;
+        try
+        {
+            for (int i = 0; i < jobs.Count; i++)
+            {
+                var prefix = $"Compilado {i+1}/{jobs.Count}: ";
+                var progress = new Progress<string>(s => { if (!token.IsCancellationRequested && Progress.IsIndeterminate) Summary.Text = prefix + s; });
+                await VideoCompiler.CompileAsync(ffmpeg,jobs[i],height,token,progress);
+            }
+            Summary.Text = $"{jobs.Count} compilado(s) gerado(s) em .compilados. Aulas individuais preservadas.";
+        }
+        finally { Progress.IsIndeterminate = false; }
+    }
+    private async void CompileExistingClick(object sender, RoutedEventArgs e)
+    {
+        if (cancellation != null) return;
+        try
+        {
+            var mode = SelectedCompilation;
+            if (mode == CompilationMode.Separate) throw new FormatException("Selecione MP4 único por módulo ou MP4 único do curso.");
+            var manifest = BatchManifest();
+            var root = Root(); var direct = Direct; var height = CompilationHeight;
+            if (MessageBox.Show(this, $"Unir {manifest.Aulas.Count} vídeos locais em {height}p? Os MP4 originais serão preservados. A conversão pode consumir espaço e CPU.", "Compilar vídeos", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            cancellation = new(); SetBusy(true);
+            await CompileFiles(manifest,root,direct,mode,height,cancellation.Token);
+        }
+        catch (OperationCanceledException) { Summary.Text = "Compilação cancelada. Aulas individuais preservadas."; }
+        catch (Exception ex) { MessageBox.Show(ex.Message,"Course Downloader Studio",MessageBoxButton.OK,MessageBoxImage.Warning); }
+        finally { cancellation?.Dispose(); cancellation = null; SetBusy(false); }
+    }
+
     private async void StartClick(object sender, RoutedEventArgs e)
     {
         if (cancellation != null) return;
+        if (rows.Count > 0 && rows.All(r => r.LocalPath != null) && SelectedCompilation != CompilationMode.Separate) { CompileExistingClick(sender,e); return; }
         try
         {
             if (rows.Count > 0 && rows.All(r => r.LocalPath != null)) { ScanExisting(); Summary.Text = "Lista de vídeos locais. Use os botões de organização; não é necessário baixar novamente."; return; }
@@ -624,11 +681,22 @@ public partial class MainWindow : Window
             var manifest = Current();
             var root = Root();
             var direct = Direct;
+            var mode = SelectedCompilation; var height = CompilationHeight;
             var existing = manifest.Aulas.ToDictionary(a => a.Ordem, a => ExistingVideos.Find(root, manifest, a, direct));
             var ambiguous = existing.Values.Count(m => m is { Exact: false });
             if (ambiguous > 0 && MessageBox.Show(this, $"{ambiguous} aulas têm um possível vídeo existente com nome diferente. Deseja baixar mesmo assim? Escolha Não para associar por ordem ou conferir os arquivos.",
                 "Vídeos existentes", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { ScanExisting(); return; }
-            if (existing.Values.All(m => m?.Exact == true)) { var remaining = PruneWorkspaces(manifest, root, direct); ScanExisting(); Summary.Text = "Todas as aulas já existem no destino. Nenhum download necessário." + WorkspaceNotice(remaining); return; }
+            if (existing.Values.All(m => m?.Exact == true))
+            {
+                var remaining = PruneWorkspaces(manifest, root, direct); ScanExisting();
+                Summary.Text = "Todas as aulas já existem no destino. Nenhum download necessário." + WorkspaceNotice(remaining);
+                if (mode != CompilationMode.Separate)
+                {
+                    cancellation = new(); SetBusy(true);
+                    await CompileFiles(manifest,root,direct,mode,height,cancellation.Token);
+                }
+                return;
+            }
             var paths = EnginePaths.Resolve();
             var engine = new DownloadEngine(paths.Downloader, paths.FFmpeg);
             var selected = rows.ToDictionary(r => r.Ordem);
@@ -722,7 +790,14 @@ public partial class MainWindow : Window
             RefreshMetrics();
             Summary.Text += WorkspaceNotice(remainingWorkspaces);
             if (historyFailures > 0) Summary.Text += $" | {historyFailures} links não puderam ser salvos no histórico.";
+            if (mode != CompilationMode.Separate && !token.IsCancellationRequested)
+            {
+                if (rows.All(r => r.Status == "Concluído" || r.Status.StartsWith("Já existe")))
+                    await CompileFiles(manifest,root,direct,mode,height,token);
+                else Summary.Text += " | Compilação não iniciada: há aulas pendentes.";
+            }
         }
+        catch (OperationCanceledException) { Summary.Text = "Operação cancelada. MP4 concluídos preservados."; }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally
         {
@@ -764,7 +839,7 @@ public partial class MainWindow : Window
     }
     private void SetBusy(bool busy)
     {
-        Options.IsEnabled = !busy; ImportActions.IsEnabled = !busy; LessonGrid.IsReadOnly = busy;
+        Options.IsEnabled = !busy; ImportActions.IsEnabled = !busy; CompilationOptions.IsEnabled = !busy; LessonGrid.IsReadOnly = busy;
         Authorized.IsEnabled = !busy; StartButton.IsEnabled = !busy; CancelButton.IsEnabled = busy; PauseButton.IsEnabled = busy; ResumeButton.IsEnabled = busy;
     }
     private void CancelClick(object sender, RoutedEventArgs e) => cancellation?.Cancel();

@@ -83,6 +83,15 @@
       </Expander>
     </Border>
     <StackPanel Grid.Row="2" Margin="0,0,0,5">
+            <WrapPanel Margin="0,0,0,5" x:Name="CompilationOptions">
+        <TextBlock Text="Formato de saída" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource StudioText}"/>
+        <ComboBox x:Name="OutputMode" SelectedIndex="0" Width="230" Margin="0,0,8,4">
+          <ComboBoxItem Content="MP4 por aula (original)"/><ComboBoxItem Content="MP4 único por módulo"/><ComboBoxItem Content="MP4 único do curso"/>
+        </ComboBox>
+        <ComboBox x:Name="CompilationQuality" SelectedIndex="0" Width="100" Margin="0,0,8,4" ToolTip="Resolução do compilado; os arquivos originais não serão alterados"><ComboBoxItem Content="1080p"/><ComboBoxItem Content="720p"/></ComboBox>
+        <Button Content="Unir vídeos existentes" Click="CompileExistingClick" ToolTip="Gera um compilado sem novos downloads"/>
+        <TextBlock Text="Os MP4 individuais serão preservados." VerticalAlignment="Center" Foreground="{DynamicResource StudioMuted}" Margin="4,0,0,0" TextWrapping="Wrap"/>
+      </WrapPanel>
       <WrapPanel x:Name="ImportActions">
         <Button Content="Importar TXT / CSV / JSON" Click="ImportClick"/><Button Content="Colar links e títulos" Click="PasteClick"/><Button Content="Aplicar títulos em lote" Click="TitlesClick"/><Button Content="Distribuir módulos" Click="ModulesClick"/><Button Content="Carregar vídeos da pasta" Click="LoadFolderClick"/>
         <Button Content="Verificar existentes" Click="ScanClick"/><Button Content="Associar por ordem" Click="AssociateClick"/><Button Content="Exportar JSON" Click="ExportClick"/><Button Content="Remover selecionadas" Click="RemoveClick"/><Button Content="Selecionar todas" Click="SelectAllClick"/>
