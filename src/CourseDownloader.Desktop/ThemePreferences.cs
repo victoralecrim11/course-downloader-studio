@@ -1,0 +1,54 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Media;
+
+namespace CourseDownloader.Desktop;
+
+internal static class ThemePreferences
+{
+    private static string PreferencePath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+        "CourseDownloaderStudio", "theme.txt");
+
+    public static bool Load()
+    {
+        try { return File.Exists(PreferencePath) && File.ReadAllText(PreferencePath).Trim() == "dark"; }
+        catch (IOException) { return false; }
+        catch (UnauthorizedAccessException) { return false; }
+    }
+
+    public static void Save(bool dark)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(PreferencePath)!);
+            File.WriteAllText(PreferencePath, dark ? "dark" : "light");
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    public static void Apply(Window window, bool dark)
+    {
+        // WPF Fluent handles native controls, focus, hover, menus and disabled states.
+        // Application theme API is marked experimental by WPF in .NET 10.
+#pragma warning disable WPF0001
+        Application.Current.ThemeMode = dark ? ThemeMode.Dark : ThemeMode.Light;
+#pragma warning restore WPF0001
+        void Brush(string key, string value)
+        {
+            var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
+            brush.Freeze();
+            window.Resources[key] = brush;
+        }
+        Brush("StudioBackground", dark ? "#111827" : "#F3F5FA");
+        Brush("StudioSurface", dark ? "#1E293B" : "#FFFFFF");
+        Brush("StudioText", dark ? "#F1F5F9" : "#192337");
+        Brush("StudioMuted", dark ? "#CBD5E1" : "#475569");
+        Brush("StudioBorder", dark ? "#475569" : "#D5DCE8");
+        Brush("StudioAlternate", dark ? "#263449" : "#EFF3FA");
+        Brush("StudioHeader", dark ? "#0B1220" : "#192337");
+        Brush("StudioPrimary", dark ? "#284B8C" : "#D8E4FF");
+        Brush("StudioPrimaryText", dark ? "#FFFFFF" : "#172554");
+    }
+}

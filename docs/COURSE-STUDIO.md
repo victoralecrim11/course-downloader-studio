@@ -35,3 +35,6 @@ scripts/exportar-titulos.js coleta apenas títulos visíveis por seletor CSS inf
 
 ## Limitações
 A nova interface não utiliza o programa WPF original como janela principal: o código original foi preservado para rastreabilidade e a lógica BatchInputParser foi reutilizada. O histórico persistente, extensão própria, progresso por fragmento, integração com YouTube e publicação self-contained ainda não fazem parte desta versão. Arquivos existentes são identificados pelo caminho, não pelo hash. O motor original e FFmpeg possuem suas próprias licenças; confira-as antes de redistribuir. Não publique materiais de terceiros sem autorização.
+
+## Aparência
+Use o botão Tema escuro no cabeçalho para alternar entre claro e escuro sem reiniciar. A preferência fica em %LOCALAPPDATA%\CourseDownloaderStudio\theme.txt; a instalação começa no tema claro. A interface usa o tema Fluent do WPF e recursos dinâmicos para a paleta do aplicativo. Os diálogos nativos seguem o comportamento do Windows.

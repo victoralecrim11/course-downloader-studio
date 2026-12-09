@@ -25,11 +25,22 @@ public partial class MainWindow : Window
 {
     private readonly ObservableCollection<LessonRow> rows = [];
     private CancellationTokenSource? cancellation;
+    private bool themeReady;
     public MainWindow()
     {
         InitializeComponent();
         Destination.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Cursos");
         LessonGrid.ItemsSource = rows;
+        ThemeToggle.IsChecked = ThemePreferences.Load();
+        ThemePreferences.Apply(this, ThemeToggle.IsChecked == true);
+        themeReady = true;
+    }
+    private void ThemeChanged(object sender, RoutedEventArgs e)
+    {
+        if (!themeReady) return;
+        var dark = ThemeToggle.IsChecked == true;
+        ThemePreferences.Apply(this, dark);
+        ThemePreferences.Save(dark);
     }
     private void LoadManifest(CourseManifest manifest)
     {
