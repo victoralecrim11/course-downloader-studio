@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Styling;
+using Avalonia.Threading;
 using Avalonia.Themes.Fluent;
 
 namespace CourseDownloader.AvaloniaDesktop;
@@ -29,11 +30,11 @@ public sealed class StudioApp : Application
             var window = new StudioWindow();
             desktop.MainWindow = window;
             if (Program.VerifyUi)
-                window.Opened += (_, _) =>
+                window.Opened += (_, _) => Dispatcher.UIThread.Post(() =>
                 {
                     try { window.VerifyUi(); desktop.Shutdown(0); }
                     catch (Exception ex) { Console.Error.WriteLine(ex.Message); desktop.Shutdown(1); }
-                };
+                }, DispatcherPriority.Background);
         }
         base.OnFrameworkInitializationCompleted();
     }
