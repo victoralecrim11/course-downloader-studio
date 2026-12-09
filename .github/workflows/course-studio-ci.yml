@@ -1,0 +1,19 @@
+name: Course Studio CI
+on:
+  push:
+    branches: [main, 'feature/**']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build CourseDownloader.sln -c Release --nologo
+      - run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build

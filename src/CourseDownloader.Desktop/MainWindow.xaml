@@ -65,7 +65,7 @@
     <Border Grid.Row="1" Background="{DynamicResource StudioSurface}" CornerRadius="8" Padding="14" Margin="0,0,0,12">
       <Grid x:Name="Options"><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel Margin="0,0,12,0"><TextBlock Text="Nome do curso" FontWeight="SemiBold"/><TextBox x:Name="CourseName" Text="FastAPI"/><TextBlock Text="Pasta de destino" FontWeight="SemiBold"/><TextBox x:Name="Destination"/></StackPanel>
-        <StackPanel Grid.Column="1" Margin="0,0,12,0"><TextBlock Text="Módulo (opcional)" FontWeight="SemiBold"/><TextBox x:Name="ModuleName"/><TextBlock Text="Downloads simultâneos"/><ComboBox x:Name="Concurrency" SelectedIndex="0" Margin="0,4,0,0"><ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="3"/><ComboBoxItem Content="4"/></ComboBox></StackPanel>
+        <StackPanel Grid.Column="1" Margin="0,0,12,0"><TextBlock Text="Módulo (opcional)" FontWeight="SemiBold"/><TextBox x:Name="ModuleName"/><TextBlock Text="Downloads simultâneos"/><ComboBox x:Name="Concurrency" IsEditable="True" Text="2" Margin="0,4,0,8" ToolTip="Digite qualquer limite positivo ou selecione Ilimitado"><ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="3"/><ComboBoxItem Content="4"/><ComboBoxItem Content="6"/><ComboBoxItem Content="8"/><ComboBoxItem Content="16"/><ComboBoxItem Content="Ilimitado"/></ComboBox><TextBlock Text="Limite por download (Mbps; vazio = sem limite)"/><TextBox x:Name="SpeedLimit" ToolTip="Ex.: 15 = 15 Mbps por aula" Margin="0,4,0,6"/><TextBlock Text="Novas tentativas por falha (0 a 3)"/><ComboBox x:Name="RetryCount" SelectedIndex="1" Margin="0,4,0,0"><ComboBoxItem Content="0"/><ComboBoxItem Content="1"/><ComboBoxItem Content="2"/><ComboBoxItem Content="3"/></ComboBox></StackPanel>
         <StackPanel Grid.Column="2" VerticalAlignment="Bottom"><Button Content="Escolher pasta" Click="BrowseClick" Margin="0,0,0,10"/></StackPanel>
       </Grid>
     </Border>
@@ -78,14 +78,21 @@
         <DataGridTextColumn Header="Ordem" Binding="{Binding Ordem, UpdateSourceTrigger=PropertyChanged}" Width="75"/>
         <DataGridTextColumn Header="Nome da aula" Binding="{Binding Titulo, UpdateSourceTrigger=PropertyChanged}" Width="2*"/>
         <DataGridTextColumn Header="URL M3U8" Binding="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
-        <DataGridTextColumn Header="Situação" Binding="{Binding Status}" Width="190" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Situação" Binding="{Binding Status}" Width="145" IsReadOnly="True"/>
+        <DataGridTemplateColumn Header="Progresso" Width="115" IsReadOnly="True">
+          <DataGridTemplateColumn.CellTemplate><DataTemplate>
+            <Grid Margin="5,3"><ProgressBar Minimum="0" Maximum="100" Value="{Binding PercentValue}" IsIndeterminate="{Binding Indeterminate}" Height="17" VerticalAlignment="Center"/><Border Background="{DynamicResource StudioSurface}" CornerRadius="3" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="4,0"><TextBlock Text="{Binding PercentText}" FontSize="11"/></Border></Grid>
+          </DataTemplate></DataGridTemplateColumn.CellTemplate>
+        </DataGridTemplateColumn>
+        <DataGridTextColumn Header="Velocidade" Binding="{Binding SpeedText}" Width="100" IsReadOnly="True"/>
+        <DataGridTextColumn Header="Restante" Binding="{Binding EtaText}" Width="90" IsReadOnly="True"/>
       </DataGrid.Columns>
     </DataGrid>
     <StackPanel Grid.Row="4" Margin="0,14,0,0">
       <CheckBox x:Name="Authorized" Content="Tenho autorização para baixar estes vídeos e para executar a ferramenta neste computador." Margin="0,0,0,10"/>
       <ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="1"/>
-      <TextBlock x:Name="Summary" Text="Importe as aulas para começar." Margin="0,8,0,10" TextWrapping="Wrap"/>
-      <WrapPanel><Button x:Name="StartButton" Content="Baixar / tentar novamente" Background="{DynamicResource StudioPrimary}" Foreground="{DynamicResource StudioPrimaryText}" FontWeight="SemiBold" Click="StartClick"/><Button x:Name="CancelButton" Content="Cancelar" Click="CancelClick" IsEnabled="False"/><Button Content="Abrir pasta de destino" Click="OpenClick"/></WrapPanel>
+      <TextBlock x:Name="Metrics" Text="Ativos: 0 | Velocidade: — | Restante: —" Foreground="{DynamicResource StudioMuted}" Margin="0,8,0,0"/><TextBlock x:Name="Summary" Text="Importe as aulas para começar." Margin="0,8,0,10" TextWrapping="Wrap"/>
+      <WrapPanel><Button x:Name="StartButton" Content="Baixar / tentar novamente" Background="{DynamicResource StudioPrimary}" Foreground="{DynamicResource StudioPrimaryText}" FontWeight="SemiBold" Click="StartClick"/><Button x:Name="CancelButton" Content="Cancelar" Click="CancelClick" IsEnabled="False"/><Button x:Name="PauseButton" Content="Pausar aula" Click="PauseClick" IsEnabled="False"/><Button x:Name="ResumeButton" Content="Retomar aula" Click="ResumeClick" IsEnabled="False"/><Button Content="Abrir pasta de destino" Click="OpenClick"/></WrapPanel>
     </StackPanel>
   </Grid>
 </Window>

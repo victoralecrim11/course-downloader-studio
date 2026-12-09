@@ -22,4 +22,5 @@ try {
   File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(sorted));
   Check(CourseManifest.Import(json).Aulas[0].Titulo == "A", "JSON importado");
 } finally { Directory.Delete(temp, true); }
+await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
