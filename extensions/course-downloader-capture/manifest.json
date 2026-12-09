@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Course Downloader Capture",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Organiza playlists HLS autorizadas para importar no Studio.",
   "permissions": [
     "storage",
@@ -10,6 +10,7 @@
     "webRequest",
     "nativeMessaging"
   ],
+  "optional_permissions": ["webNavigation"],
   "optional_host_permissions": [
     "https://*/*",
     "http://*/*"

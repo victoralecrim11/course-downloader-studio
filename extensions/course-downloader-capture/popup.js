@@ -60,9 +60,8 @@ bind("inspect",async()=>{
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
  if(!tab?.url||!/^https?:/.test(tab.url))throw Error("Abra uma página HTTP(S).");
  const page=new URL(tab.url);
- let results, limited=false;
- try { results=await chrome.scripting.executeScript({target:{tabId:tab.id,allFrames:true},func:inspectMediaOrigins}); }
- catch { limited=true; results=await chrome.scripting.executeScript({target:{tabId:tab.id},func:inspectMediaOrigins}); }
+ const results=await chrome.scripting.executeScript({target:{tabId:tab.id,frameIds:[0]},func:inspectMediaOrigins});
+ const limited=true;
  const found=new Map();
  let playlists=0,blobs=0,frames=0;
  for(const {result} of results){
@@ -74,7 +73,7 @@ bind("inspect",async()=>{
  }
  const root=$("diagnostics");root.replaceChildren();
  const summary=document.createElement("small");
- summary.textContent="Inspeção: "+playlists+" referência(s) M3U8, "+frames+" iframe(s), "+blobs+" blob(s). Apenas origens, sem capturar URLs. "+(limited?"Frames externos sem permissão não foram inspecionados. ":"")+"As referências podem ser duplicadas ou antigas.";
+ summary.textContent="Inspeção: "+playlists+" referência(s) M3U8, "+frames+" iframe(s), "+blobs+" blob(s). Apenas origens, sem capturar URLs. "+(limited?"Inspeção do documento principal. Use o inventário avançado para verificar frames separadamente. ":"")+"As referências podem ser duplicadas ou antigas.";
  root.append(summary);
  const existing=new Set($("origin").value.split(/[;,\s]+/).filter(Boolean));
  for(const [origin,kinds] of found){
@@ -90,3 +89,42 @@ bind("inspect",async()=>{
  }
  message("Diagnóstico concluído. Selecione somente as origens autorizadas e clique Iniciar nesta aba. Nenhuma permissão foi concedida automaticamente.");
 });
+function diagnosticLine(root, text) {
+ const line=document.createElement("p");line.className="diagnostic-line";line.textContent=text;root.append(line);
+}
+async function renderNetwork(){
+ const {session:activeSession,networkRows=[]}=await chrome.storage.session.get(["session","networkRows"]);
+ const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+ const root=$("networkRows");root.replaceChildren();
+ diagnosticLine(root,"Rede observável — apenas origens e contagens");
+ if(!activeSession||activeSession.tabId!==tab?.id||httpOrigin(tab.url)!==activeSession.pageOrigin){
+  diagnosticLine(root,"Nenhuma sessão de monitoramento nesta aba.");return;
+ }
+ if(!networkRows.length)diagnosticLine(root,"Nenhum evento M3U8 observável registrado nesta sessão.");
+ for(const row of networkRows){
+  diagnosticLine(root,"Frame "+(row.frameId??"não informado")+" | "+(row.initiator||"Iniciador não informado")+" → "+row.destination+" | "+row.outcome+" | "+row.count+" evento(s)"+(row.cached?" | cache informado":""));
+ }
+}
+bind("refreshNetwork",renderNetwork);
+$("advanced").addEventListener("toggle",()=>{if($("advanced").open)renderNetwork().catch(e=>message(e.message));});
+$("frameInventory").onclick=async()=>{
+ try{
+  if(!$("authorized").checked)throw Error("Confirme a autorização antes de inspecionar.");
+  // Request in the user gesture; navigation access is optional and does not grant host access.
+  const granted=await chrome.permissions.request({permissions:["webNavigation"]});
+  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+  const approved=$("origin").value.split(/[;,\s]+/).filter(Boolean);
+  const report=await inspectFrameInventory(chrome,tab,approved,inspectMediaOrigins);
+  const root=$("frameRows");root.replaceChildren();
+  diagnosticLine(root,"Inventário da aba: "+report.frames.length+" frame(s)"+(report.limited||!granted?" — inventário limitado":"")+(report.truncated?" — limitado a 60":""));
+  for(const frame of report.frames){
+   diagnosticLine(root,"Frame "+frame.frameId+(frame.parentFrameId>=0?" (pai "+frame.parentFrameId+")":" — principal")+" | "+(frame.origin||"origem indisponível")+" | "+frame.state);
+   if(frame.result){
+    diagnosticLine(root,"Referências: "+frame.result.playlists+" M3U8, "+frame.result.blobs+" blob(s), "+frame.result.frames+" iframe(s).");
+    for(const item of frame.result.origins)diagnosticLine(root,item.origin+" ("+item.kinds.join(", ")+")");
+   }
+  }
+  await renderNetwork();
+  message("Inventário concluído. Nenhuma permissão de origem foi concedida automaticamente.");
+ }catch(e){message("Diagnóstico indisponível: "+e.message);}
+};
