@@ -28,7 +28,7 @@ internal static class ThemePreferences
         catch (UnauthorizedAccessException) { }
     }
 
-    public static void Apply(Window window, bool dark)
+    public static void Apply(bool dark)
     {
         // WPF Fluent handles native controls, focus, hover, menus and disabled states.
         // Application theme API is marked experimental by WPF in .NET 10.
@@ -39,7 +39,7 @@ internal static class ThemePreferences
         {
             var brush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(value));
             brush.Freeze();
-            window.Resources[key] = brush;
+            Application.Current.Resources[key] = brush;
         }
         Brush("StudioBackground", dark ? "#111827" : "#F3F5FA");
         Brush("StudioSurface", dark ? "#1E293B" : "#FFFFFF");

@@ -78,7 +78,7 @@ public partial class MainWindow : Window
     }
     private void ApplyTheme(bool dark)
     {
-        ThemePreferences.Apply(this, dark);
+        ThemePreferences.Apply(dark);
         var label = dark ? "Tema claro" : "Tema escuro";
         ThemeToggle.Content = label;
         ThemeToggle.ToolTip = dark ? "Mudar para o tema claro" : "Mudar para o tema escuro";
@@ -317,8 +317,49 @@ public partial class MainWindow : Window
     private void ImportFile(string path) => LoadManifest(CourseManifest.Import(path, CourseName.Text, ModuleName.Text));
 
     // Real WPF rendering regression: a valid import must instantiate the progress cells.
+    private void VerifyDialogThemes()
+    {
+        var original = ThemeToggle.IsChecked == true;
+        var lessons = new List<Lesson> { new(1, "Aula de teste", "https://example.com/a.m3u8") };
+        try
+        {
+            foreach (bool dark in new[] { false, true })
+            {
+                ApplyTheme(dark);
+                foreach (var dialog in new Window[] {
+                    new TitlesWindow(lessons), new ModulesWindow(lessons),
+                    new PasteWindow("Curso", "Teste | https://example.com/a.m3u8") })
+                {
+                    dialog.Owner = this;
+                    dialog.ShowInTaskbar = false;
+                    try
+                    {
+                        dialog.Show();
+                        dialog.UpdateLayout();
+                        Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+                        var expectedBackground = dark ? "#ff111827" : "#fff3f5fa";
+                        var expectedText = dark ? "#fff1f5f9" : "#ff192337";
+                        if (dialog.Background.ToString().ToLowerInvariant() != expectedBackground || dialog.Foreground.ToString().ToLowerInvariant() != expectedText)
+                            throw new InvalidOperationException($"Wrong palette: {dialog.Title}, dark={dark}");
+                        var labelName = dialog is TitlesWindow ? "CountLabel" : "Message";
+                        if (dialog.FindName(labelName) is not System.Windows.Controls.TextBlock label ||
+                            label.Foreground.ToString().ToLowerInvariant() != expectedText)
+                            throw new InvalidOperationException($"Unreadable validation label: {dialog.Title}, dark={dark}");
+                        if (dialog.FindName("Preview") is not System.Windows.Controls.DataGrid grid ||
+                            grid.Background.ToString().ToLowerInvariant() != (dark ? "#ff1e293b" : "#ffffffff") ||
+                            grid.Foreground.ToString().ToLowerInvariant() != expectedText)
+                            throw new InvalidOperationException($"Wrong table palette: {dialog.Title}, dark={dark}");
+                    }
+                    finally { dialog.Close(); }
+                }
+            }
+        }
+        finally { ApplyTheme(original); }
+    }
+
     internal void VerifyImportRendering(string path)
     {
+        VerifyDialogThemes();
         ImportFile(path);
         if (rows.Count != 2) throw new InvalidOperationException("Expected two imported lessons.");
         LessonGrid.ScrollIntoView(rows[0], LessonGrid.Columns[5]);
