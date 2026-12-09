@@ -1,0 +1,47 @@
+namespace CourseDownloader.Core;
+
+public static class LessonFileRenamer
+{
+    public static int Rename(string directory, IReadOnlyList<Lesson> original, IReadOnlyList<Lesson> renamed)
+    {
+        var targets = renamed.ToDictionary(a => a.Ordem);
+        if (targets.Count != original.Count || original.Any(a => !targets.ContainsKey(a.Ordem)))
+            throw new FormatException("As ordens das aulas não correspondem.");
+        var moves = new List<(string From, string To)>();
+        foreach (var lesson in original)
+        {
+            var from = Path.Combine(directory, CourseManifest.FileStem(lesson) + ".mp4");
+            var to = Path.Combine(directory, CourseManifest.FileStem(targets[lesson.Ordem]) + ".mp4");
+            if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase) || !File.Exists(from)) continue;
+            if (File.Exists(to) || Directory.Exists(to))
+                throw new IOException($"Já existe um destino para a aula {lesson.Ordem}. Nenhum arquivo foi alterado.");
+            moves.Add((from, to));
+        }
+        var moved = new List<(string From, string To)>();
+        try
+        {
+            foreach (var move in moves)
+            {
+                File.Move(move.From, move.To, overwrite: false);
+                moved.Add(move);
+            }
+            return moved.Count;
+        }
+        catch (IOException ex)
+        {
+            var failedRollback = 0;
+            foreach (var move in moved.AsEnumerable().Reverse())
+                try { File.Move(move.To, move.From, overwrite: false); } catch (IOException) { failedRollback++; } catch (UnauthorizedAccessException) { failedRollback++; }
+            throw new IOException(failedRollback == 0 ? "Não foi possível renomear; as alterações anteriores foram revertidas." :
+                "Não foi possível reverter todos os nomes. Confira os arquivos na pasta antes de tentar novamente.", ex);
+        }
+        catch (UnauthorizedAccessException ex)
+        {
+            var failedRollback = 0;
+            foreach (var move in moved.AsEnumerable().Reverse())
+                try { File.Move(move.To, move.From, overwrite: false); } catch (IOException) { failedRollback++; } catch (UnauthorizedAccessException) { failedRollback++; }
+            throw new IOException(failedRollback == 0 ? "Sem permissão para renomear; as alterações anteriores foram revertidas." :
+                "Sem permissão para reverter todos os nomes. Confira os arquivos na pasta.", ex);
+        }
+    }
+}

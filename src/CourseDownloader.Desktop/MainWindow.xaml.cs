@@ -87,6 +87,7 @@ public partial class MainWindow : Window
         foreach (var lesson in manifest.Aulas) rows.Add(new(lesson));
         Summary.Text = $"{rows.Count} aula(s) importada(s). Confira títulos e ordem.";
         Progress.Value = 0;
+        Metrics.Text = "Ativos: 0 | Velocidade: - | Restante: -";
     }
     private CourseManifest Current()
     {
@@ -108,7 +109,7 @@ public partial class MainWindow : Window
             if (dialog.ShowDialog(this) == true) ImportFile(dialog.FileName);
         });
     }
-    private void ImportFile(string path) => LoadManifest(CourseManifest.Import(path));
+    private void ImportFile(string path) => LoadManifest(CourseManifest.Import(path, CourseName.Text, ModuleName.Text));
 
     // Real WPF rendering regression: a valid import must instantiate the progress cells.
     internal void VerifyImportRendering(string path)
@@ -140,9 +141,43 @@ public partial class MainWindow : Window
         Try(() =>
         {
             if (!Clipboard.ContainsText()) throw new FormatException("Copie a lista de aulas antes.");
-            LoadManifest(CourseManifest.FromText(Clipboard.GetText(), CourseName.Text));
+            LoadManifest(CourseManifest.PreserveMetadata(CourseManifest.FromText(Clipboard.GetText(), string.IsNullOrWhiteSpace(CourseName.Text) ? "Curso" : CourseName.Text), CourseName.Text, ModuleName.Text));
         });
     }
+    private void TitlesClick(object sender, RoutedEventArgs e)
+    {
+        Try(() =>
+        {
+            var manifest = Current();
+            var dialog = new TitlesWindow(manifest.Aulas) { Owner = this };
+            if (dialog.ShowDialog() != true || dialog.Result == null) return;
+            var renamed = dialog.Result.ToDictionary(a => a.Ordem);
+            int moved = 0;
+            string? directory = null;
+            if (dialog.RenameFiles)
+            {
+                if (string.IsNullOrWhiteSpace(Destination.Text)) throw new FormatException("Informe a pasta de destino.");
+                directory = manifest.Destination(Path.GetFullPath(Destination.Text));
+                if (MessageBox.Show(this, "Confirme a ordem e a pasta dos arquivos:\n" + directory +
+                    "\n\nOs MP4 que correspondem aos nomes antigos serão renomeados sem sobrescrever arquivos. Continuar?",
+                    "Renomear arquivos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+                moved = LessonFileRenamer.Rename(directory, manifest.Aulas, dialog.Result);
+            }
+            foreach (var row in rows)
+            {
+                if (row.Titulo == renamed[row.Ordem].Titulo) continue;
+                row.Titulo = renamed[row.Ordem].Titulo;
+                var exists = directory != null && File.Exists(Path.Combine(directory, CourseManifest.FileStem(row.ToLesson()) + ".mp4"));
+                row.Status = exists ? "Já existe (ignorado)" : "Na fila";
+                row.ResetTelemetry(completed: exists);
+            }
+            LessonGrid.Items.Refresh();
+            RefreshMetrics();
+            Summary.Text = $"{rows.Count} títulos associados por ordem. " +
+                (dialog.RenameFiles ? $"{moved} arquivos renomeados." : "Arquivos já baixados não foram renomeados.");
+        });
+    }
+
     private void ExportClick(object sender, RoutedEventArgs e)
     {
         Try(() =>

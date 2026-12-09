@@ -9,18 +9,43 @@ namespace CourseDownloader.Core;
 public sealed record Lesson(int Ordem, string Titulo, string Url, string? Duracao = null);
 public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> Aulas)
 {
-    public static CourseManifest Import(string path)
+    public static CourseManifest Import(string path, string? currentCourse = null, string? currentModule = null)
     {
         var name = Path.GetFileNameWithoutExtension(path);
-        return Path.GetExtension(path).ToLowerInvariant() switch
+        var course = string.IsNullOrWhiteSpace(currentCourse) ? name : currentCourse.Trim();
+        var imported = Path.GetExtension(path).ToLowerInvariant() switch
         {
-            ".json" => Validate(JsonSerializer.Deserialize<CourseManifest>(File.ReadAllText(path),
+            ".json" => JsonSerializer.Deserialize<CourseManifest>(File.ReadAllText(path),
                 new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                ?? throw new FormatException("JSON vazio.")),
-            ".csv" => FromCsv(path, name),
-            ".txt" => FromText(File.ReadAllText(path), name),
+                ?? throw new FormatException("JSON vazio."),
+            ".csv" => FromCsv(path, course),
+            ".txt" => FromText(File.ReadAllText(path), course),
             _ => throw new FormatException("Selecione TXT, CSV ou JSON.")
         };
+        return PreserveMetadata(imported, currentCourse, currentModule, name);
+    }
+
+    public static CourseManifest PreserveMetadata(CourseManifest imported, string? currentCourse, string? currentModule, string fallback = "Curso")
+    {
+        return Validate(imported with {
+            Curso = !string.IsNullOrWhiteSpace(currentCourse) ? currentCourse.Trim() :
+                !string.IsNullOrWhiteSpace(imported.Curso) ? imported.Curso.Trim() : fallback,
+            Modulo = !string.IsNullOrWhiteSpace(currentModule) ? currentModule.Trim() :
+                string.IsNullOrWhiteSpace(imported.Modulo) ? null : imported.Modulo.Trim()
+        });
+    }
+
+    public static List<Lesson> ApplyTitles(IEnumerable<Lesson> lessons, string text)
+    {
+        var ordered = lessons.OrderBy(a => a.Ordem).ToList();
+        var titles = text.Split('\n').Select(t => t.Trim().TrimStart('\uFEFF')).Where(t => t.Length > 0)
+            .Select(t => Regex.Replace(t, @"\s+\d{1,3}:\d{2}:\d{2}$", "").Trim()).ToArray();
+        if (ordered.Count == 0 || titles.Length != ordered.Count)
+            throw new FormatException($"Quantidade diferente: {ordered.Count} aulas e {titles.Length} títulos. Nada foi alterado.");
+        if (ordered.Any(a => a.Ordem <= 0) || ordered.Select(a => a.Ordem).Distinct().Count() != ordered.Count)
+            throw new FormatException("Corrija as ordens repetidas ou inválidas antes de aplicar títulos.");
+        if (titles.Any(string.IsNullOrWhiteSpace)) throw new FormatException("Há um título vazio.");
+        return ordered.Select((a, i) => a with { Titulo = titles[i] }).ToList();
     }
 
     public static CourseManifest FromText(string text, string course)
@@ -30,10 +55,13 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
         foreach (var raw in text.Split('\n'))
         {
             lineNumber++;
-            var line = raw.Trim();
+            var line = raw.Trim().TrimStart('\uFEFF');
+            if (line.Length >= 2 && line[0] == '"' && line[^1] == '"' && line[1..].StartsWith("http", StringComparison.OrdinalIgnoreCase)) line = line[1..^1].Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
-            var pair = line.Split('|', 2);
-            if (pair.Length == 2)
+            var pair = Regex.Split(line, @"\s*\|\s*(?=https?://)", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            if (line.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || line.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+                lessons.Add(new(lessons.Count + 1, $"Aula {lessons.Count + 1:D3}", line));
+            else if (pair.Length == 2)
                 lessons.Add(new(lessons.Count + 1, pair[0].Trim(), pair[1].Trim()));
             else if (BatchInputParser.TryParse(line, out var entry) && entry != null)
                 lessons.Add(new(lessons.Count + 1, entry.HasCustomTitle ? entry.Title.Trim() : $"Aula {lessons.Count + 1:D3}", entry.Url));
@@ -67,16 +95,22 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
             throw new FormatException("Informe o curso e pelo menos uma aula.");
         var orders = new HashSet<int>();
         var urls = new HashSet<string>(StringComparer.Ordinal);
+        var normalized = new List<Lesson>();
         foreach (var lesson in manifest.Aulas)
         {
             if (lesson is null || lesson.Ordem < 1 || !orders.Add(lesson.Ordem) || string.IsNullOrWhiteSpace(lesson.Titulo))
                 throw new FormatException("Ordem inválida/repetida ou título vazio.");
-            if (!Uri.TryCreate(lesson.Url, UriKind.Absolute, out var uri) || uri.Scheme != "https" && uri.Scheme != "http" ||
-                !uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(uri.UserInfo))
-                throw new FormatException($"Aula {lesson.Ordem}: informe uma URL HTTP(S) M3U8 válida.");
-            if (!urls.Add(lesson.Url)) throw new FormatException($"URL repetida na aula {lesson.Ordem}.");
+            var url = (lesson.Url ?? "").Trim().TrimStart('\uFEFF').Trim();
+            if (url.Length >= 2 && ((url[0] == '"' && url[^1] == '"') || (url[0] == '\'' && url[^1] == '\'')))
+                url = url[1..^1].Trim();
+            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http") ||
+                !uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(uri.UserInfo) ||
+                url.Any(char.IsWhiteSpace))
+                throw new FormatException($"Aula {lesson.Ordem}: link inválido. Use a URL HTTP(S) completa de uma playlist .m3u8, sem título, duração ou texto extra no campo URL. Confira a primeira linha indicada.");
+            if (!urls.Add(url)) throw new FormatException($"URL repetida na aula {lesson.Ordem}.");
+            normalized.Add(lesson with { Url = url });
         }
-        return manifest with { Aulas = manifest.Aulas.OrderBy(a => a.Ordem).ToList() };
+        return manifest with { Aulas = normalized.OrderBy(a => a.Ordem).ToList() };
     }
 
     public static string SafeName(string value)

@@ -22,5 +22,32 @@ try {
   File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(sorted));
   Check(CourseManifest.Import(json).Aulas[0].Titulo == "A", "JSON importado");
 } finally { Directory.Delete(temp, true); }
+var metaDir = Path.Combine(Path.GetTempPath(), "course-meta-" + Guid.NewGuid());
+Directory.CreateDirectory(metaDir);
+try {
+    var txt = Path.Combine(metaDir, "links.txt");
+    File.WriteAllText(txt, "\"https://example.com/a.m3u8?x=a,b\"\nhttps://example.com/b.m3u8");
+    var preserved = CourseManifest.Import(txt, "FastAPI", "Modulo 1");
+    Check(preserved.Curso == "FastAPI" && preserved.Modulo == "Modulo 1", "TXT preserves course and module");
+    Check(preserved.Aulas[0].Url == "https://example.com/a.m3u8?x=a,b", "URL query preserved");
+    var json = Path.Combine(metaDir, "import.json");
+    File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(preserved with { Curso = "Outro", Modulo = "Outro modulo" }));
+    Check(CourseManifest.Import(json, "Meu curso", "Meu modulo") is { Curso: "Meu curso", Modulo: "Meu modulo" }, "JSON preserves user metadata");
+    Check(CourseManifest.Import(json) is { Curso: "Outro", Modulo: "Outro modulo" }, "JSON fills blank metadata");
+    File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(preserved with { Curso = "", Modulo = null }));
+    Check(CourseManifest.Import(json, "Atual", "Atual modulo") is { Curso: "Atual", Modulo: "Atual modulo" }, "Missing JSON metadata filled");
+    var titles = CourseManifest.ApplyTitles(preserved.Aulas.AsEnumerable().Reverse(), "Introducao 00:01:13\nFastAPI 00:15:51");
+    Check(titles[0].Ordem == 1 && titles[0].Titulo == "Introducao" && titles[1].Titulo == "FastAPI" && titles[0].Url == preserved.Aulas[0].Url, "Titles matched by order and duration stripped");
+    Invalid(() => CourseManifest.ApplyTitles(preserved.Aulas, "Unico"), "Title count mismatch");
+    Invalid(() => CourseManifest.FromText("https://example.com/video.mp4", "C"), "Reject non-M3U8 URL");
+    var oldFile = Path.Combine(metaDir, CourseManifest.FileStem(preserved.Aulas[0]) + ".mp4");
+    var newFile = Path.Combine(metaDir, CourseManifest.FileStem(titles[0]) + ".mp4");
+    File.WriteAllText(oldFile, "original");
+    File.WriteAllText(newFile, "collision");
+    try { LessonFileRenamer.Rename(metaDir, preserved.Aulas, titles); Check(false, "Collision blocked"); }
+    catch (IOException) { Check(File.ReadAllText(oldFile) == "original" && File.ReadAllText(newFile) == "collision", "Collision blocked without overwrite"); }
+    File.Delete(newFile);
+    Check(LessonFileRenamer.Rename(metaDir, preserved.Aulas, titles) == 1 && !File.Exists(oldFile) && File.ReadAllText(newFile) == "original", "Existing MP4 renamed without changing bytes");
+} finally { Directory.Delete(metaDir, true); }
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
