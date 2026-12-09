@@ -59,7 +59,10 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
             if (line.Length >= 2 && line[0] == '"' && line[^1] == '"' && line[1..].StartsWith("http", StringComparison.OrdinalIgnoreCase)) line = line[1..^1].Trim();
             if (line.Length == 0 || line.StartsWith('#')) continue;
             var pair = Regex.Split(line, @"\s*\|\s*(?=https?://)", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
-            if (line.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || line.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
+            var reverse = Regex.Match(line, @"^(https?://\S+?)\s*\|\s*(.+)$", RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            if (reverse.Success)
+                lessons.Add(new(lessons.Count + 1, reverse.Groups[2].Value.Trim(), reverse.Groups[1].Value.Trim()));
+            else if (line.StartsWith("https://", StringComparison.OrdinalIgnoreCase) || line.StartsWith("http://", StringComparison.OrdinalIgnoreCase))
                 lessons.Add(new(lessons.Count + 1, $"Aula {lessons.Count + 1:D3}", line));
             else if (pair.Length == 2)
                 lessons.Add(new(lessons.Count + 1, pair[0].Trim(), pair[1].Trim()));

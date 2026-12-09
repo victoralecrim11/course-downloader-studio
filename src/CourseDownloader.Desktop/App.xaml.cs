@@ -20,6 +20,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine(ex);
+                if (Environment.GetEnvironmentVariable("COURSE_STUDIO_TEST_LOG") is { Length: > 0 } log) File.WriteAllText(log, ex.ToString());
                 Shutdown(1);
             }
             return;
@@ -30,7 +31,7 @@ public partial class App : Application
             try
             {
                 File.WriteAllText(file, "Aula 1 | https://example.com/a.m3u8\nAula 2 | https://example.com/b.m3u8");
-                var window = new MainWindow { ShowInTaskbar = false, Width = 1250, Height = 800 };
+                var window = new MainWindow { ShowInTaskbar = false, Width = 1250, Height = 800, WindowState = WindowState.Normal };
                 MainWindow = window;
                 window.Show();
                 window.VerifyImportRendering(file);
@@ -39,6 +40,7 @@ public partial class App : Application
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine(ex);
+                if (Environment.GetEnvironmentVariable("COURSE_STUDIO_TEST_LOG") is { Length: > 0 } log) File.WriteAllText(log, ex.ToString());
                 Shutdown(1);
             }
             finally { if (File.Exists(file)) File.Delete(file); }

@@ -318,6 +318,27 @@ public partial class MainWindow : Window
             if (modules.Result is not { Count: 2 } || modules.Result[0].Modulo != "Módulo 1" || modules.Result[1].Modulo != "Módulo 2")
                 throw new InvalidOperationException("Module preview failed.");
             modules.Close();
+            var paste = new PasteWindow("Curso", "Aula A | https://example.com/a.m3u8\nhttps://example.com/b.m3u8 | Aula B") { Owner = this, ShowInTaskbar = false };
+            paste.Show(); paste.UpdateLayout();
+            if (paste.Result?.Aulas.Count != 2 || paste.Result.Aulas[1].Titulo != "Aula B")
+                throw new InvalidOperationException("Paste preview failed.");
+            paste.Close();
+            UpdateLayout();
+            var originalHeight = LessonGrid.ActualHeight;
+            FocusTable.IsChecked = true;
+            UpdateLayout();
+            Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
+            UpdateLayout();
+            if (SettingsPanel.Visibility != Visibility.Collapsed || LessonGrid.ActualHeight <= originalHeight)
+                throw new InvalidOperationException($"Focus mode did not increase table height: {originalHeight} -> {LessonGrid.ActualHeight}; visibility={SettingsPanel.Visibility}.");
+            ShowDetails.IsChecked = true;
+            if (UrlColumn.Visibility != Visibility.Visible || SpeedColumn.Visibility != Visibility.Visible)
+                throw new InvalidOperationException("Detailed columns not visible.");
+            ShowDetails.IsChecked = false;
+            FocusTable.IsChecked = false;
+            UpdateLayout();
+            if (!SettingsExpander.IsExpanded || UrlColumn.Visibility != Visibility.Collapsed)
+                throw new InvalidOperationException("Compact view not restored.");
             var localFolder = Path.Combine(testRoot, "local");
             Directory.CreateDirectory(localFolder);
             for (int i = 1; i <= 7; i++)
@@ -353,12 +374,30 @@ public partial class MainWindow : Window
         return null;
     }
 
+    private void DetailsChanged(object sender, RoutedEventArgs e)
+    {
+        if (UrlColumn == null || SpeedColumn == null || EtaColumn == null) return;
+        var visibility = ShowDetails.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        UrlColumn.Visibility = SpeedColumn.Visibility = EtaColumn.Visibility = visibility;
+    }
+    private void FocusChanged(object sender, RoutedEventArgs e)
+    {
+        if (SettingsExpander == null || FocusTable == null) return;
+        var expanded = FocusTable.IsChecked == true;
+        SettingsExpander.IsExpanded = !expanded;
+        SettingsPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        FocusTable.Content = expanded ? "Restaurar configurações" : "Expandir tabela";
+    }
     private void PasteClick(object sender, RoutedEventArgs e)
     {
         Try(() =>
         {
-            if (!Clipboard.ContainsText()) throw new FormatException("Copie a lista de aulas antes.");
-            LoadManifest(CourseManifest.PreserveMetadata(CourseManifest.FromText(Clipboard.GetText(), string.IsNullOrWhiteSpace(CourseName.Text) ? "Curso" : CourseName.Text), CourseName.Text, ModuleName.Text));
+            string initial = "";
+            try { if (Clipboard.ContainsText()) initial = Clipboard.GetText(); }
+            catch (System.Runtime.InteropServices.ExternalException) { }
+            var dialog = new PasteWindow(CourseName.Text, initial) { Owner = this };
+            if (dialog.ShowDialog() != true || dialog.Result == null) return;
+            LoadManifest(CourseManifest.PreserveMetadata(dialog.Result, CourseName.Text, ModuleName.Text));
         });
     }
     private void TitlesClick(object sender, RoutedEventArgs e)
@@ -459,6 +498,7 @@ public partial class MainWindow : Window
             var token = cancellation.Token;
             foreach (var lesson in manifest.Aulas) gates.Add(lesson.Ordem, new());
             SetBusy(true);
+            ShowDetails.IsChecked = true;
             Progress.Maximum = manifest.Aulas.Count;
             Progress.Value = 0;
             foreach (var row in rows) { var found = existing[row.Ordem]?.Exact == true; row.Status = found ? "Já existe (ignorado)" : "Na fila"; row.ResetTelemetry(completed: found); }

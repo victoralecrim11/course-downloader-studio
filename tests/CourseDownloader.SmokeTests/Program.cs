@@ -97,5 +97,9 @@ try {
     Check(LessonFileRenamer.Organize(libraryRoot, local with { Aulas = named }, modules, newPaths, true, false) == 7, "Local video module batch moves all seven files");
     Check(LocalLibrary.Read(libraryRoot, true).Count == 7 && File.ReadAllText(Path.Combine(libraryRoot,"Modulo 7","007 - Titulo 7.mp4")) == "file 7", "Reload module folders without losing content");
 } finally { Directory.Delete(libraryRoot,true); }
+var mixed = CourseManifest.FromText("Introducao | https://example.com/a.m3u8\nhttps://example.com/b.m3u8?x=1,2 | FastAPI\nhttps://example.com/c.m3u8", "Curso");
+Check(mixed.Aulas[0].Titulo == "Introducao" && mixed.Aulas[1].Titulo == "FastAPI" && mixed.Aulas[1].Url == "https://example.com/b.m3u8?x=1,2", "Both title and URL orders supported");
+Check(CourseManifest.FileStem(mixed.Aulas[1]) == "002 - FastAPI" && mixed.Aulas[2].Titulo == "Aula 003", "Imported titles become ordered filenames");
+Invalid(() => CourseManifest.FromText("https://example.com/a.mp4 | Aula", "Curso"), "Reverse format still validates M3U8");
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

@@ -1,0 +1,39 @@
+using System.Windows;
+using System.Windows.Controls;
+using CourseDownloader.Core;
+
+namespace CourseDownloader.Desktop;
+
+public partial class PasteWindow : Window
+{
+    private readonly string course;
+    public CourseManifest? Result { get; private set; }
+    public PasteWindow(string course, string initialText = "")
+    {
+        this.course = string.IsNullOrWhiteSpace(course) ? "Curso" : course;
+        InitializeComponent();
+        Input.Text = initialText;
+        Refresh();
+    }
+    private void InputChanged(object sender, TextChangedEventArgs e) => Refresh();
+    private void Refresh()
+    {
+        if (Input == null || Preview == null || ImportButton == null || Message == null) return;
+        try
+        {
+            Result = CourseManifest.FromText(Input.Text, course);
+            Preview.ItemsSource = Result.Aulas;
+            Message.Text = $"{Result.Aulas.Count} aulas válidas. A sequência das linhas define a ordem.";
+            ImportButton.IsEnabled = true;
+        }
+        catch (FormatException ex)
+        {
+            Result = null; Preview.ItemsSource = null; ImportButton.IsEnabled = false;
+            Message.Text = string.IsNullOrWhiteSpace(Input.Text) ? "Cole ou digite sua lista acima." : ex.Message;
+        }
+    }
+    private void ImportClick(object sender, RoutedEventArgs e)
+    {
+        if (Result != null) DialogResult = true;
+    }
+}
