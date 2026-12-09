@@ -51,7 +51,7 @@ Exemplo de lista TXT (URLs ilustrativas):
 
 ## Linux (prévia em migração)
 
-O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A edição Linux não possui paridade completa com Windows.
+O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; testes reais no CachyOS e paridade completa com Windows ainda estão pendentes.
 
 ## Desenvolvimento local
 

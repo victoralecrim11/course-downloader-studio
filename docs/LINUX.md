@@ -11,14 +11,18 @@ A migração mantém a aplicação WPF e seu pipeline Windows intactos. O novo p
 | Biblioteca MP4, downloads simultâneos, progresso e cancelamento | Implementado |
 | Compilação por módulo/curso e temas claro/escuro | Implementado |
 | Extensão | Exportação e importação manual TXT/JSON |
-| Native Messaging seguro, histórico protegido, OAuth YouTube e paridade WPF | Pendente |
-| AppImage, pacote Arch, DEB, RPM, Flatpak | Pendente |
+| Native Messaging e histórico protegido | Implementados; integração real no CachyOS a validar |
+| OAuth YouTube, contas, fila e playlists | Portados; autorização e publicação reais a validar |
+| Edição em lote e pausa individual | Implementadas |
+| Paridade completa WPF | Ainda em revisão |
+| DEB, Arch, AppImage | Scripts de empacotamento disponíveis; consulte o CI |
+| RPM, Flatpak | Não implementados |
 
-A prévia não salva URLs/tokens em histórico, não altera MP4 locais ao editar metadados e não inclui upload YouTube. Não é substituta da edição Windows. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Não foi validada em hardware CachyOS.
+A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Ainda não validada em hardware CachyOS.
 
 ## CachyOS / Arch Linux x86_64
 
-1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg`. Se usa KDE Wayland, confirme que XWayland está disponível.
+1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland`. Se usa KDE Wayland, confirme que XWayland está disponível.
 2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Informe seu caminho absoluto nas configurações ou use um diretório confiável já presente em PATH.
 3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
 
@@ -41,13 +45,41 @@ COURSE_STUDIO_TEST_FFMPEG="$(command -v ffmpeg)" dotnet run --project tests/Cour
 bash scripts/publish-linux.sh
 ```
 
-Para teste de abertura com servidor X virtual: `VERIFY_LINUX_UI=1 bash scripts/publish-linux.sh` (requer xvfb-run e xauth). O CI testa o núcleo e MP4 sintéticos com FFmpeg, além de abrir a janela e validar importação/progresso/tema. Não faz downloads reais nem usa contas Google.
+Para teste de abertura com servidor X virtual: `VERIFY_LINUX_UI=1 bash scripts/publish-linux.sh` (requer xvfb-run e xauth). O CI testa o núcleo e MP4 sintéticos com FFmpeg, abre a janela e valida importação, progresso, tema, seleção de playlist, histórico e persistência de sessão com credenciais fictícias. Um teste separado usa Secret Service e protocolo Native Messaging com dados sintéticos. Não faz downloads reais nem usa contas Google.
 
-## Próximas etapas
+## Cofre e YouTube
 
-- Portar edição em lote, renomeação, pausa individual e histórico.
-- Extrair serviços OAuth e persistência do WPF e usar Secret Service/KWallet no Linux, sem fallback de tokens em texto puro.
-- Migrar host Native Messaging com manifestos locais por navegador e armazenamento protegido.
-- Testar KDE/XWayland em CachyOS e empacotar AppImage e pacote Arch após validação e revisão de licenças.
+No KDE Plasma, habilite e desbloqueie o serviço de segredos (KWallet com suporte a org.freedesktop.secrets, ou um Secret Service compatível). O comando /usr/bin/secret-tool deve estar disponível na sessão gráfica. A aplicação não solicita senha do cofre diretamente. Sem o serviço, a persistência de URLs e credenciais fica indisponível; não apague o cofre para tentar reparar uma sessão. A edição WPF usa DPAPI; credenciais antigas do Windows não são transferidas ao Linux.
+
+Na aba YouTube Studio, selecione seu JSON OAuth desktop, confirme a conta no navegador e revise os vídeos, direitos, público infantil e playlist antes de enviar. A sessão e fila ficam separadas por canal; os limites oficiais permanecem aplicáveis. Nenhum upload ocorre automaticamente na abertura. O comportamento segue o [guia YouTube](YOUTUBE-INTEGRATION.md), porém o novo painel ainda necessita testes reais de autenticação e publicação. Os tokens de teste continuam sujeitos às políticas do Google.
+
+## Extensão e Native Messaging
+
+Instale a extensão Chrome/Chromium/Edge a partir do repositório autorizado; copie seu ID na página de extensões. Para o pacote portátil extraído em uma pasta estável:
+
+```bash
+bash register-native-host-linux.sh chromium ID_DA_EXTENSAO "$(realpath ./CourseDownloaderStudio.Avalonia)"
+```
+
+Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível.
+
+## Empacotamento
+
+Com o tar.gz confiável produzido pelo script de publicação, em um checkout da branch:
+
+```bash
+bash scripts/package-linux.sh arch artifacts/CourseDownloaderStudio-linux-x64-preview.tar.gz
+bash scripts/package-linux.sh deb artifacts/CourseDownloaderStudio-linux-x64-preview.tar.gz
+APPIMAGETOOL=/caminho/appimagetool bash scripts/package-linux.sh appimage artifacts/CourseDownloaderStudio-linux-x64-preview.tar.gz
+```
+
+Arch requer base-devel/makepkg, dependências instaladas e usuário não root. DEB requer dpkg-deb. AppImage requer appimagetool oficial e bibliotecas de sistema compatíveis. Os formatos não incluem FFmpeg nem N_m3u8DL-RE. Consulte os artefatos gerados e aprovados pelo CI; scripts não equivalem a pacote testado.
+
+## Pendências e limitações
+
+- Validar KDE/XWayland no CachyOS, upload real, troca de contas Google e extensão real no navegador.
+- Revisar paridade com WPF: seleção múltipla de células, persistência da preferência de tema, gerenciamento da caixa de entrada e demais detalhes de UX.
+- Consolidar o código dos serviços YouTube atualmente portado para as duas interfaces, e revisar a redistribuição de dependências.
+- RPM e Flatpak não estão implementados.
 
 Use apenas vídeos autorizados. A autorização para baixar não implica autorização para publicar. Nenhuma proteção ou política da máquina deve ser contornada.
