@@ -51,6 +51,13 @@ public sealed class StudioWindow : Window
     private readonly Button cancel = new() { Content = "Cancelar operação", IsEnabled = false };
     private CancellationTokenSource? operation;
     private readonly YouTubePanel youtube = new();
+    private readonly ComboBox inbox = new(){MinWidth=300};
+    private readonly TextBlock inboxStatus = new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
+    private readonly TextBox batchTitles = new(){AcceptsReturn=true,Height=95,Watermark="Um título por linha"};
+    private readonly TextBox groupPrefix = new(){Text="Módulo"};
+    private readonly NumericUpDown groupStart = new(){Minimum=1,Maximum=9999,Value=1};
+    private readonly NumericUpDown groupSize = new(){Minimum=1,Maximum=9999,Value=7};
+    private readonly CheckBox renameLocal = new(){Content="Renomear/mover MP4 locais (sem sobrescrever)"};
 
     public StudioWindow()
     {
@@ -88,21 +95,22 @@ public sealed class StudioWindow : Window
         var top = new StackPanel { Spacing = 6, Children = {
             new Expander { Header = "Configurações do curso e motores", IsExpanded = true, Content = config },
             tools, new Expander { Header = "Colar links e títulos", Content = paste },
-            Pair(editTitle,editModule)
+            Pair(editTitle,editModule), new Expander{Header="Edição em lote",Content=new StackPanel{Spacing=5,Children={batchTitles,renameLocal,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles)),Pair(groupPrefix,Labeled("Número inicial",groupStart)),Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))}}}
         }};
         var bottom = new StackPanel { Spacing = 5, Children = {
             authorized,totalProgress,counters,status,
             new WrapPanel { Children = { ActionButton("Baixar", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),cancel } }
         }};
-        locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation]);
+        locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,batchTitles,groupPrefix,groupStart,groupSize,renameLocal]);
         var library = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(14) };
         library.Children.Add(top); Grid.SetRow(list,1); library.Children.Add(list);
         Grid.SetRow(bottom,2); library.Children.Add(bottom);
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, Children = {
-                new TextBlock { Text = "Prévia Linux: exporte TXT ou JSON pela extensão e importe manualmente na biblioteca. Native Messaging seguro ainda não foi migrado.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                ActionButton("Importar lista da extensão", ImportFile)
+                new TextBlock { Text = "Caixa de entrada protegida da extensão. Registre o host para seu navegador e desbloqueie o Secret Service.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                ActionButton("Atualizar caixa de entrada",()=>RunSync(RefreshInbox)),inbox,inboxStatus,
+                ActionButton("Importar mensagem selecionada",()=>RunSync(ImportInbox)),ActionButton("Importar TXT/JSON manualmente", ImportFile)
             }}},
             new TabItem { Header = "YouTube Studio", Content = youtube }
         }};
@@ -179,6 +187,47 @@ public sealed class StudioWindow : Window
         rows.Clear();foreach(var item in found)rows.Add(new(item.Lesson,item.Path));Refresh();
         status.Text="Biblioteca local carregada. Os arquivos originais não serão renomeados.";
     }
+    private void RefreshInbox()
+    {
+        if(!OperatingSystem.IsLinux()){inboxStatus.Text="Disponível no Linux.";return;}
+        try{LinuxSecrets.Protect([]);inbox.ItemsSource=NativeInbox.Read();inboxStatus.Text="Selecione uma mensagem. O original ficará na caixa até ser removido manualmente.";}
+        catch{inboxStatus.Text="Cofre indisponível. Desbloqueie KWallet/Secret Service e tente novamente.";}
+    }
+    private void ImportInbox()
+    {
+        if(inbox.SelectedItem is not InboxItem item){inboxStatus.Text="Selecione uma mensagem.";return;}
+        SetManifest(item.Manifest);inboxStatus.Text="Mensagem importada na biblioteca.";
+    }
+    private void BatchTitles()
+    {
+        var manifest=Snapshot(true);
+        ApplyBatch(manifest,CourseManifest.ApplyTitles(manifest.Aulas,batchTitles.Text??""),true);
+    }
+    private void BatchModules()
+    {
+        var manifest=Snapshot(true);
+        ApplyBatch(manifest,CourseManifest.ApplyModules(manifest.Aulas,groupPrefix.Text??"",decimal.ToInt32(groupStart.Value??1),decimal.ToInt32(groupSize.Value??1)),false);
+    }
+    private void ApplyBatch(CourseManifest manifest,List<Lesson> edited,bool keepFolder)
+    {
+        var sources=rows.Where(r=>r.LocalPath!=null).ToDictionary(r=>r.Lesson.Ordem,r=>r.LocalPath!);
+        if(renameLocal.IsChecked==true&&sources.Count>0)
+        {
+            if(sources.Count!=rows.Count)throw new FormatException("Carregue somente vídeos locais para renomear/mover.");
+            LessonFileRenamer.Organize(Root(),manifest,edited,sources,direct.IsChecked==true,keepFolder);
+        }
+        foreach(var row in rows)
+        {
+            var next=edited.Single(a=>a.Ordem==row.Lesson.Ordem);
+            if(renameLocal.IsChecked==true&&row.LocalPath!=null)
+            {
+                var target=Path.Combine(keepFolder?Path.GetDirectoryName(row.LocalPath)!:manifest.Destination(Root(),next,direct.IsChecked==true),CourseManifest.FileStem(next)+".mp4");
+                if(File.Exists(target))row.LocalPath=target;
+            }
+            row.Edit(next);
+        }
+        status.Text="Edição em lote concluída.";
+    }
     private void EditLesson()
     {
         if(list.SelectedItem is not LessonRow row||string.IsNullOrWhiteSpace(editTitle.Text))return;
@@ -250,6 +299,8 @@ public sealed class StudioWindow : Window
         rows[0].Update("Concluído",100);Refresh();
         if(totalProgress.Value!=50)throw new InvalidOperationException("Progresso geral incorreto.");
         if(Application.Current is { } app)app.RequestedThemeVariant=ThemeVariant.Light;
+        var folder=Path.Combine(Path.GetTempPath(),"studio-native-"+Guid.NewGuid());
+        try{using var input=new MemoryStream();using var output=new MemoryStream();var bytes=JsonSerializer.SerializeToUtf8Bytes(new{type="import",manifest=Snapshot()});input.Write(BitConverter.GetBytes(bytes.Length));input.Write(bytes);input.Position=0;NativeInbox.Run(input,output,folder);if(NativeInbox.Read(folder).Count!=1)throw new InvalidOperationException("Native inbox failed.");}finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
         youtube.VerifyPersistence();youtube.VerifyPlaylistUi();youtube.VerifyUploadUi();
         Console.WriteLine("PASS: Avalonia UI import, progress, theme, encrypted persistence and upload states");
     }

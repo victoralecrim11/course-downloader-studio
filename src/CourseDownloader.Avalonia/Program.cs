@@ -11,7 +11,13 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if(NativeInbox.IsInvocation(args))
+        {
+            NativeInbox.Run(Console.OpenStandardInput(),Console.OpenStandardOutput());return 0;
+        }
         VerifyUi = args.Contains("--verify-ui");
+        using var single=new Mutex(true,"CourseDownloaderStudio.Avalonia.UI",out var first);
+        if(!first&&!VerifyUi){Console.Error.WriteLine("Studio já está aberto.");return 1;}
         return AppBuilder.Configure<StudioApp>().UsePlatformDetect().LogToTrace()
             .StartWithClassicDesktopLifetime(args);
     }
