@@ -1,0 +1,20 @@
+# Course Downloader Capture (Chrome / Edge)
+
+## Instalação de desenvolvimento
+Somente em navegador/dispositivo onde a instalação seja autorizada. Abra chrome://extensions ou edge://extensions, habilite o modo de desenvolvedor se permitido e escolha Carregar sem compactação. Selecione extensions/course-downloader-capture. Não altere políticas corporativas para instalar.
+
+## Uso
+1. Abra a aula de um conteúdo cujo download você tem autorização. Na extensão, preencha o curso, confirme a autorização e clique Iniciar nesta aba. Conceda somente as origens necessárias. Se a playlist é servida por outro domínio autorizado, informe sua origem no campo adicional antes de iniciar.
+2. O monitoramento observa respostas HTTP(S) normais com caminho .m3u8 na aba escolhida. Não extrai cookies, chaves DRM ou credenciais, não visita aulas automaticamente e não baixa vídeos.
+3. O título é sugerido pelo h1 ou título da página. O módulo não filtra a captura: tenta ler o texto de [data-module-title] ou do seletor CSS opcional informado. Se não houver identificação, use o módulo padrão ou edite a linha. Não há adaptador específico de plataforma; a ordem inicial é a ordem de identificação, não necessariamente a ordem curricular. Revise variantes, títulos e ordem.
+4. Pause para revisar; marque as aulas desejadas. Exportar JSON preserva módulo individual e duração quando disponível. TXT preserva título e URL, não os módulos. Os registros permanecem na sessão do navegador até limpar ou encerrar. URLs podem conter tokens; não compartilhe os arquivos.
+5. No Studio, aba Extensão, importe o arquivo ou receba pela caixa de entrada.
+
+## Native Messaging (opcional)
+Com a extensão instalada e autorizada, copie seu ID de 32 caracteres na tela de extensões. Na raiz do projeto, após publicar o Studio single-file:
+```powershell
+.\scripts\register-native-host.ps1 -ExtensionId ID_DA_EXTENSAO -Browser Edge
+```
+Use Chrome se for o navegador escolhido. O script registra o host para o usuário atual, apontando para o executável estável; não requer instalação como administrador, mas pode ser bloqueado por política. Não execute se não autorizado. O ID precisa corresponder à extensão real. Após clicar Enviar ao Studio, abra a aba Extensão, clique Atualizar caixa de entrada, selecione a mensagem, confira e confirme a importação. A caixa de entrada usa DPAPI do usuário Windows, limite de 100 mensagens e 500 aulas por mensagem. A importação não inicia downloads automaticamente. Para remover o registro, exclua somente a entrada com nome com.coursestudio.capture em HKCU/Software/Google/Chrome/NativeMessagingHosts ou HKCU/Software/Microsoft/Edge/NativeMessagingHosts, conforme o navegador, se autorizado.
+Se a comunicação direta não funcionar, use a exportação JSON. Não foram testados navegadores reais nem registro em máquina corporativa nesta etapa.
+Referência: https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging

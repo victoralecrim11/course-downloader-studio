@@ -7,6 +7,7 @@ public partial class App : Application
 {
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (NativeInbox.IsInvocation(e.Args)) { NativeInbox.Run(Console.OpenStandardInput(), Console.OpenStandardOutput()); Shutdown(0); return; }
         if (e.Args.Contains("--verify-package", StringComparer.Ordinal))
         {
             // Headless packaging check: no downloads or UI interaction.

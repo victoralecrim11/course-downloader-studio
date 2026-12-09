@@ -1,0 +1,69 @@
+using System.IO;
+using System.Buffers.Binary;
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using CourseDownloader.Core;
+
+namespace CourseDownloader.Desktop;
+
+internal static class NativeInbox
+{
+    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "CourseDownloaderStudio", "inbox");
+    private static readonly JsonSerializerOptions Options = new() { PropertyNameCaseInsensitive = true };
+    private const int MaxBytes = 1024 * 1024;
+    public static bool IsInvocation(string[] args) => args.Any(a => Regex.IsMatch(a, @"^chrome-extension://[a-p]{32}/?$"));
+    public static void Run(Stream input, Stream output, string? testFolder = null)
+    {
+        bool ok = false;
+        try
+        {
+            var header = new byte[4];
+            input.ReadExactly(header);
+            int length = BinaryPrimitives.ReadInt32LittleEndian(header);
+            if (length <= 0 || length > MaxBytes) throw new InvalidDataException();
+            byte[] bytes = new byte[length];
+            input.ReadExactly(bytes);
+            using var document = JsonDocument.Parse(bytes);
+            if (document.RootElement.GetProperty("type").GetString() != "import") throw new InvalidDataException();
+            var manifest = document.RootElement.GetProperty("manifest").Deserialize<CourseManifest>(Options) ?? throw new InvalidDataException();
+            if (manifest.Aulas is not { Count: > 0 and <= 500 }) throw new InvalidDataException();
+            manifest = CourseManifest.Validate(manifest);
+            var folder = testFolder ?? Folder;
+            Directory.CreateDirectory(folder);
+            if (Directory.EnumerateFiles(folder, "*.bin").Take(100).Count() >= 100) throw new IOException();
+            var path = Path.Combine(folder, DateTime.UtcNow.ToString("yyyyMMddHHmmss") + "-" + Guid.NewGuid().ToString("N") + ".bin");
+            var encrypted = ProtectedData.Protect(JsonSerializer.SerializeToUtf8Bytes(manifest), null, DataProtectionScope.CurrentUser);
+            File.WriteAllBytes(path + ".tmp", encrypted);
+            File.Move(path + ".tmp", path);
+            ok = true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or FormatException or InvalidOperationException or KeyNotFoundException or ArgumentException) { }
+        var response = JsonSerializer.SerializeToUtf8Bytes(new { ok });
+        var size = new byte[4];
+        BinaryPrimitives.WriteInt32LittleEndian(size, response.Length);
+        output.Write(size); output.Write(response); output.Flush();
+    }
+    public static List<InboxItem> Read(string? testFolder = null)
+    {
+        var result = new List<InboxItem>();
+        var folder = testFolder ?? Folder;
+        if (!Directory.Exists(folder)) return result;
+        foreach (var path in Directory.EnumerateFiles(folder, "*.bin").OrderDescending().Take(100))
+        {
+            try
+            {
+                var data = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
+                var manifest = JsonSerializer.Deserialize<CourseManifest>(data, Options);
+                if (manifest != null) result.Add(new(path, CourseManifest.Validate(manifest)));
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException or JsonException or FormatException) { }
+        }
+        return result;
+    }
+    public static void Remove(InboxItem item) => File.Delete(item.Path);
+}
+internal sealed record InboxItem(string Path, CourseManifest Manifest)
+{
+    public string Label => $"{Manifest.Curso} · {Manifest.Aulas.Count} aulas";
+}

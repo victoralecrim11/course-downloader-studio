@@ -132,5 +132,47 @@ try {
     })));
     Check(!Directory.Exists(parent), "Concurrent completions remove workspace safely");
 } finally { Directory.Delete(cleanupRoot, true); }
+var compileRoot = Path.Combine(Path.GetTempPath(), "course-compile-" + Guid.NewGuid());
+Directory.CreateDirectory(compileRoot);
+try {
+    var a = new Lesson(1, "Primeira", "", Modulo: "Inicial");
+    var b = new Lesson(2, "Segunda", "", Modulo: "Inicial");
+    var c = new Lesson(3, "Terceira", "", Modulo: "Avançado");
+    var manifest = new CourseManifest("Curso teste", null, [a,b,c]);
+    var input = new List<CompilationInput> { new(c,Path.Combine(compileRoot,"c.mp4")),new(b,Path.Combine(compileRoot,"b.mp4")),new(a,Path.Combine(compileRoot,"a.mp4")) };
+    Check(VideoCompiler.Plan(manifest,compileRoot,true,CompilationMode.Separate,input).Count == 0, "Separate mode unchanged");
+    var grouped = VideoCompiler.Plan(manifest,compileRoot,true,CompilationMode.PerModule,input);
+    Check(grouped.Count == 2 && grouped[0].Inputs.Select(i=>i.Lesson.Ordem).SequenceEqual(new[]{1,2}) && grouped[1].Inputs[0].Lesson.Ordem == 3, "Module compilation order");
+    var all = VideoCompiler.Plan(manifest,compileRoot,true,CompilationMode.WholeCourse,input).Single();
+    Check(all.Inputs.Select(i=>i.Lesson.Ordem).SequenceEqual(new[]{1,2,3}) && Path.GetDirectoryName(all.Output) == Path.Combine(compileRoot,".compilados"), "Course compilation order and isolated output");
+    try { await VideoCompiler.CompileAsync("unused",all,720,CancellationToken.None); Check(false,"Missing files blocked"); } catch(IOException) { Check(true,"Missing files blocked"); }
+    if (Environment.GetEnvironmentVariable("COURSE_STUDIO_TEST_FFMPEG") is { Length: > 0 } ffmpeg)
+    {
+        async Task<string> Ffmpeg(params string[] args)
+        {
+            var info = new System.Diagnostics.ProcessStartInfo(ffmpeg) { UseShellExecute=false,RedirectStandardError=true,RedirectStandardOutput=true,CreateNoWindow=true };
+            foreach(var arg in args) info.ArgumentList.Add(arg);
+            using var proc = System.Diagnostics.Process.Start(info)!;
+            var stdout=proc.StandardOutput.ReadToEndAsync(); var stderr=proc.StandardError.ReadToEndAsync();
+            await proc.WaitForExitAsync(); var result=await stdout; var error=await stderr;
+            if(proc.ExitCode!=0) throw new IOException(error);
+            return result;
+        }
+        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=red:s=160x120:r=24:d=1","-f","lavfi","-i","sine=frequency=440:sample_rate=44100:duration=1","-c:v","libx264","-c:a","aac","-shortest",input[2].Path);
+        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=blue:s=320x180:r=25:d=1","-c:v","libx264",input[1].Path);
+        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=green:s=240x160:r=30:d=1","-f","lavfi","-i","sine=frequency=660:sample_rate=48000:duration=1","-c:v","libx264","-c:a","aac","-shortest",input[0].Path);
+        var hashes = input.Select(i=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(i.Path)))).ToArray();
+        await VideoCompiler.CompileAsync(ffmpeg,all,720,CancellationToken.None);
+        var progress = await Ffmpeg("-v","error","-i",all.Output,"-map","0:v:0","-map","0:a:0","-progress","pipe:1","-f","null","-");
+        var duration = progress.Split('\n').Where(l=>l.StartsWith("out_time_us=")).Select(l=>long.TryParse(l[12..].Trim(),out var n)?n:0).Max();
+        Check(duration >= 2800000 && duration <= 3300000,"Real merged MP4 decodes with expected duration and audio");
+        Check(input.Select(i=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(i.Path)))).SequenceEqual(hashes),"Original MP4 hashes unchanged");
+        try { await VideoCompiler.CompileAsync(ffmpeg,all,720,CancellationToken.None); Check(false,"No overwrite"); } catch(IOException) { Check(true,"No overwrite"); }
+        foreach(var job in grouped) await VideoCompiler.CompileAsync(ffmpeg,job,720,CancellationToken.None);
+        Check(grouped.All(j=>ExistingVideos.IsUsable(j.Output)),"Real per-module compilation");
+        Check(!Directory.EnumerateDirectories(Path.GetDirectoryName(all.Output)!, ".work-*").Any(),"Compilation workspaces removed");
+        Check(LocalLibrary.Read(compileRoot,true).Count == 3,"Compiled videos excluded from local lesson list");
+    }
+} finally { Directory.Delete(compileRoot,true); }
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

@@ -16,6 +16,7 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="Google.Apis.YouTube.v3" Version="1.78.0.4345"/>
     <ProjectReference Include="..\CourseDownloader.Core\CourseDownloader.Core.csproj"/>
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="CourseStudio.Notices.LICENSE.txt"/>
     <EmbeddedResource Include="..\..\docs\THIRD-PARTY.md" LogicalName="CourseStudio.Notices.THIRD-PARTY.md"/>

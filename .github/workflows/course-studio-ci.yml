@@ -16,10 +16,23 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Validate extension scripts
+        run: |
+          node --check extensions/course-downloader-capture/worker.js
+          node --check extensions/course-downloader-capture/popup.js
+      - name: Upload extension source
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderCapture-Chrome-Edge
+          path: extensions/course-downloader-capture/
+          if-no-files-found: error
       - name: Build
         run: dotnet build CourseDownloader.sln -c Release --nologo
-      - name: Smoke tests
-        run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
+      - name: Smoke tests and synthetic FFmpeg compilation
+        shell: pwsh
+        run: |
+          $env:COURSE_STUDIO_TEST_FFMPEG = (Resolve-Path ffmpeg.exe).Path
+          dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
       - name: Publish and verify single executable
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
