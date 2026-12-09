@@ -283,7 +283,7 @@ public sealed class StudioWindow : Window
                             if(result=="Concluído"&&!history.Save(row.LocalPath,row.Lesson.Url))historyFailures++;
                             break;
                         }
-                        catch(OperationCanceledException) when(!token.IsCancellationRequested&&gate.IsPaused){row.Update("Pausado");}
+                        catch(OperationCanceledException) when(!token.IsCancellationRequested){row.Update(gate.IsPaused?"Pausado":"Aguardando");}
                         finally{gate.End();slots.Release();Refresh();}
                     }
                 }
@@ -324,6 +324,8 @@ public sealed class StudioWindow : Window
         if(Application.Current is { } app)app.RequestedThemeVariant=ThemeVariant.Light;
         var folder=Path.Combine(Path.GetTempPath(),"studio-native-"+Guid.NewGuid());
         try{using var input=new MemoryStream();using var output=new MemoryStream();var bytes=JsonSerializer.SerializeToUtf8Bytes(new{type="import",manifest=Snapshot()});input.Write(BitConverter.GetBytes(bytes.Length));input.Write(bytes);input.Position=0;NativeInbox.Run(input,output,folder);if(NativeInbox.Read(folder).Count!=1)throw new InvalidOperationException("Native inbox failed.");}finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
+        var histDir=Path.Combine(Path.GetTempPath(),"studio-history-"+Guid.NewGuid());
+        try{Directory.CreateDirectory(histDir);var file=Path.Combine(histDir,"test.mp4");File.WriteAllText(file,"synthetic");var h=new DownloadHistory(histDir);if(!h.Save(file,"https://example.com/test.m3u8")||h.Read(file)!="https://example.com/test.m3u8")throw new InvalidOperationException("History failed.");File.AppendAllText(file,"changed");if(h.Read(file)!=null)throw new InvalidOperationException("Stale history.");}finally{if(Directory.Exists(histDir))Directory.Delete(histDir,true);}
         youtube.VerifyPersistence();youtube.VerifyPlaylistUi();youtube.VerifyUploadUi();
         Console.WriteLine("PASS: Avalonia UI import, progress, theme, encrypted persistence and upload states");
     }

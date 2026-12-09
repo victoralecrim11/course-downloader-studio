@@ -7,6 +7,10 @@ on:
       - 'src/CourseDownloader.Core/**'
       - 'tests/CourseDownloader.SmokeTests/**'
       - 'scripts/publish-linux.sh'
+      - 'scripts/register-native-host-linux.sh'
+      - 'scripts/verify-linux-secret-service.sh'
+      - 'scripts/package-linux.sh'
+      - 'packaging/linux/**'
       - 'docs/LINUX.md'
       - '.github/workflows/course-studio-linux.yml'
   pull_request:
@@ -16,6 +20,10 @@ on:
       - 'src/CourseDownloader.Core/**'
       - 'tests/CourseDownloader.SmokeTests/**'
       - 'scripts/publish-linux.sh'
+      - 'scripts/register-native-host-linux.sh'
+      - 'scripts/verify-linux-secret-service.sh'
+      - 'scripts/package-linux.sh'
+      - 'packaging/linux/**'
       - 'docs/LINUX.md'
       - '.github/workflows/course-studio-linux.yml'
   workflow_dispatch:
@@ -31,7 +39,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Linux runtime and synthetic test dependencies
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1 libsecret-tools gnome-keyring dbus-daemon jq
       - name: Build Avalonia
         run: dotnet build src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release --nologo
       - name: Shared core tests on Linux
@@ -42,6 +50,17 @@ jobs:
         env:
           VERIFY_LINUX_UI: '1'
         run: bash scripts/publish-linux.sh "$RUNNER_TEMP/course-studio-linux"
+      - name: Verify Secret Service and Native Messaging across processes
+        run: bash scripts/verify-linux-secret-service.sh "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz"
+      - name: Build Debian package from verified portable
+        run: bash scripts/package-linux.sh deb "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/course-studio-linux"
+      - name: Upload Debian preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-amd64-deb-preview
+          path: ${{ runner.temp }}/course-studio-linux/*.deb
+          if-no-files-found: error
+          retention-days: 30
       - name: Upload portable tarball
         uses: actions/upload-artifact@v4
         with:

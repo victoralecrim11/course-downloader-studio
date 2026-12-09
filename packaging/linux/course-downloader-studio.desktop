@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Course Downloader Studio (Preview)
+Comment=Organize authorized course media
+Exec=course-downloader-studio
+Icon=course-downloader-studio
+Terminal=false
+Categories=AudioVideo;Education;

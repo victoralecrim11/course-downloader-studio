@@ -14,6 +14,8 @@ package=CourseDownloaderStudio-linux-x64-preview
 dotnet publish src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release -r linux-x64 --self-contained true -p:PublishTrimmed=false -o "$stage/$package"
 install -m 644 LICENSE "$stage/$package/LICENSE"
 install -m 644 docs/LINUX.md "$stage/$package/LINUX.md"
+install -m 755 scripts/register-native-host-linux.sh "$stage/$package/register-native-host-linux.sh"
+install -m 644 docs/THIRD-PARTY.md "$stage/$package/THIRD-PARTY.md"
 test -x "$stage/$package/CourseDownloaderStudio.Avalonia"
 if [[ "${VERIFY_LINUX_UI:-0}" == 1 ]]; then
     xvfb-run -a "$stage/$package/CourseDownloaderStudio.Avalonia" --verify-ui

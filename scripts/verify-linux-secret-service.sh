@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# == 1 ]] || exit 2
+package="$(realpath -- "$1")"
+work="$(mktemp -d)"
+trap 'rm -rf -- "$work"' EXIT
+tar -xzf "$package" -C "$work"
+export TEST_STUDIO="$work/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio.Avalonia"
+export HOME="$work/home" XDG_DATA_HOME="$work/data" XDG_CONFIG_HOME="$work/config" XDG_RUNTIME_DIR="$work/runtime"
+mkdir -m 700 "$HOME" "$XDG_DATA_HOME" "$XDG_CONFIG_HOME" "$XDG_RUNTIME_DIR"
+dbus-run-session -- bash -eu -o pipefail -c '
+  printf "%s" "synthetic-ci-keyring-password" | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+  node <<'"'"'JS'"'"'
+const {spawnSync}=require("node:child_process");
+const fs=require("node:fs");
+const path=require("node:path");
+function call(message){
+ const bytes=Buffer.from(JSON.stringify(message)),header=Buffer.alloc(4);header.writeUInt32LE(bytes.length);
+ const r=spawnSync(process.env.TEST_STUDIO,["chrome-extension://aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/"],{input:Buffer.concat([header,bytes]),timeout:45000});
+ if(r.status!==0||r.stdout.length<4)throw Error("Native host failed");
+ const len=r.stdout.readUInt32LE(0),body=JSON.parse(r.stdout.subarray(4,4+len).toString());
+ if(!body.ok)throw Error("Native host declined synthetic message");
+}
+call({type:"ping"});
+call({type:"import",manifest:{curso:"Synthetic",aulas:[{ordem:1,titulo:"Aula",url:"https://example.com/synthetic.m3u8"}]}});
+call({type:"ping"});
+const folder=path.join(process.env.XDG_DATA_HOME,"CourseDownloaderStudio","avalonia-linux","inbox");
+const files=fs.readdirSync(folder).filter(x=>x.endsWith(".bin"));
+if(files.length!==1||fs.readFileSync(path.join(folder,files[0])).includes(Buffer.from("example.com")))throw Error("Inbox not encrypted");
+if((fs.statSync(path.join(folder,files[0])).mode&0o077)!==0)throw Error("Inbox permission unsafe");
+console.log("PASS: Secret Service key persisted across host processes; native inbox encrypted");
+JS
+'
