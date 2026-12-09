@@ -61,6 +61,7 @@ public sealed class StudioWindow : Window
     private readonly TextBox groupPrefix = new(){Text="Módulo"};
     private readonly NumericUpDown groupStart = new(){Minimum=1,Maximum=9999,Value=1};
     private readonly NumericUpDown groupSize = new(){Minimum=1,Maximum=9999,Value=7};
+    private readonly CheckBox selectedOnly=new(){Content="Aplicar apenas às aulas selecionadas"};
     private readonly CheckBox renameLocal = new(){Content="Renomear/mover MP4 locais (sem sobrescrever)"};
 
     public StudioWindow()
@@ -69,7 +70,7 @@ public sealed class StudioWindow : Window
         Width = 1160; Height = 850; MinWidth = 760; MinHeight = 560;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         root.Text = Path.Combine(home, "Videos");
-        list.ItemsSource = rows;
+        list.ItemsSource = rows;list.SelectionMode=SelectionMode.Multiple;
         list.ItemTemplate = new FuncDataTemplate<LessonRow>((_, _) =>
         {
             var text = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
@@ -101,13 +102,13 @@ public sealed class StudioWindow : Window
         var top = new StackPanel { Spacing = 6, Children = {
             new Expander { Header = "Configurações do curso e motores", IsExpanded = true, Content = config },
             tools, new Expander { Header = "Colar links e títulos", Content = paste },
-            Pair(editTitle,editModule), new Expander{Header="Edição em lote",Content=new StackPanel{Spacing=5,Children={batchTitles,renameLocal,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles)),Pair(groupPrefix,Labeled("Número inicial",groupStart)),Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))}}}
+            Pair(editTitle,editModule), new Expander{Header="Edição em lote",Content=new StackPanel{Spacing=5,Children={batchTitles,selectedOnly,renameLocal,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles)),Pair(groupPrefix,Labeled("Número inicial",groupStart)),Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))}}}
         }};
         var bottom = new StackPanel { Spacing = 5, Children = {
             authorized,totalProgress,counters,status,
             new WrapPanel { Children = { ActionButton("Baixar", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),pause,resume,cancel } }
         }};
-        locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,batchTitles,groupPrefix,groupStart,groupSize,renameLocal]);
+        locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,batchTitles,groupPrefix,groupStart,groupSize,renameLocal,selectedOnly]);
         var library = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(14) };
         library.Children.Add(top); Grid.SetRow(list,1); library.Children.Add(list);
         Grid.SetRow(bottom,2); library.Children.Add(bottom);
@@ -122,11 +123,17 @@ public sealed class StudioWindow : Window
         }};
         var header = new DockPanel { Margin = new Thickness(14), LastChildFill = true };
         var theme = new Button { Content = "Alternar tema" };
-        theme.Click += (_, _) => { if (Application.Current is { } app) app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; };
+        theme.Click += (_, _) => { if (Application.Current is { } app) {app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; if(!Program.VerifyUi)SaveTheme(app.RequestedThemeVariant);} };
         DockPanel.SetDock(theme,Dock.Right); header.Children.Add(theme);
         header.Children.Add(new TextBlock { Text = "COURSE DOWNLOADER STUDIO  ·  Prévia multiplataforma", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center });
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
+        if(!Program.VerifyUi&&OperatingSystem.IsLinux())try{var f=Path.Combine(LinuxSecrets.StateDirectory,"theme.txt");if(File.Exists(f)&&Application.Current is { } app)app.RequestedThemeVariant=File.ReadAllText(f)=="light"?ThemeVariant.Light:ThemeVariant.Dark;}catch{}
+    }
+    private void SaveTheme(ThemeVariant variant)
+    {
+        if(!OperatingSystem.IsLinux())return;
+        try{LinuxSecrets.PrivateDirectory(LinuxSecrets.StateDirectory);File.WriteAllText(Path.Combine(LinuxSecrets.StateDirectory,"theme.txt"),variant==ThemeVariant.Light?"light":"dark");}catch{status.Text="Não foi possível salvar a preferência de tema." ;}
     }
     private static Grid Pair(Control a, Control b)
     {
@@ -206,23 +213,32 @@ public sealed class StudioWindow : Window
     }
     private void BatchTitles()
     {
-        var manifest=Snapshot(true);
+        var manifest=BatchSnapshot();
         ApplyBatch(manifest,CourseManifest.ApplyTitles(manifest.Aulas,batchTitles.Text??""),true);
     }
     private void BatchModules()
     {
-        var manifest=Snapshot(true);
+        var manifest=BatchSnapshot();
         ApplyBatch(manifest,CourseManifest.ApplyModules(manifest.Aulas,groupPrefix.Text??"",decimal.ToInt32(groupStart.Value??1),decimal.ToInt32(groupSize.Value??1)),false);
+    }
+    private CourseManifest BatchSnapshot()
+    {
+        var manifest=Snapshot(true);
+        if(selectedOnly.IsChecked!=true)return manifest;
+        var orders=list.SelectedItems!.OfType<LessonRow>().Select(r=>r.Lesson.Ordem).ToHashSet();
+        if(orders.Count==0)throw new FormatException("Selecione as aulas antes de aplicar.");
+        return manifest with {Aulas=manifest.Aulas.Where(a=>orders.Contains(a.Ordem)).ToList()};
     }
     private void ApplyBatch(CourseManifest manifest,List<Lesson> edited,bool keepFolder)
     {
-        var sources=rows.Where(r=>r.LocalPath!=null).ToDictionary(r=>r.Lesson.Ordem,r=>r.LocalPath!);
+        var affected=rows.Where(r=>edited.Any(a=>a.Ordem==r.Lesson.Ordem)).ToList();
+        var sources=affected.Where(r=>r.LocalPath!=null).ToDictionary(r=>r.Lesson.Ordem,r=>r.LocalPath!);
         if(renameLocal.IsChecked==true&&sources.Count>0)
         {
-            if(sources.Count!=rows.Count)throw new FormatException("Carregue somente vídeos locais para renomear/mover.");
+            if(sources.Count!=affected.Count)throw new FormatException("Selecione somente vídeos locais para renomear/mover.");
             LessonFileRenamer.Organize(Root(),manifest,edited,sources,direct.IsChecked==true,keepFolder);
         }
-        foreach(var row in rows)
+        foreach(var row in affected)
         {
             var next=edited.Single(a=>a.Ordem==row.Lesson.Ordem);
             if(renameLocal.IsChecked==true&&row.LocalPath!=null)

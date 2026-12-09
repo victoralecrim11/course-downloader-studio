@@ -62,7 +62,9 @@ PKG
    ln -s course-downloader-studio.svg "$appdir/.DirIcon"
    printf '%s\n' '#!/bin/sh' 'exec "$APPDIR/usr/bin/CourseDownloaderStudio.Avalonia" "$@"' > "$appdir/AppRun"
    chmod 755 "$appdir/AppRun"
-   ARCH=x86_64 "$tool" "$appdir" "$out/CourseDownloaderStudio-x86_64-preview.AppImage"
+   args=()
+   if [[ -n "${APPIMAGETOOL_RUNTIME_FILE:-}" ]]; then args+=(--runtime-file "$APPIMAGETOOL_RUNTIME_FILE"); fi
+   ARCH=x86_64 "$tool" "${args[@]}" "$appdir" "$out/CourseDownloaderStudio-x86_64-preview.AppImage"
    ;;
  *) echo "Formato inválido."; exit 2;;
 esac

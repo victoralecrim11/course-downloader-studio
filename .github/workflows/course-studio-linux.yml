@@ -68,3 +68,80 @@ jobs:
           path: ${{ runner.temp }}/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz
           if-no-files-found: error
           retention-days: 30
+
+  arch:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-x64-preview
+          path: ${{ runner.temp }}/arch-input
+      - name: Build and verify Arch package in isolated container
+        run: |
+          mkdir -p "$RUNNER_TEMP/arch-output"
+          docker run --rm \
+            -v "$PWD:/repo:ro" \
+            -v "$RUNNER_TEMP/arch-input:/input:ro" \
+            -v "$RUNNER_TEMP/arch-output:/output" \
+            archlinux:base-devel bash -euc '
+              pacman -Syu --noconfirm --needed ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
+              useradd -m builder
+              install -d -o builder -g builder /home/builder/output
+              runuser -u builder -- bash /repo/scripts/package-linux.sh arch /input/CourseDownloaderStudio-linux-x64-preview.tar.gz /home/builder/output
+              pkg=$(find /home/builder/output -maxdepth 1 -name "*.pkg.tar.zst" -print -quit)
+              test -n "$pkg"
+              pacman -U --noconfirm "$pkg"
+              runuser -u builder -- xvfb-run -a course-downloader-studio --verify-ui
+              cp "$pkg" /output/
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-arch-x86_64-preview
+          path: ${{ runner.temp }}/arch-output/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 30
+  appimage:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-x64-preview
+          path: ${{ runner.temp }}/appimage-input
+      - name: Prepare versioned official AppImage tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils xvfb xauth libx11-6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1
+          fetch_asset() {
+            local repo="$1" tag="$2" asset="$3" target="$4"
+            local json digest url
+            json=$(gh api "repos/$repo/releases/tags/$tag")
+            digest=$(jq -er --arg name "$asset" '.assets[] | select(.name==$name) | .digest | select(startswith("sha256:")) | sub("^sha256:";"")' <<< "$json")
+            url=$(jq -er --arg name "$asset" '.assets[] | select(.name==$name) | .browser_download_url' <<< "$json")
+            curl --fail --location --retry 3 "$url" -o "$target"
+            printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
+          }
+          fetch_asset AppImage/appimagetool 1.9.1 appimagetool-x86_64.AppImage "$RUNNER_TEMP/appimagetool"
+          fetch_asset AppImage/type2-runtime 20251108 runtime-x86_64 "$RUNNER_TEMP/appimage-runtime"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+      - name: Build and verify AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          export APPIMAGETOOL="$RUNNER_TEMP/appimagetool"
+          export APPIMAGETOOL_RUNTIME_FILE="$RUNNER_TEMP/appimage-runtime"
+          bash scripts/package-linux.sh appimage "$RUNNER_TEMP/appimage-input/CourseDownloaderStudio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/appimage-output"
+          xvfb-run -a "$RUNNER_TEMP/appimage-output/CourseDownloaderStudio-x86_64-preview.AppImage" --verify-ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-AppImage-x86_64-preview
+          path: ${{ runner.temp }}/appimage-output/*.AppImage
+          if-no-files-found: error
+          retention-days: 30
