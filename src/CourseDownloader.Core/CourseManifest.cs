@@ -6,7 +6,7 @@ using N_m3u8DL_RE_GUI.Core;
 
 namespace CourseDownloader.Core;
 
-public sealed record Lesson(int Ordem, string Titulo, string Url, string? Duracao = null);
+public sealed record Lesson(int Ordem, string Titulo, string Url, string? Duracao = null, string? Modulo = null);
 public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> Aulas)
 {
     public static CourseManifest Import(string path, string? currentCourse = null, string? currentModule = null)
@@ -76,15 +76,16 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
         parser.SetDelimiters(",");
         parser.HasFieldsEnclosedInQuotes = true;
         var header = parser.ReadFields() ?? throw new FormatException("CSV vazio.");
-        if (header.Length != 3 || !header.Select(s => s.Trim().ToLowerInvariant()).SequenceEqual(new[] { "ordem", "titulo", "url" }))
+        var columns = header.Select(s => s.Trim().ToLowerInvariant()).ToArray();
+        if (!columns.SequenceEqual(new[] { "ordem", "titulo", "url" }) && !columns.SequenceEqual(new[] { "ordem", "titulo", "url", "modulo" }))
             throw new FormatException("Cabeçalho esperado: ordem,titulo,url");
         var lessons = new List<Lesson>();
         while (!parser.EndOfData)
         {
             var f = parser.ReadFields() ?? [];
-            if (f.Length != 3 || !int.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out int order))
+            if (f.Length != columns.Length || !int.TryParse(f[0], NumberStyles.None, CultureInfo.InvariantCulture, out int order))
                 throw new FormatException("Linha CSV inválida.");
-            lessons.Add(new(order, f[1], f[2]));
+            lessons.Add(new(order, f[1], f[2], Modulo: f.Length == 4 ? f[3] : null));
         }
         return Validate(new(course, null, lessons));
     }
@@ -121,5 +122,19 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
         return name.Length > 100 ? name[..100].TrimEnd(' ', '.') : name;
     }
     public static string FileStem(Lesson lesson) => $"{lesson.Ordem:D3} - {SafeName(lesson.Titulo)}";
-    public string Destination(string root) => Path.Combine(root, SafeName(Curso), string.IsNullOrWhiteSpace(Modulo) ? "" : SafeName(Modulo));
+    public string CourseDirectory(string root, bool direct = false) => direct ? root : Path.Combine(root, SafeName(Curso));
+    public string Destination(string root) => Destination(root, null);
+    public string Destination(string root, Lesson? lesson, bool direct = false)
+    {
+        var module = string.IsNullOrWhiteSpace(lesson?.Modulo) ? Modulo : lesson.Modulo;
+        return Path.Combine(CourseDirectory(root, direct), string.IsNullOrWhiteSpace(module) ? "" : SafeName(module));
+    }
+    public static List<Lesson> ApplyModules(IEnumerable<Lesson> lessons, string prefix, int start, int perModule)
+    {
+        if (string.IsNullOrWhiteSpace(prefix) || start < 1 || perModule < 1)
+            throw new FormatException("Informe um prefixo e números positivos.");
+        return lessons.OrderBy(a => a.Ordem).Select((a, i) => a with {
+            Modulo = $"{prefix.Trim()} {checked(start + i / perModule)}"
+        }).ToList();
+    }
 }

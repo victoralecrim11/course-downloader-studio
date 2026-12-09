@@ -13,7 +13,8 @@ public sealed class DownloadEngine(string executable, string ffmpeg)
         Directory.CreateDirectory(directory);
         var stem = CourseManifest.FileStem(lesson);
         var target = Path.Combine(directory, stem + ".mp4");
-        if (File.Exists(target)) return "Já existe (ignorado)";
+        if (ExistingVideos.IsUsable(target)) return "Já existe (ignorado)";
+        if (File.Exists(target)) throw new IOException("O arquivo de destino está vazio. Remova-o manualmente antes de tentar novamente.");
         var work = Path.Combine(directory, ".incompletos", stem);
         Directory.CreateDirectory(work);
         var output = Path.Combine(work, stem + ".mp4");

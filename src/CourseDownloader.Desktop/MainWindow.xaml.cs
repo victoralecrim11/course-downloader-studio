@@ -16,6 +16,7 @@ public sealed class LessonRow(Lesson lesson) : INotifyPropertyChanged
     public string Titulo { get; set; } = lesson.Titulo;
     public string Url { get; set; } = lesson.Url;
     public string? Duracao { get; set; } = lesson.Duracao;
+    public string? Modulo { get; set; } = lesson.Modulo;
     private double? percent;
     private double? speed;
     private TimeSpan? eta;
@@ -47,7 +48,7 @@ public sealed class LessonRow(Lesson lesson) : INotifyPropertyChanged
     private string status = "Na fila";
     public string Status { get => status; set { status = value; PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Status))); NotifyTelemetry(); } }
     public event PropertyChangedEventHandler? PropertyChanged;
-    public Lesson ToLesson() => new(Ordem, Titulo, Url, Duracao);
+    public Lesson ToLesson() => new(Ordem, Titulo, Url, Duracao, Modulo);
 }
 public partial class MainWindow : Window
 {
@@ -63,6 +64,7 @@ public partial class MainWindow : Window
         ThemeToggle.IsChecked = ThemePreferences.Load();
         ApplyTheme(ThemeToggle.IsChecked == true);
         themeReady = true;
+        ScanExisting();
     }
     private void ThemeChanged(object sender, RoutedEventArgs e)
     {
@@ -88,6 +90,7 @@ public partial class MainWindow : Window
         Summary.Text = $"{rows.Count} aula(s) importada(s). Confira títulos e ordem.";
         Progress.Value = 0;
         Metrics.Text = "Ativos: 0 | Velocidade: - | Restante: -";
+        ScanExisting();
     }
     private CourseManifest Current()
     {
@@ -96,11 +99,117 @@ public partial class MainWindow : Window
             throw new FormatException("Corrija a edição da tabela.");
         return CourseManifest.Validate(new(CourseName.Text, ModuleName.Text, rows.Select(r => r.ToLesson()).ToList()));
     }
+    private bool Direct => DirectDestination.IsChecked == true;
+    private string Root() => ExistingVideos.NormalizeRoot(Destination.Text);
+    private CourseManifest Snapshot() => new(CourseName.Text, ModuleName.Text, rows.Select(r => r.ToLesson()).ToList());
+
     private void BrowseClick(object sender, RoutedEventArgs e)
     {
-        var dialog = new OpenFolderDialog { Title = "Selecione a pasta de destino" };
-        if (dialog.ShowDialog() == true) Destination.Text = dialog.FolderName;
+        Try(() =>
+        {
+            var dialog = new OpenFolderDialog { Title = "Selecione a pasta de destino" };
+            try { var current = Root(); if (Directory.Exists(current)) dialog.InitialDirectory = current; }
+            catch (Exception ex) when (ex is FormatException or ArgumentException or IOException) { }
+            if (dialog.ShowDialog(this) == true)
+            {
+                Destination.Text = dialog.FolderName;
+                ScanExisting();
+            }
+        });
     }
+    private void DestinationChanged(object sender, RoutedEventArgs e) => ScanExisting();
+    private void DestinationModeChanged(object sender, RoutedEventArgs e) => ScanExisting();
+    private void DestinationKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == System.Windows.Input.Key.Enter) { ScanExisting(); e.Handled = true; }
+    }
+    private void LessonEditEnding(object sender, System.Windows.Controls.DataGridCellEditEndingEventArgs e)
+    {
+        if (e.EditAction == System.Windows.Controls.DataGridEditAction.Commit)
+            Dispatcher.BeginInvoke(new Action(ScanExisting), System.Windows.Threading.DispatcherPriority.Background);
+    }
+    private void ScanClick(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        if (rows.Count > 0) Current();
+        ScanExisting();
+    });
+
+    private void ScanExisting()
+    {
+        if (!themeReady || cancellation != null) return;
+        try
+        {
+            var root = Root();
+            var manifest = Snapshot();
+            var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root };
+            if (!string.IsNullOrWhiteSpace(manifest.Curso))
+            {
+                folders.Add(manifest.CourseDirectory(root, Direct));
+                folders.Add(manifest.Destination(root, null, Direct));
+                foreach (var lesson in manifest.Aulas) folders.Add(manifest.Destination(root, lesson, Direct));
+            }
+            int files = folders.Sum(ExistingVideos.Count), exact = 0, possible = 0;
+            foreach (var row in rows)
+            {
+                var match = string.IsNullOrWhiteSpace(manifest.Curso) ? null : ExistingVideos.Find(root, manifest, row.ToLesson(), Direct);
+                if (match?.Exact == true)
+                {
+                    exact++;
+                    if (row.Status != "Concluído") row.Status = "Já existe (ignorado)";
+                    row.ResetTelemetry(completed: true);
+                }
+                else if (match != null)
+                {
+                    possible++;
+                    row.Status = "Possível existente";
+                    row.ResetTelemetry();
+                }
+                else if (row.Status == "Concluído" || row.Status.StartsWith("Já existe") || row.Status == "Possível existente")
+                {
+                    row.Status = "Na fila"; row.ResetTelemetry();
+                }
+            }
+            ExistingSummary.Text = $"MP4 encontrados: {files} | Correspondências exatas: {exact} | Por ordem (confirmar): {possible}";
+            if (rows.Count > 0) { Progress.Maximum = rows.Count; RefreshMetrics(); }
+        }
+        catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
+        { ExistingSummary.Text = "Não foi possível verificar a pasta: " + ex.Message; }
+    }
+
+    private void AssociateClick(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        var manifest = Current();
+        var root = Root();
+        var matches = manifest.Aulas.Select(a => (Lesson: a, Match: ExistingVideos.Find(root, manifest, a, Direct)))
+            .Where(x => x.Match is { Exact: false }).ToList();
+        if (matches.Count == 0) { ScanExisting(); MessageBox.Show(this, "Nenhum vídeo com nome diferente e ordem única foi encontrado nas pastas previstas."); return; }
+        var preview = string.Join("\n", matches.Take(12).Select(x => $"{x.Lesson.Ordem:D3}: {x.Lesson.Titulo} -> {x.Match!.Title}"));
+        if (matches.Count > 12) preview += $"\n... e mais {matches.Count - 12}";
+        if (MessageBox.Show(this, "Confirme que os vídeos pertencem às mesmas aulas. Os títulos da lista serão atualizados; nenhum arquivo será movido.\n\n" + preview,
+            "Associar vídeos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        foreach (var pair in matches)
+            rows.Single(r => r.Ordem == pair.Lesson.Ordem).Titulo = pair.Match!.Title;
+        LessonGrid.Items.Refresh();
+        ScanExisting();
+    });
+    private void ModulesClick(object sender, RoutedEventArgs e) => Try(() =>
+    {
+        var manifest = Current();
+        var dialog = new ModulesWindow(manifest.Aulas) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Result == null) return;
+        int moved = 0;
+        if (dialog.MoveFiles)
+        {
+            var root = Root();
+            if (MessageBox.Show(this, "Mover os MP4 correspondentes para as novas pastas de módulo, sem sobrescrever?\n" + root,
+                "Organizar arquivos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+            moved = LessonFileRenamer.Rename(root, manifest, dialog.Result, Direct);
+        }
+        var modules = dialog.Result.ToDictionary(a => a.Ordem);
+        foreach (var row in rows) row.Modulo = modules[row.Ordem].Modulo;
+        LessonGrid.Items.Refresh(); ScanExisting();
+        Summary.Text = $"{rows.Count} aulas distribuídas; {moved} MP4 movidos. Confira os módulos antes de baixar.";
+    });
     private void ImportClick(object sender, RoutedEventArgs e)
     {
         Try(() =>
@@ -116,16 +225,39 @@ public partial class MainWindow : Window
     {
         ImportFile(path);
         if (rows.Count != 2) throw new InvalidOperationException("Expected two imported lessons.");
-        LessonGrid.ScrollIntoView(rows[0], LessonGrid.Columns[4]);
+        LessonGrid.ScrollIntoView(rows[0], LessonGrid.Columns[5]);
         UpdateLayout();
         Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
-        var cell = LessonGrid.Columns[4].GetCellContent(rows[0])
+        var cell = LessonGrid.Columns[5].GetCellContent(rows[0])
             ?? throw new InvalidOperationException("Progress cell was not rendered.");
         var bar = FindProgressBar(cell) ?? throw new InvalidOperationException("ProgressBar missing.");
         rows[0].UpdateTelemetry(new DownloadTelemetry(42, 1048576, TimeSpan.FromSeconds(10)));
         Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
         if (Math.Abs(bar.Value - 42) > 0.01)
             throw new InvalidOperationException("Progress binding did not update.");
+        var testRoot = Path.Combine(Path.GetTempPath(), "course-studio-ui-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Destination.Text = testRoot;
+            CourseName.Text = "Curso de teste";
+            ModuleName.Text = "Padrao";
+            rows[0].Modulo = "Modulo 1";
+            rows[1].Modulo = "Modulo 2";
+            var manifest = Snapshot();
+            var folder = manifest.Destination(testRoot, rows[0].ToLesson());
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, CourseManifest.FileStem(rows[0].ToLesson()) + ".mp4"), "synthetic");
+            ScanExisting();
+            if (!rows[0].Status.StartsWith("Já existe") || rows[1].Status != "Na fila" || rows[0].PercentValue != 100)
+                throw new InvalidOperationException("Existing file recognition failed.");
+            var modules = new ModulesWindow(manifest.Aulas) { Owner = this, ShowInTaskbar = false };
+            modules.Show();
+            modules.UpdateLayout();
+            if (modules.Result is not { Count: 2 } || modules.Result[0].Modulo != "Módulo 1" || modules.Result[1].Modulo != "Módulo 2")
+                throw new InvalidOperationException("Module preview failed.");
+            modules.Close();
+        }
+        finally { if (Directory.Exists(testRoot)) Directory.Delete(testRoot, true); }
     }
     private static System.Windows.Controls.ProgressBar? FindProgressBar(DependencyObject element)
     {
@@ -157,17 +289,17 @@ public partial class MainWindow : Window
             if (dialog.RenameFiles)
             {
                 if (string.IsNullOrWhiteSpace(Destination.Text)) throw new FormatException("Informe a pasta de destino.");
-                directory = manifest.Destination(Path.GetFullPath(Destination.Text));
+                directory = Root();
                 if (MessageBox.Show(this, "Confirme a ordem e a pasta dos arquivos:\n" + directory +
                     "\n\nOs MP4 que correspondem aos nomes antigos serão renomeados sem sobrescrever arquivos. Continuar?",
                     "Renomear arquivos existentes", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return;
-                moved = LessonFileRenamer.Rename(directory, manifest.Aulas, dialog.Result);
+                moved = LessonFileRenamer.Rename(directory, manifest, dialog.Result, Direct);
             }
             foreach (var row in rows)
             {
                 if (row.Titulo == renamed[row.Ordem].Titulo) continue;
                 row.Titulo = renamed[row.Ordem].Titulo;
-                var exists = directory != null && File.Exists(Path.Combine(directory, CourseManifest.FileStem(row.ToLesson()) + ".mp4"));
+                var exists = directory != null && File.Exists(Path.Combine(manifest.Destination(directory, row.ToLesson(), Direct), CourseManifest.FileStem(row.ToLesson()) + ".mp4"));
                 row.Status = exists ? "Já existe (ignorado)" : "Na fila";
                 row.ResetTelemetry(completed: exists);
             }
@@ -190,13 +322,13 @@ public partial class MainWindow : Window
     }
     private void RemoveClick(object sender, RoutedEventArgs e)
     {
-        if (LessonGrid.SelectedItem is LessonRow row) rows.Remove(row);
+        if (LessonGrid.SelectedItem is LessonRow row) { rows.Remove(row); ScanExisting(); }
     }
     private void OpenClick(object sender, RoutedEventArgs e)
     {
         Try(() =>
         {
-            var path = Path.GetFullPath(Destination.Text);
+            var path = Root();
             if (!Directory.Exists(path)) throw new DirectoryNotFoundException("A pasta ainda não existe.");
             Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
         });
@@ -209,7 +341,13 @@ public partial class MainWindow : Window
             if (Authorized.IsChecked != true) throw new InvalidOperationException("Confirme as autorizações antes de iniciar.");
             if (string.IsNullOrWhiteSpace(Destination.Text)) throw new FormatException("Informe a pasta de destino.");
             var manifest = Current();
-            var path = manifest.Destination(Path.GetFullPath(Destination.Text));
+            var root = Root();
+            var direct = Direct;
+            var existing = manifest.Aulas.ToDictionary(a => a.Ordem, a => ExistingVideos.Find(root, manifest, a, direct));
+            var ambiguous = existing.Values.Count(m => m is { Exact: false });
+            if (ambiguous > 0 && MessageBox.Show(this, $"{ambiguous} aulas têm um possível vídeo existente com nome diferente. Deseja baixar mesmo assim? Escolha Não para associar por ordem ou conferir os arquivos.",
+                "Vídeos existentes", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { ScanExisting(); return; }
+            if (existing.Values.All(m => m?.Exact == true)) { ScanExisting(); Summary.Text = "Todas as aulas já existem no destino. Nenhum download necessário."; return; }
             var paths = EnginePaths.Resolve();
             var engine = new DownloadEngine(paths.Downloader, paths.FFmpeg);
             var selected = rows.ToDictionary(r => r.Ordem);
@@ -236,9 +374,9 @@ public partial class MainWindow : Window
             SetBusy(true);
             Progress.Maximum = manifest.Aulas.Count;
             Progress.Value = 0;
-            foreach (var row in rows) { row.Status = "Na fila"; row.ResetTelemetry(); }
+            foreach (var row in rows) { var found = existing[row.Ordem]?.Exact == true; row.Status = found ? "Já existe (ignorado)" : "Na fila"; row.ResetTelemetry(completed: found); }
             RefreshMetrics();
-            await DownloadQueue.RunAsync(manifest.Aulas, limit.HasValue ? Math.Min(limit.Value, manifest.Aulas.Count) : null, async (lesson, slots, global) =>
+            await DownloadQueue.RunAsync(manifest.Aulas.Where(a => existing[a.Ordem]?.Exact != true), limit.HasValue ? Math.Min(limit.Value, manifest.Aulas.Count) : null, async (lesson, slots, global) =>
             {
                 var row = selected[lesson.Ordem];
                 var gate = gates[lesson.Ordem];
@@ -265,7 +403,7 @@ public partial class MainWindow : Window
                                 if (currentGeneration == generation && !attempt.IsCancellationRequested && row.Status == "Baixando...")
                                 { row.UpdateTelemetry(sample); RefreshMetrics(); }
                             });
-                            row.Status = await engine.DownloadAsync(lesson, path, attempt, progress, maxSpeed);
+                            row.Status = await engine.DownloadAsync(lesson, manifest.Destination(root, lesson, direct), attempt, progress, maxSpeed);
                             row.ResetTelemetry(completed: true);
                             break;
                         }

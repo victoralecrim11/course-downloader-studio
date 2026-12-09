@@ -49,5 +49,32 @@ try {
     File.Delete(newFile);
     Check(LessonFileRenamer.Rename(metaDir, preserved.Aulas, titles) == 1 && !File.Exists(oldFile) && File.ReadAllText(newFile) == "original", "Existing MP4 renamed without changing bytes");
 } finally { Directory.Delete(metaDir, true); }
+var moduleRoot = Path.Combine(Path.GetTempPath(), "course-modules-" + Guid.NewGuid());
+Directory.CreateDirectory(moduleRoot);
+try {
+    var list = CourseManifest.FromText("https://example.com/a.m3u8\nhttps://example.com/b.m3u8\nhttps://example.com/c.m3u8", "Curso") with { Modulo = "Padrao" };
+    var per = CourseManifest.ApplyModules(list.Aulas, "Modulo", 1, 1);
+    Check(per.Select(a => a.Modulo).SequenceEqual(new[] {"Modulo 1","Modulo 2","Modulo 3"}), "One module per lesson");
+    var grouped = CourseManifest.ApplyModules(list.Aulas, "Grupo", 3, 2);
+    Check(grouped[0].Modulo == "Grupo 3" && grouped[1].Modulo == "Grupo 3" && grouped[2].Modulo == "Grupo 4", "Grouped modules");
+    Check(list.Destination(moduleRoot, per[0]) == Path.Combine(moduleRoot,"Curso","Modulo 1"), "Individual module destination");
+    Check(list.Destination(moduleRoot, list.Aulas[0]) == Path.Combine(moduleRoot,"Curso","Padrao"), "Default module fallback");
+    Check(list.Destination(moduleRoot, per[0], true) == Path.Combine(moduleRoot,"Modulo 1"), "Direct course folder");
+    var dir = list.Destination(moduleRoot, list.Aulas[0]);
+    Directory.CreateDirectory(dir);
+    var old = Path.Combine(dir, CourseManifest.FileStem(list.Aulas[0]) + ".mp4");
+    File.WriteAllText(old, "test bytes");
+    Check(ExistingVideos.Find(moduleRoot,list,list.Aulas[0]) is { Exact: true }, "Exact existing video");
+    Check(ExistingVideos.Find(moduleRoot,list,list.Aulas[0] with { Titulo = "Novo" }) is { Exact: false }, "Different title requires confirmation");
+    Check(ExistingVideos.Find(moduleRoot,list,per[0]) == null, "No cross-module false match");
+    var empty = Path.Combine(dir, CourseManifest.FileStem(list.Aulas[1]) + ".mp4");
+    File.WriteAllBytes(empty, []);
+    Check(ExistingVideos.Find(moduleRoot,list,list.Aulas[1]) == null && ExistingVideos.Count(dir) == 1, "Empty files not completed");
+    File.Delete(empty);
+    Check(LessonFileRenamer.Rename(moduleRoot,list,per) == 1 && !File.Exists(old) && ExistingVideos.Find(moduleRoot,list,per[0]) is { Exact: true }, "Move completed video to assigned module");
+    var json = Path.Combine(moduleRoot,"modules.json");
+    File.WriteAllText(json, System.Text.Json.JsonSerializer.Serialize(list with { Aulas = per }));
+    Check(CourseManifest.Import(json).Aulas[1].Modulo == "Modulo 2", "JSON preserves individual modules");
+} finally { Directory.Delete(moduleRoot,true); }
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");

@@ -3,6 +3,12 @@ namespace CourseDownloader.Core;
 public static class LessonFileRenamer
 {
     public static int Rename(string directory, IReadOnlyList<Lesson> original, IReadOnlyList<Lesson> renamed)
+        => RenameCore(original, renamed, _ => directory, _ => directory);
+
+    public static int Rename(string root, CourseManifest manifest, IReadOnlyList<Lesson> renamed, bool direct = false)
+        => RenameCore(manifest.Aulas, renamed, a => manifest.Destination(root, a, direct), a => manifest.Destination(root, a, direct));
+
+    private static int RenameCore(IReadOnlyList<Lesson> original, IReadOnlyList<Lesson> renamed, Func<Lesson, string> fromDirectory, Func<Lesson, string> toDirectory)
     {
         var targets = renamed.ToDictionary(a => a.Ordem);
         if (targets.Count != original.Count || original.Any(a => !targets.ContainsKey(a.Ordem)))
@@ -10,8 +16,8 @@ public static class LessonFileRenamer
         var moves = new List<(string From, string To)>();
         foreach (var lesson in original)
         {
-            var from = Path.Combine(directory, CourseManifest.FileStem(lesson) + ".mp4");
-            var to = Path.Combine(directory, CourseManifest.FileStem(targets[lesson.Ordem]) + ".mp4");
+            var from = Path.Combine(fromDirectory(lesson), CourseManifest.FileStem(lesson) + ".mp4");
+            var to = Path.Combine(toDirectory(targets[lesson.Ordem]), CourseManifest.FileStem(targets[lesson.Ordem]) + ".mp4");
             if (string.Equals(from, to, StringComparison.OrdinalIgnoreCase) || !File.Exists(from)) continue;
             if (File.Exists(to) || Directory.Exists(to))
                 throw new IOException($"Já existe um destino para a aula {lesson.Ordem}. Nenhum arquivo foi alterado.");
@@ -22,6 +28,7 @@ public static class LessonFileRenamer
         {
             foreach (var move in moves)
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(move.To)!);
                 File.Move(move.From, move.To, overwrite: false);
                 moved.Add(move);
             }
