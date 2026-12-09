@@ -597,7 +597,7 @@ public partial class MainWindow : Window
             var ambiguous = existing.Values.Count(m => m is { Exact: false });
             if (ambiguous > 0 && MessageBox.Show(this, $"{ambiguous} aulas têm um possível vídeo existente com nome diferente. Deseja baixar mesmo assim? Escolha Não para associar por ordem ou conferir os arquivos.",
                 "Vídeos existentes", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) { ScanExisting(); return; }
-            if (existing.Values.All(m => m?.Exact == true)) { ScanExisting(); Summary.Text = "Todas as aulas já existem no destino. Nenhum download necessário."; return; }
+            if (existing.Values.All(m => m?.Exact == true)) { var remaining = PruneWorkspaces(manifest, root, direct); ScanExisting(); Summary.Text = "Todas as aulas já existem no destino. Nenhum download necessário." + WorkspaceNotice(remaining); return; }
             var paths = EnginePaths.Resolve();
             var engine = new DownloadEngine(paths.Downloader, paths.FFmpeg);
             var selected = rows.ToDictionary(r => r.Ordem);
@@ -687,7 +687,9 @@ public partial class MainWindow : Window
                 catch (Exception) { row.Status = "Falhou - tente novamente"; row.ResetTelemetry(); }
                 finally { RefreshMetrics(); }
             }, token);
+            var remainingWorkspaces = PruneWorkspaces(manifest, root, direct);
             RefreshMetrics();
+            Summary.Text += WorkspaceNotice(remainingWorkspaces);
             if (historyFailures > 0) Summary.Text += $" | {historyFailures} links não puderam ser salvos no histórico.";
         }
         catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
@@ -697,6 +699,13 @@ public partial class MainWindow : Window
             gates.Clear(); cancellation?.Dispose(); cancellation = null; SetBusy(false);
         }
     }
+    private static int PruneWorkspaces(CourseManifest manifest, string root, bool direct) =>
+        manifest.Aulas.Select(a => manifest.Destination(root, a, direct))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Count(path => !DownloadWorkspace.Prune(path));
+
+    private static string WorkspaceNotice(int remaining) => remaining == 0 ? "" :
+        $" | {remaining} pasta(s) .incompletos mantida(s): fragmentos pendentes ou limpeza bloqueada.";
+
     private void RefreshMetrics()
     {
         int done = rows.Count(r => r.Status == "Concluído");

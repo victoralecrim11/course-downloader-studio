@@ -15,8 +15,7 @@ public sealed class DownloadEngine(string executable, string ffmpeg)
         var target = Path.Combine(directory, stem + ".mp4");
         if (ExistingVideos.IsUsable(target)) return "Já existe (ignorado)";
         if (File.Exists(target)) throw new IOException("O arquivo de destino está vazio. Remova-o manualmente antes de tentar novamente.");
-        var work = Path.Combine(directory, ".incompletos", stem);
-        Directory.CreateDirectory(work);
+        var work = DownloadWorkspace.Create(directory, lesson);
         var output = Path.Combine(work, stem + ".mp4");
         // Never accept a partially muxed MP4 from an earlier interrupted attempt.
         if (File.Exists(output)) File.Delete(output);
@@ -51,6 +50,7 @@ public sealed class DownloadEngine(string executable, string ffmpeg)
         if (process.ExitCode != 0 || !File.Exists(output) || new FileInfo(output).Length == 0)
             throw new IOException($"Motor retornou código {process.ExitCode} ou não produziu MP4. Confira a validade e a permissão do link.");
         File.Move(output, target, overwrite: false);
+        DownloadWorkspace.Complete(directory, lesson);
         return "Concluído";
     }
 }

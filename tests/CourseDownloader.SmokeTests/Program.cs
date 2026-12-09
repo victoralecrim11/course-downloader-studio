@@ -104,5 +104,33 @@ Invalid(() => CourseManifest.FromText("https://example.com/a.mp4 | Aula", "Curso
 var localOnly = new CourseManifest("Curso", null, new List<Lesson> { new(1, "Aula", ""), new(2, "Outra", "invalid") });
 Check(CourseManifest.Validate(localOnly, organizeOnly: true).Aulas.Count == 2, "Organization ignores URL validation");
 Invalid(() => CourseManifest.Validate(localOnly), "Network still requires valid URLs");
+var cleanupRoot = Path.Combine(Path.GetTempPath(), "course-cleanup-" + Guid.NewGuid());
+Directory.CreateDirectory(cleanupRoot);
+try {
+    var a = new Lesson(1, "Aula 1", "https://example.com/a.m3u8");
+    var b = new Lesson(2, "Aula 2", "https://example.com/b.m3u8");
+    var aw = DownloadWorkspace.Create(cleanupRoot, a);
+    var bw = DownloadWorkspace.Create(cleanupRoot, b);
+    var parent = Path.Combine(cleanupRoot, ".incompletos");
+    Directory.CreateDirectory(Path.Combine(aw, "tmp"));
+    File.WriteAllText(Path.Combine(aw, "tmp", "fragment.ts"), "done");
+    File.WriteAllText(Path.Combine(bw, "partial.ts"), "pending");
+    var final = Path.Combine(cleanupRoot, CourseManifest.FileStem(a) + ".mp4");
+    File.WriteAllText(final, "completed video");
+    DownloadWorkspace.Complete(cleanupRoot, a);
+    Check(!Directory.Exists(aw) && File.ReadAllText(final) == "completed video", "Completed workspace removed without changing MP4");
+    Check(Directory.Exists(bw) && File.Exists(Path.Combine(bw, "partial.ts")) && !DownloadWorkspace.Prune(cleanupRoot), "Pending fragments preserved");
+    DownloadWorkspace.Complete(cleanupRoot, b);
+    Check(!Directory.Exists(parent), "Last completed workspace removes parent");
+    Directory.CreateDirectory(Path.Combine(parent, "old", "tmp"));
+    Check(DownloadWorkspace.Prune(cleanupRoot) && !Directory.Exists(parent), "Old empty workspace pruned");
+    var many = Enumerable.Range(1, 16).Select(i => new Lesson(i, "Parallel", $"https://example.com/{i}.m3u8")).ToArray();
+    await Task.WhenAll(many.Select(l => Task.Run(() => {
+        var workspace = DownloadWorkspace.Create(cleanupRoot, l);
+        File.WriteAllText(Path.Combine(workspace, "temp.ts"), "data");
+        DownloadWorkspace.Complete(cleanupRoot, l);
+    })));
+    Check(!Directory.Exists(parent), "Concurrent completions remove workspace safely");
+} finally { Directory.Delete(cleanupRoot, true); }
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
