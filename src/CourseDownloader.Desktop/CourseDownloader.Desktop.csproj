@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AssemblyName>CourseDownloaderStudio</AssemblyName>
+    <Version>1.0.0</Version>
+    <Product>Course Downloader Studio</Product>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\CourseDownloader.Core\CourseDownloader.Core.csproj"/>
+    <None Include="..\..\N_m3u8DL-RE.exe" Link="N_m3u8DL-RE.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+    <None Include="..\..\ffmpeg.exe" Link="ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
+  </ItemGroup>
+</Project>

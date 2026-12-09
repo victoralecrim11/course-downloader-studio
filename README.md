@@ -1,3 +1,18 @@
+# Course Downloader Studio
+
+Adaptação local do N_m3u8DL-RE GUI para organização de aulas, com interface PT-BR em .NET 10 / WPF e importação TXT, CSV e JSON. A nova aplicação não exige Python.
+
+- [Guia completo em português](docs/COURSE-STUDIO.md)
+- Solução: CourseDownloader.sln
+- Executar: `dotnet run --project src/CourseDownloader.Desktop`
+- Testar: `dotnet run --project tests/CourseDownloader.SmokeTests`
+
+Use somente conteúdo cujo download seja autorizado e respeite as políticas do dispositivo. O histórico e a licença originais estão preservados.
+
+---
+
+## Documentação original do projeto upstream
+
 <!-- Improved compatibility of back to top link: See: https://github.com/othneildrew/Best-README-Template/pull/73 -->
 
 <a id="readme-top"></a>

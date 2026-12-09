@@ -1,0 +1,37 @@
+# Course Downloader Studio — v1.0
+Adaptação local do N_m3u8DL_RE_GUI (MIT; LICENSE original preservada).
+A nova solução usa C# / .NET 10 / WPF e os motores N_m3u8DL-RE e FFmpeg já presentes no clone. Não utiliza Python, funcionalidades de bypass, cookies ou chaves DRM. Use somente links autorizados e em dispositivos nos quais a execução é permitida.
+
+## Compilar e abrir
+Na raiz do repositório:
+```powershell
+dotnet build CourseDownloader.sln
+dotnet run --project src/CourseDownloader.Desktop
+dotnet run --project tests/CourseDownloader.SmokeTests
+```
+O executável fica em src/CourseDownloader.Desktop/bin/Debug/net10.0-windows/CourseDownloaderStudio.exe. Mantenha os motores na mesma pasta.
+
+## Importar
+TXT UTF-8 (um link por linha, nomes opcionais):
+```text
+Introdução e Abertura | https://example.com/a.m3u8
+Introdução ao FastAPI | https://example.com/b.m3u8
+```
+O formato original título,URL também é aceito. URLs sem título recebem Aula 001 etc. Edite diretamente a tabela.
+CSV com cabeçalho ordem,titulo,url e campos entre aspas se contiverem vírgulas.
+JSON: {"curso":"FastAPI","modulo":"Fundamentos","aulas":[{"ordem":1,"titulo":"Introdução","url":"https://example.com/a.m3u8"}]}.
+Os links devem ser HTTP(S) terminados em .m3u8 no caminho; parâmetros de consulta são aceitos. Links podem ser sensíveis ou expirar. Não versione arquivos reais com URLs.
+
+## Download
+1. Importe o arquivo ou copie as linhas e clique em Colar links e títulos.
+2. Edite curso, módulo, ordem, título e destino.
+3. Confirme autorização. Escolha 1 download para execução estritamente sequencial; 2–4 permitem paralelismo.
+4. Clique em Baixar / tentar novamente. Os nomes são prefixados por 001, 002 etc. Arquivos concluídos são ignorados na próxima execução por caminho; confira os títulos antes de reexecutar.
+5. Cancelar encerra os processos iniciados pela aplicação. Arquivos parciais permanecem em .incompletos. Retomar fragmentos depende do motor; não há garantia de retomada.
+6. Exportar JSON grava a lista para futuras sessões.
+
+## JavaScript opcional
+scripts/exportar-titulos.js coleta apenas títulos visíveis por seletor CSS informado pelo usuário e associa links de download autorizados fornecidos manualmente, na mesma ordem. Execute somente se permitido pela política local. Não captura automaticamente tráfego ou links protegidos. O arquivo curso.json resultante pode ser importado na interface.
+
+## Limitações
+A nova interface não utiliza o programa WPF original como janela principal: o código original foi preservado para rastreabilidade e a lógica BatchInputParser foi reutilizada. O histórico persistente, extensão própria, progresso por fragmento, integração com YouTube e publicação self-contained ainda não fazem parte desta versão. Arquivos existentes são identificados pelo caminho, não pelo hash. O motor original e FFmpeg possuem suas próprias licenças; confira-as antes de redistribuir. Não publique materiais de terceiros sem autorização.
