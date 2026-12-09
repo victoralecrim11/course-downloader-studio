@@ -34,7 +34,7 @@ $sha = git -C $repo rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify source commit.' }
 "Commit: $sha" | Set-Content -LiteralPath (Join-Path $out 'BUILD-INFO.txt') -Encoding utf8
 Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
-    $relative = [IO.Path]::GetRelativePath($out, $_.FullName)
+    $relative = $_.FullName.Substring($out.Length).TrimStart([char[]]@('\','/'))
     $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
     "$hash  $relative"
 } | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding utf8
