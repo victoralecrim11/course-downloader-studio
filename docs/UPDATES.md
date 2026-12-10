@@ -14,7 +14,7 @@ A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Con
 
 ### Aplicar a atualização pelo Studio
 
-Após baixar, o botão **Instalar e fechar Studio** fica habilitado nos formatos suportados. Salve alterações da biblioteca e finalize downloads e uploads antes de usar. O aplicativo copia o pacote para uma pasta temporária privada e verifica novamente tamanho e SHA-256. Só abre o instalador após validar o fechamento normal e salvar a fila. O processo externo aguarda a saída do Studio e verifica mais uma vez o pacote.
+Após baixar, o botão **Instalar atualização** fica habilitado nos formatos suportados. Salve alterações da biblioteca e finalize downloads e uploads antes de usar. O aplicativo copia o pacote para uma pasta temporária privada e verifica novamente tamanho e SHA-256. Nos formatos de substituição ou gerenciador de pacotes, só abre o instalador após validar o fechamento normal e salvar a fila. O processo externo aguarda a saída do Studio e verifica mais uma vez o pacote.
 
 | Formato | Ação |
 | --- | --- |
@@ -22,11 +22,11 @@ Após baixar, o botão **Instalar e fechar Studio** fica habilitado nos formatos
 | Arch/CachyOS | Terminal gráfico com sudo pacman -U; exige consentimento e autenticação normais do sistema. |
 | Debian/Ubuntu | Terminal gráfico com sudo apt install; exige consentimento e autenticação normais do sistema. |
 | AppImage | Substituição do arquivo e backup ao lado do original, sem sudo. |
-| Windows ZIP / Linux TAR.GZ | Instalação manual: extraia em pasta nova e substitua a edição anterior depois de fechar. |
+| Windows ZIP / Linux TAR.GZ | Extração em uma pasta nova `CourseDownloaderStudio-VERSÃO` ao lado do pacote baixado; preserva a instalação anterior. O Studio exibe o caminho do novo executável. |
 
 O instalador exibe o resultado; reabra o Studio manualmente quando a instalação terminar. A cópia baixada escolhida pelo usuário permanece intacta. A instalação nunca ignora regras de assinatura do gerenciador de pacotes nem tenta obter privilégios silenciosamente. Se não houver terminal compatível, se o destino estiver protegido ou se o fechamento for cancelado, use a instalação manual. Em EXE/AppImage, preserve o backup até confirmar o funcionamento da nova versão; não há rollback automático após a inicialização. Pacotes Arch/DEB dependem dos mecanismos da distribuição para recuperação. Não são alterados vídeos, configurações ou credenciais pessoais.
 
-Os formatos portáteis com múltiplos arquivos ainda são manuais para não sobrescrever dados do usuário ou instalações não dedicadas. A validação entre releases oficiais permanece necessária.
+Para ZIP/TAR.GZ, a extração valida caminhos, recusa links e arquivos especiais, limita o tamanho expandido e não sobrescreve uma pasta existente. Após a extração, feche a edição anterior e abra o novo executável. Se usar Native Messaging, registre novamente o host no novo caminho quando aplicável. O instalador não muda atalhos nem transfere arquivos pessoais da pasta antiga. A validação entre releases oficiais permanece necessária.
 
 ## Publicação oficial
 
