@@ -10,12 +10,26 @@ Para publicação local, defina a variável de ambiente CourseStudioOAuthConfig 
 
 ## Atualizador
 
-A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Não substitui arquivos, não solicita privilégios e não executa o pacote automaticamente. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
+A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Baixar não instala nem executa o pacote. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
 
-Feche o Studio antes de instalar. No Windows, substitua o EXE único ou extraia o ZIP em uma pasta nova e troque a pasta antiga preservando seus vídeos e estado local. No Arch/CachyOS, use sudo pacman -U ./CourseDownloaderStudio-linux-x64.pkg.tar.zst; no Debian, sudo apt install ./CourseDownloaderStudio-linux-amd64.deb. Para AppImage ou tar.gz, substitua o pacote/pasta após fechar. Não altere arquivos da instalação manualmente enquanto uma operação estiver ativa.
+### Aplicar a atualização pelo Studio
+
+Após baixar, o botão **Instalar atualização** fica habilitado nos formatos suportados. Salve alterações da biblioteca e finalize downloads e uploads antes de usar. O aplicativo copia o pacote para uma pasta temporária privada e verifica novamente tamanho e SHA-256. Nos formatos de substituição ou gerenciador de pacotes, só abre o instalador após validar o fechamento normal e salvar a fila. O processo externo aguarda a saída do Studio e verifica mais uma vez o pacote.
+
+| Formato | Ação |
+| --- | --- |
+| Windows EXE único | Substituição pelo PowerShell e backup do executável anterior na mesma pasta, usando File.Replace. |
+| Arch/CachyOS | Terminal gráfico com sudo pacman -U; exige consentimento e autenticação normais do sistema. |
+| Debian/Ubuntu | Terminal gráfico com sudo apt install; exige consentimento e autenticação normais do sistema. |
+| AppImage | Substituição do arquivo e backup ao lado do original, sem sudo. |
+| Windows ZIP / Linux TAR.GZ | Extração em uma pasta nova `CourseDownloaderStudio-VERSÃO` ao lado do pacote baixado; preserva a instalação anterior. O Studio exibe o caminho do novo executável. |
+
+O instalador exibe o resultado; reabra o Studio manualmente quando a instalação terminar. A cópia baixada escolhida pelo usuário permanece intacta. A instalação nunca ignora regras de assinatura do gerenciador de pacotes nem tenta obter privilégios silenciosamente. Se não houver terminal compatível, se o destino estiver protegido ou se o fechamento for cancelado, use a instalação manual. Em EXE/AppImage, preserve o backup até confirmar o funcionamento da nova versão; não há rollback automático após a inicialização. Pacotes Arch/DEB dependem dos mecanismos da distribuição para recuperação. Não são alterados vídeos, configurações ou credenciais pessoais.
+
+Para ZIP/TAR.GZ, a extração valida caminhos, recusa links e arquivos especiais, limita o tamanho expandido e não sobrescreve uma pasta existente. Após a extração, feche a edição anterior e abra o novo executável. Se usar Native Messaging, registre novamente o host no novo caminho quando aplicável. O instalador não muda atalhos nem transfere arquivos pessoais da pasta antiga. A validação entre releases oficiais permanece necessária.
 
 ## Publicação oficial
 
 O pipeline Prepare official release (draft) exige execução manual na main, dois runs bem-sucedidos (Windows e Linux) do mesmo commit e confirmação de revisão de licenças e fontes correspondentes, incluindo os motores Windows herdados (THIRD-PARTY.md). A versão vX.Y.Z deve corresponder aos dois projetos e à versão dos pacotes nativos. O workflow coleta os artefatos verificados, renomeia os assets, gera SHA256SUMS.txt e cria apenas um rascunho. Revise e publique manualmente a release oficial quando autorizado. Não é suficiente que uma build de PR esteja verde: o atualizador ignora artefatos do Actions e releases não publicadas. Não há token GitHub distribuído ao cliente.
 
-A primeira revisão com atualizador é 1.1.0; futuras versões precisam incrementar a versão dos dois projetos e a versão do pacote nativo. Até a primeira release oficial publicada, o atualizador mostrará que não há pacote estável mais recente.
+A primeira revisão com atualizador é 1.1.0; a revisão 1.1.1 prepara a instalação e a identidade Video Downloader Studio. A consulta usa o ID permanente do repositório GitHub; os endereços antigo e novo são aceitos. Versões 1.1.0 já instaladas podem rejeitar URLs com o novo nome, portanto a primeira atualização para 1.1.1 pode exigir instalação manual. Os identificadores de pacotes e dados locais permanecem iguais. Para releases posteriores, futuras versões precisam incrementar a versão dos dois projetos e a versão do pacote nativo. Até a primeira release oficial publicada, o atualizador mostrará que não há pacote estável mais recente.

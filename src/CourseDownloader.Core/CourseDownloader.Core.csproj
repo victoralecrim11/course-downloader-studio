@@ -6,6 +6,7 @@
     <Version>1.0.0</Version>
   </PropertyGroup>
   <ItemGroup>
+    <InternalsVisibleTo Include="CourseDownloader.SmokeTests" />
     <Compile Include="..\..\N_m3u8DL_RE_GUI.Core\BatchInputParser.cs" Link="Upstream\BatchInputParser.cs" />
   </ItemGroup>
 </Project>

@@ -209,6 +209,10 @@ var assetName="CourseDownloaderStudio-linux-x64.tar.gz";
 var releaseJson=System.Text.Json.JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v2.0.0",assets=new[]{new{name=assetName,state="uploaded",browser_download_url=ReleaseUpdater.ReleasesPage+"/download/v2.0.0/"+assetName,digest="sha256:"+digest,size=updateBytes.Length}}});
 var update=ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),assetName);
 Check(update?.Version==new Version(2,0,0),"New official release selected");
+var renamedRelease=releaseJson.Replace(ReleaseUpdater.ReleasesPage,ReleaseUpdater.LegacyReleasesPage);
+var renamedUpdate=ReleaseUpdater.ParseRelease(renamedRelease,new Version(1,1,0),assetName);
+Check(renamedUpdate?.Version==new Version(2,0,0)&&renamedUpdate.DownloadUrl.AbsoluteUri.StartsWith(ReleaseUpdater.LegacyReleasesPage+"/download/",StringComparison.Ordinal),"Legacy repository URL preserves release discovery");
+try{ReleaseUpdater.ParseRelease(renamedRelease.Replace("victoralecrim11/course-downloader-studio","untrusted/course-downloader-studio"),new Version(1,1,0),assetName);Check(false,"Other repository rejected");}catch(IOException){Check(true,"Other repository rejected");}
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(2,0,0),assetName)==null,"No downgrade or reinstall");
 Check(ReleaseUpdater.ParseRelease(releaseJson.Replace("\"prerelease\":false","\"prerelease\":true"),new Version(1,1,0),assetName)==null,"Prerelease ignored");
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),"another-package")==null,"Incompatible package ignored");
@@ -221,11 +225,30 @@ try
     using var fakeClient=new System.Net.Http.HttpClient(new SyntheticUpdateHandler(updateBytes));
     var downloaded=await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);
     Check(File.ReadAllBytes(downloaded).SequenceEqual(updateBytes),"Verified update saved");
+    await UpdateInstaller.VerifyFileAsync(update!,downloaded,CancellationToken.None);
+    Check(true,"Installer revalidates the downloaded package");
+    try{await UpdateInstaller.VerifyFileAsync(update! with{Sha256=new string('0',64)},downloaded,CancellationToken.None);Check(false,"Installer rejects modified package");}
+    catch(IOException){Check(true,"Installer rejects modified package");}
+    try{await UpdateInstaller.VerifyFileAsync(update! with{Size=updateBytes.Length+1},downloaded,CancellationToken.None);Check(false,"Installer rejects wrong size");}
+    catch(IOException){Check(true,"Installer rejects wrong size");}
+    Check(!UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-multi.zip")&&!UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.tar.gz"),"Multi-file portable packages use a separate installer");
+    Check(UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-single.exe")==OperatingSystem.IsWindows()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.pkg.tar.zst")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-amd64.deb")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.AppImage")==OperatingSystem.IsLinux(),"Only supported platform packages can be installed");
+    try{await UpdateInstaller.PrepareAsync(update!,downloaded,CancellationToken.None);Check(false,"Unsupported package cannot be staged");}
+    catch(IOException){Check(true,"Unsupported package cannot be staged");}
+
     try{await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"No overwrite update");}catch(IOException){Check(true,"No overwrite update");}
     File.Delete(downloaded);
+    var renamedFile=await ReleaseUpdater.DownloadAsync(renamedUpdate!,updateDir,null,CancellationToken.None,fakeClient);
+    Check(File.ReadAllBytes(renamedFile).SequenceEqual(updateBytes),"Verified download from legacy repository");
+    File.Delete(renamedFile);
     try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
 }
 finally{Directory.Delete(updateDir,true);}
+await UpdateInstallerTests.RunAsync(Check);
+await PortableUpdateTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
 sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHandler
