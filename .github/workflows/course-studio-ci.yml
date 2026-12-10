@@ -40,7 +40,21 @@ jobs:
       - name: Publish and verify single executable
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
-        run: ./scripts/publish-single-file.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-single-file"
+        env:
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON }}
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP ("studio-oauth-" + [guid]::NewGuid() + ".json")
+          try {
+            if ($env:COURSE_STUDIO_OAUTH_DESKTOP_JSON) {
+              [IO.File]::WriteAllText($config, $env:COURSE_STUDIO_OAUTH_DESKTOP_JSON)
+              $env:CourseStudioOAuthConfig = $config
+              Remove-Item Env:COURSE_STUDIO_OAUTH_DESKTOP_JSON
+            }
+            ./scripts/publish-single-file.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-single-file"
+          } finally {
+            Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
+          }
       - name: Upload single EXE
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
@@ -54,7 +68,21 @@ jobs:
       - name: Publish and verify multi-file fallback
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
-        run: ./scripts/publish-portable.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-win-x64"
+        env:
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON }}
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP ("studio-oauth-" + [guid]::NewGuid() + ".json")
+          try {
+            if ($env:COURSE_STUDIO_OAUTH_DESKTOP_JSON) {
+              [IO.File]::WriteAllText($config, $env:COURSE_STUDIO_OAUTH_DESKTOP_JSON)
+              $env:CourseStudioOAuthConfig = $config
+              Remove-Item Env:COURSE_STUDIO_OAUTH_DESKTOP_JSON
+            }
+            ./scripts/publish-portable.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-win-x64"
+          } finally {
+            Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
+          }
       - name: Upload multi-file fallback
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4

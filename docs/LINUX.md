@@ -87,3 +87,5 @@ Use apenas vídeos autorizados. A autorização para baixar não implica autoriz
 ## Interface da biblioteca
 
 A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. A versão do pacote Arch foi incrementada para 0.1.0-3; feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
+
+A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). O pacote Arch desta revisão tem versão 1.1.0-1.

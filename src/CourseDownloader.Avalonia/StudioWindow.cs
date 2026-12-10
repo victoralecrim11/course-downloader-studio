@@ -126,12 +126,13 @@ public sealed class StudioWindow : Window
     private async Task DownloadUpdateAsync()
     {
         if(updateOperation!=null||availableUpdate==null)return;
-        var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Salvar pacote de atualização verificado",AllowMultiple=false});
-        if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder||updateOperation!=null)return;
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
         checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;updateProgress.Value=0;
         try
         {
+            var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Salvar pacote de atualização verificado",AllowMultiple=false});
+            if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder)return;
+            updateOperation.Token.ThrowIfCancellationRequested();
             var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
             updateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio e instale pelo gerenciador de pacotes ou substitua a edição portátil. A instalação atual não foi alterada.";
         }

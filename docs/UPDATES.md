@@ -1,0 +1,21 @@
+# Atualizações e login Google
+
+## Conectar com Google
+
+O botão Conectar com Google reutiliza a configuração OAuth local, migra o cliente dos canais salvos de versões anteriores ou utiliza o cliente desktop incorporado no build. Na ausência de um cliente, use Configurar OAuth (.json) uma única vez. A configuração do cliente fica separada dos tokens, protegida por DPAPI (Windows) ou AES-GCM com chave no Secret Service (Linux). Desconectar remove a sessão ativa, não o cliente; Remover configuração OAuth apaga o cliente local depois de desconectar todos os canais. Os tokens podem expirar/revogar e exigir consentimento novamente.
+
+Para permitir login direto desde a primeira instalação, o mantenedor configura uma credencial Google Cloud do tipo Desktop app, habilita YouTube Data API v3 e adiciona os usuários de teste, quando aplicável. No GitHub, configure Settings > Secrets and variables > Actions > New repository secret, com nome COURSE_STUDIO_OAUTH_DESKTOP_JSON e o conteúdo do JSON instalado. Nunca use credenciais web, service account ou tokens de usuário. O cliente OAuth desktop é público: mesmo usando secret no CI, os valores incorporados ao executável são recuperáveis; a segurança usa o fluxo nativo PKCE e o consentimento do usuário, não o sigilo desse client_secret. Não publique o JSON diretamente no repositório. A configuração só é incorporada nos pacotes produzidos na main; PRs e branches de desenvolvimento não recebem o valor.
+
+Para publicação local, defina a variável de ambiente CourseStudioOAuthConfig com caminho absoluto de um JSON desktop autorizado antes de chamar o script de publish. Sem configuração incorporada, o botão continua funcional para clientes locais existentes.
+
+## Atualizador
+
+A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Não substitui arquivos, não solicita privilégios e não executa o pacote automaticamente. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
+
+Feche o Studio antes de instalar. No Windows, substitua o EXE único ou extraia o ZIP em uma pasta nova e troque a pasta antiga preservando seus vídeos e estado local. No Arch/CachyOS, use sudo pacman -U ./CourseDownloaderStudio-linux-x64.pkg.tar.zst; no Debian, sudo apt install ./CourseDownloaderStudio-linux-amd64.deb. Para AppImage ou tar.gz, substitua o pacote/pasta após fechar. Não altere arquivos da instalação manualmente enquanto uma operação estiver ativa.
+
+## Publicação oficial
+
+O pipeline Prepare official release (draft) exige execução manual na main, dois runs bem-sucedidos (Windows e Linux) do mesmo commit e confirmação de revisão de licenças e fontes correspondentes, incluindo os motores Windows herdados (THIRD-PARTY.md). A versão vX.Y.Z deve corresponder aos dois projetos e à versão dos pacotes nativos. O workflow coleta os artefatos verificados, renomeia os assets, gera SHA256SUMS.txt e cria apenas um rascunho. Revise e publique manualmente a release oficial quando autorizado. Não é suficiente que uma build de PR esteja verde: o atualizador ignora artefatos do Actions e releases não publicadas. Não há token GitHub distribuído ao cliente.
+
+A primeira revisão com atualizador é 1.1.0; futuras versões precisam incrementar a versão dos dois projetos e a versão do pacote nativo. Até a primeira release oficial publicada, o atualizador mostrará que não há pacote estável mais recente.

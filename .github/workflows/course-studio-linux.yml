@@ -49,7 +49,18 @@ jobs:
       - name: Publish portable Linux preview and verify graphical startup
         env:
           VERIFY_LINUX_UI: '1'
-        run: bash scripts/publish-linux.sh "$RUNNER_TEMP/course-studio-linux"
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON || '' }}
+        run: |
+          set -euo pipefail
+          config="$(mktemp "$RUNNER_TEMP/studio-oauth.XXXXXX")"
+          trap 'rm -f -- "$config"' EXIT
+          chmod 600 "$config"
+          if [[ -n "$COURSE_STUDIO_OAUTH_DESKTOP_JSON" ]]; then
+            printf '%s' "$COURSE_STUDIO_OAUTH_DESKTOP_JSON" > "$config"
+            export CourseStudioOAuthConfig="$config"
+            unset COURSE_STUDIO_OAUTH_DESKTOP_JSON
+          fi
+          bash scripts/publish-linux.sh "$RUNNER_TEMP/course-studio-linux"
       - name: Verify Secret Service and Native Messaging across processes
         run: bash scripts/verify-linux-secret-service.sh "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz"
       - name: Build Debian package from verified portable

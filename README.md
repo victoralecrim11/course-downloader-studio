@@ -104,3 +104,7 @@ course-downloader-studio/
 O Course Downloader Studio possui uma solução própria, desenvolvida a partir do projeto [N_m3u8DL-RE GUI](https://github.com/naravid19/N_m3u8DL_RE_GUI), de Narawit. A [documentação original](https://github.com/naravid19/N_m3u8DL_RE_GUI#readme), o histórico Git e a [licença MIT](LICENSE) permanecem como referências. Os motores [N_m3u8DL-RE](https://github.com/nilaoda/N_m3u8DL-RE) e [FFmpeg](https://ffmpeg.org/) possuem licenças próprias; consulte os avisos de terceiros antes de redistribuir binários.
 
 > Use apenas conteúdo autorizado e dispositivos onde a execução seja permitida. A aplicação não contorna DRM nem controles de acesso. A autorização de download não implica autorização de publicação. Não versione credenciais OAuth ou URLs privadas. Integrações dependem das permissões e dos limites das plataformas; testes automatizados não substituem a validação real.
+
+### Atualizações e login Google
+
+O login reutiliza a configuração OAuth protegida; o atualizador consulta as versões oficiais e baixa o pacote compatível após confirmação. Consulte [Atualizações e OAuth](docs/UPDATES.md) para configuração inicial e publicação de releases.
