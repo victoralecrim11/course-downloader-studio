@@ -21,14 +21,14 @@ case "$kind" in
    install -d "$stage/DEBIAN"
    cat > "$stage/DEBIAN/control" <<'CONTROL'
 Package: course-downloader-studio
-Version: 0.1.0~preview1
+Version: 0.1.0~preview2
 Architecture: amd64
 Maintainer: Course Downloader Studio contributors
-Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, libgl1
+Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1
 Description: Course Downloader Studio experimental Avalonia edition
  Linux preview for authorized media and local libraries.
 CONTROL
-   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_0.1.0-preview1_amd64.deb"
+   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_0.1.0-preview2_amd64.deb"
    ;;
  arch)
    command -v makepkg >/dev/null
@@ -37,12 +37,12 @@ CONTROL
    cat > "$work/PKGBUILD" <<'PKG'
 pkgname=course-downloader-studio
 pkgver=0.1.0
-pkgrel=1
+pkgrel=2
 pkgdesc='Course Downloader Studio Avalonia preview'
 arch=('x86_64')
 url='https://github.com/victoralecrim11/course-downloader-studio'
 license=('MIT')
-depends=('ffmpeg' 'libsecret' 'libx11' 'libxext' 'libxrandr' 'libxi' 'libxcursor' 'libice' 'libsm' 'fontconfig' 'libglvnd' 'icu' 'openssl' 'zlib')
+depends=('ffmpeg' 'libsecret' 'libx11' 'libxext' 'libxrandr' 'libxi' 'libxcursor' 'libice' 'libsm' 'fontconfig' 'ttf-dejavu' 'libglvnd' 'icu' 'openssl' 'zlib')
 options=('!strip' '!debug')
 package() {
   cp -a "$startdir/pkg-content/." "$pkgdir/"

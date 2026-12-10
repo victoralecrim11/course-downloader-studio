@@ -94,6 +94,10 @@ jobs:
               pkg=$(find /home/builder/output -maxdepth 1 -name "*.pkg.tar.zst" -print -quit)
               test -n "$pkg"
               pacman -U --noconfirm "$pkg"
+              # The installed package must pull in real fonts, not only fontconfig.
+              pacman -Q ttf-dejavu
+              test -n "$(runuser -u builder -- fc-list : family)"
+              runuser -u builder -- fc-match sans-serif
               runuser -u builder -- xvfb-run -a course-downloader-studio --verify-ui
               cp "$pkg" /output/
             '

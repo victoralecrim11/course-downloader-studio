@@ -22,7 +22,7 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 
 ## CachyOS / Arch Linux x86_64
 
-1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland`. Se usa KDE Wayland, confirme que XWayland está disponível.
+1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
 2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Informe seu caminho absoluto nas configurações ou use um diretório confiável já presente em PATH.
 3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
 
@@ -32,7 +32,7 @@ cd CourseDownloaderStudio-linux-x64-preview
 ./CourseDownloaderStudio.Avalonia
 ```
 
-O pacote é self-contained para o runtime .NET, mas depende das bibliotecas gráficas e de sistema da distribuição. Os motores externos não são redistribuídos. Mantenha os arquivos do pacote juntos. Para instalar a atualização, extraia em uma pasta nova, feche a versão antiga e substitua a pasta anterior, sem apagar vídeos ou configurações pessoais.
+O pacote é self-contained para o runtime .NET, mas depende das bibliotecas gráficas e de sistema da distribuição. É necessária pelo menos uma família de fontes instalada (por exemplo, ttf-dejavu no Arch ou fonts-dejavu-core no Debian). Fontconfig sozinho não fornece fontes. Os pacotes nativos declaram essa dependência; tar.gz e AppImage dependem das fontes do sistema. Os motores externos não são redistribuídos. Mantenha os arquivos do pacote juntos. Para instalar a atualização, extraia em uma pasta nova, feche a versão antiga e substitua a pasta anterior, sem apagar vídeos ou configurações pessoais.
 
 ## Desenvolvimento
 
