@@ -236,6 +236,7 @@ try
     Check(stage3.Path!=stage.Path&&File.Exists(stage.Path),"Different release does not overwrite earlier package");
 }
 finally{Directory.Delete(updateDir,true);}
+await PortableUpdateTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
 sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHandler

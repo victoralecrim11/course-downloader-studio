@@ -91,7 +91,7 @@ public static class ReleaseUpdater
         }
         return (client==null?await DownloadAsync(update,folder,progress,token):await DownloadAsync(update,folder,progress,token,client),false);
     }
-    private static void Validate(StudioUpdate update)
+    internal static void Validate(StudioUpdate update)
     {
         if(string.IsNullOrWhiteSpace(update.AssetName)||Path.GetFileName(update.AssetName)!=update.AssetName||
            update.AssetName.IndexOfAny(['/', '\\', ':'])>=0||update.AssetName is "." or ".."||

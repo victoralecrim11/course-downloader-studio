@@ -60,6 +60,7 @@ public partial class MainWindow : Window
     private int historyFailures;
     private readonly Dictionary<int, DownloadJobGate> gates = new();
     private StudioUpdate? availableUpdate;
+    private string? stagedUpdatePath;
     private CancellationTokenSource? updateOperation;
     private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,0);
     private void UpdatesOpenClick(object sender,RoutedEventArgs e)=>StudioTabs.SelectedItem=SettingsTab;
@@ -70,6 +71,7 @@ public partial class MainWindow : Window
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){UpdateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        stagedUpdatePath=null; PrepareUpdate.IsEnabled=false;
         CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;
         try
         {
@@ -90,12 +92,28 @@ public partial class MainWindow : Window
         try
         {
             var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
+            stagedUpdatePath=staged.Path; PrepareUpdate.IsEnabled=PortableUpdate.Supports(availableUpdate.AssetName);
             UpdateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+staged.Path+" . Feche o Studio antes de substituir o EXE ou a pasta portátil. Nenhum arquivo da instalação foi alterado.";
         }
         catch(OperationCanceledException){UpdateStatus.Text="Transferência cancelada.";}
         catch(IOException ex){UpdateStatus.Text="Falha na atualização: "+ex.Message;}
         catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço e rede.";}
         finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;}
+    }
+    private async void PrepareUpdateClick(object sender,RoutedEventArgs e)
+    {
+        if(updateOperation!=null||availableUpdate==null||stagedUpdatePath==null)return;
+        if(MessageBox.Show(this,"Preparar a nova versão em uma pasta separada, sem substituir a atual?","Instalação portátil",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        PrepareUpdate.IsEnabled=CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;
+        try
+        {
+            var exe=await PortableUpdate.PrepareAsync(availableUpdate,stagedUpdatePath,updateOperation.Token);
+            UpdateStatus.Text="Nova versão preparada: "+exe+". Feche o Studio antes de abrir o novo executável. A versão anterior foi preservada.";
+        }
+        catch(OperationCanceledException){UpdateStatus.Text="Preparação cancelada.";}
+        catch(Exception ex){UpdateStatus.Text="Não foi possível preparar a atualização: "+ex.Message;}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;PrepareUpdate.IsEnabled=stagedUpdatePath!=null&&availableUpdate!=null&&PortableUpdate.Supports(availableUpdate.AssetName);}
     }
     private void CancelUpdateClick(object sender,RoutedEventArgs e)=>updateOperation?.Cancel();
     private void OpenReleasesClick(object sender,RoutedEventArgs e)

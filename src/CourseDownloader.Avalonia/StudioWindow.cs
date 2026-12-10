@@ -86,6 +86,8 @@ public sealed class StudioWindow : Window
     private readonly YouTubePanel youtube = new();
     private TabControl? mainTabs;
     private StudioUpdate? availableUpdate;
+    private string? stagedUpdatePath;
+    private readonly Button prepareUpdate=new(){Content="Preparar instalação portátil",IsEnabled=false};
     private CancellationTokenSource? updateOperation;
     private readonly TextBlock updateStatus=new(){Text="Atualizações: consulta automática ao abrir.",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly ProgressBar updateProgress=new(){Minimum=0,Maximum=100,Height=8};
@@ -99,11 +101,12 @@ public sealed class StudioWindow : Window
         checkUpdate.Click+=async (_,_)=>await CheckUpdatesAsync();
         downloadUpdate.Click+=async (_,_)=>await DownloadUpdateAsync();
         cancelUpdate.Click+=(_,_)=>updateOperation?.Cancel();
+        prepareUpdate.Click+=async (_,_)=>await PreparePortableUpdateAsync();
         var releases=new Button{Content="Abrir GitHub Releases"};
         releases.Click+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true});}catch{updateStatus.Text=ReleaseUpdater.ReleasesPage;}};
         return new ScrollViewer{Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={
             new TextBlock{Text="Atualizações e preferências",FontSize=22,FontWeight=Avalonia.Media.FontWeight.SemiBold},
-            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,cancelUpdate,releases}},
+            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,prepareUpdate,cancelUpdate,releases}},
             new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. A instalação exige confirmação e deve ocorrer com o Studio fechado.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
         }}};
     }
@@ -113,6 +116,7 @@ public sealed class StudioWindow : Window
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){updateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        stagedUpdatePath=null;prepareUpdate.IsEnabled=false;
         checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;
         try
         {
@@ -134,12 +138,27 @@ public sealed class StudioWindow : Window
             if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder)return;
             updateOperation.Token.ThrowIfCancellationRequested();
             var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
+            stagedUpdatePath=staged.Path;prepareUpdate.IsEnabled=PortableUpdate.Supports(availableUpdate.AssetName);
             updateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+staged.Path+" . Feche o Studio e instale pelo gerenciador de pacotes ou substitua a edição portátil. A instalação atual não foi alterada.";
         }
         catch(OperationCanceledException){updateStatus.Text="Transferência cancelada.";}
         catch(IOException ex){updateStatus.Text="Falha na atualização: "+ex.Message;}
         catch{updateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço e rede.";}
         finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;}
+    }
+    private async Task PreparePortableUpdateAsync()
+    {
+        if(updateOperation!=null||availableUpdate==null||stagedUpdatePath==null)return;
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        prepareUpdate.IsEnabled=checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;
+        try
+        {
+            var exe=await PortableUpdate.PrepareAsync(availableUpdate,stagedUpdatePath,updateOperation.Token);
+            updateStatus.Text="Nova versão preparada: "+exe+". Feche o Studio antes de abrir o novo executável. A versão anterior foi preservada.";
+        }
+        catch(OperationCanceledException){updateStatus.Text="Preparação cancelada.";}
+        catch(Exception ex){updateStatus.Text="Não foi possível preparar a atualização: "+ex.Message;}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;prepareUpdate.IsEnabled=stagedUpdatePath!=null&&availableUpdate!=null&&PortableUpdate.Supports(availableUpdate.AssetName);}
     }
     private readonly ComboBox inbox = new(){MinWidth=300};
     private readonly TextBlock inboxStatus = new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
