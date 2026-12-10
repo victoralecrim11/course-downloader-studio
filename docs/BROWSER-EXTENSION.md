@@ -1,4 +1,4 @@
-# Course Downloader Capture — Chrome, Edge e Chromium (0.1.6)
+# Course Downloader Capture — Chrome, Edge e Chromium (0.1.7)
 
 ## Instalação e atualização
 
@@ -6,7 +6,7 @@ Use somente em dispositivos e navegadores onde a instalação seja autorizada.
 
 1. Baixe o artefato `CourseDownloaderCapture-Chrome-Edge` de uma execução aprovada do [CI](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml) ou use a pasta `extensions/course-downloader-capture` do checkout atualizado. Não use a pasta `extension/`, que pertence ao projeto original.
 2. Extraia o ZIP para uma pasta estável, com o manifest.json na raiz. Abra chrome://extensions, edge://extensions ou chromium://extensions. Habilite o modo de desenvolvedor, se permitido, e clique Carregar sem compactação.
-3. Se já instalada, atualize os arquivos na mesma pasta e clique Recarregar na página de extensões. Confirme a versão 0.1.6. Aceite a nova permissão de downloads se o navegador solicitar; ela permite salvar as listas pelo gerenciador de downloads.
+3. Se já instalada, atualize os arquivos na mesma pasta e clique Recarregar na página de extensões. Confirme a versão 0.1.7. Aceite a nova permissão de downloads se o navegador solicitar; ela permite salvar as listas pelo gerenciador de downloads.
 4. Copie o ID de 32 caracteres se quiser usar Native Messaging. Não altere políticas corporativas nem desative proteções.
 
 ## Uso e cache
@@ -73,11 +73,13 @@ Após marcar a autorização, clique Detectar origens da mídia. O diagnóstico 
 
 ## Diagnóstico avançado de frames e rede (0.1.3)
 Recarregue a extensão e abra a página de teste autorizada. O botão Detectar origens da mídia inspeciona o documento principal. Na seção Diagnóstico avançado de frames e rede, Inventariar frames solicita a permissão opcional webNavigation para enumerar os frames da aba atual. O navegador pode pedir acesso a informações de navegação; a extensão usa a API sob demanda, apenas para a aba selecionada. Se a permissão não for concedida, o relatório permanece limitado ao documento principal. Nenhuma permissão de origem é concedida por esse botão. O inventário exibe origem, frameId, pai, estado e contagens de referências dos documentos acessíveis. A inspeção de conteúdo exige origem selecionada e permissão de host (ou activeTab para o documento principal); erros de um frame não interrompem os demais.
-O botão Atualizar rede exibe contagens dos eventos M3U8 já visíveis ao webRequest na sessão atual, origem iniciadora, destino, frameId, status/duplicidade e sinal de cache quando disponível. Os dados de diagnóstico são resumidos a até 40 linhas e não incluem caminhos, queries, cabeçalhos ou URLs completas. As requisições de outras abas e sem vínculo com uma aba (tabId -1) são ignoradas, pois não é possível atribuí-las com segurança. Web Workers não são inspecionados. Se não houver eventos visíveis, o painel não distingue ausência de tráfego de falta de permissão ou eventos não expostos pelo navegador. Não existe mecanismo de contorno de controles de acesso. Testes automatizados usam APIs simuladas e domínios fictícios; a validação real da versão 0.1.6 no navegador com mídia própria/autorizada permanece pendente.
+O botão Atualizar rede exibe contagens dos eventos M3U8 já visíveis ao webRequest na sessão atual, origem iniciadora, destino, frameId, status/duplicidade e sinal de cache quando disponível. Os dados de diagnóstico são resumidos a até 40 linhas e não incluem caminhos, queries, cabeçalhos ou URLs completas. As requisições de outras abas e sem vínculo com uma aba (tabId -1) são ignoradas, pois não é possível atribuí-las com segurança. Web Workers não são inspecionados. Se não houver eventos visíveis, o painel não distingue ausência de tráfego de falta de permissão ou eventos não expostos pelo navegador. Não existe mecanismo de contorno de controles de acesso. Testes automatizados usam APIs simuladas e domínios fictícios; a validação real da versão 0.1.7 no navegador com mídia própria/autorizada permanece pendente.
 
 
 Referências: https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging e https://developer.chrome.com/docs/extensions/reference/api/downloads
 
-Na versão 0.1.6, as origens selecionadas no diagnóstico são salvas imediatamente, mas não recebem permissões automaticamente. O estado do monitoramento é separado dos avisos de operação; a interface indica se a aba atual possui sessão ativa e se há permissões pendentes para as origens informadas. A inspeção não inicia uma sessão. A captura continua limitada às origens explicitamente aprovadas.
+Na versão 0.1.7, as origens selecionadas no diagnóstico são salvas imediatamente, mas não recebem permissões automaticamente. O estado do monitoramento é separado dos avisos de operação; a interface indica se a aba atual possui sessão ativa e se há permissões pendentes para as origens informadas. A inspeção não inicia uma sessão. A captura continua limitada às origens explicitamente aprovadas.
 
-A versão 0.1.6 distingue permissões do navegador, escopo ativo da aba e contagem das linhas de diagnóstico. A autorização visual é restaurada apenas para a sessão ativa na mesma aba e origem; desmarcá-la pausa a sessão. A ausência de eventos não comprova ausência de mídia. Nenhum acesso adicional é concedido automaticamente.
+A versão 0.1.7 distingue permissões do navegador, escopo ativo da aba e contagem das linhas de diagnóstico. A autorização visual é restaurada apenas para a sessão ativa na mesma aba e origem; desmarcá-la pausa a sessão. A ausência de eventos não comprova ausência de mídia. Nenhum acesso adicional é concedido automaticamente.
+
+O painel de rede 0.1.7 distingue gravação confirmada, duplicata/resposta não elegível, falha de armazenamento e observações antigas. Os totais cobrem apenas as 40 linhas agregadas disponíveis da sessão, não todo o tráfego do navegador. Somente respostas HTTP 2xx elegíveis são aceitas. Não amplia permissões, não lê conteúdo protegido nem recupera requisições invisíveis ao navegador.

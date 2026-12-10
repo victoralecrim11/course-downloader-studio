@@ -59,11 +59,10 @@ chrome.webRequest.onCompleted.addListener(details => {
     const cache=await loadCache();const {items}=cache;
     const current=await chrome.storage.session.get("session");
     if(!current.session?.active)return;
-    const outcome = details.statusCode >= 400 ? "HTTP " + details.statusCode :
+    const outcome = !Number.isInteger(details.statusCode) || details.statusCode < 200 || details.statusCode >= 300 ? "Resposta HTTP não elegível" :
       items.some(x => x.url === details.url) ? "Duplicada" : items.length >= 500 ? "Limite atingido" : "Observada";
-    const nextRows = summarizeObservedRequest(networkRows,details,session,url.origin,outcome);
-    await chrome.storage.session.set({networkRows:nextRows});
-    if (outcome !== "Observada") return;
+    async function record(result){await chrome.storage.session.set({networkRows:summarizeObservedRequest(networkRows,details,session,url.origin,result)});}
+    if (outcome !== "Observada"){await record(outcome);return;}
     let meta = {};
     try {
       const result = await chrome.scripting.executeScript({target:{tabId:details.tabId},args:[session.moduleSelector||"[data-module-title]"],func: (selector) => ({
@@ -76,7 +75,8 @@ chrome.webRequest.onCompleted.addListener(details => {
     const seconds = Number.isFinite(meta.duration) ? Math.floor(meta.duration) : 0;
     const duration = seconds > 0 ? [Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(v=>String(v).padStart(2,"0")).join(":") : null;
     items.push({ordem:items.length+1,titulo:(meta.title || tab.title || "Aula").slice(0,250),modulo:(session.auto && meta.module ? meta.module : session.module || "").slice(0,150),url:details.url,duracao:duration});
-    await saveCache(cache);
+    try{await saveCache(cache);}catch{await record("Falha ao salvar");return;}
+    await record("Registrada");
   }).catch(() => console.warn("Falha ao registrar playlist autorizada."));
 },{urls:["https://*/*","http://*/*"]});
 chrome.tabs.onRemoved.addListener(id=>{

@@ -71,3 +71,18 @@ test("same tab remains active when page reloads at same origin",async()=>{
  await f.emit(second);
  assert.equal(f.local[KEY].items.length,2);assert.equal(f.session.session.active,true);
 });
+
+test("network diagnostics distinguish saved, duplicate and non-successful response",async()=>{
+ const f=fixture();await f.emit(first);await f.emit(first);await f.emit(second,17,302);
+ assert.equal(f.local[KEY].items.length,1);
+ assert.deepEqual(f.session.networkRows.map(r=>r.outcome),["Resposta HTTP não elegível","Duplicada","Registrada"]);
+});
+test("failed cache write is not counted as recorded; subsequent event can succeed",async()=>{
+ const f=fixture();const set=f.chrome.storage.local.set;
+ f.chrome.storage.local.set=async()=>{throw Error("synthetic storage error");};
+ await f.emit(first);
+ assert.equal(f.local[KEY],undefined);
+ assert.equal(f.session.networkRows[0].outcome,"Falha ao salvar");
+ f.chrome.storage.local.set=set;await f.emit(first);
+ assert.equal(f.local[KEY].items.length,1);assert.equal(f.session.networkRows[0].outcome,"Registrada");
+});
