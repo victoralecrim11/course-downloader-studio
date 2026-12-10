@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>CourseDownloaderStudio</AssemblyName>
-    <Version>1.1.0</Version>
-    <Product>Course Downloader Studio</Product>
+    <Version>1.1.1</Version>
+    <Product>Video Downloader Studio</Product>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>

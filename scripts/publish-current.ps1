@@ -31,7 +31,7 @@ function Assert-SafePackage([string]$path) {
     if (!(Test-Path -LiteralPath (Join-Path $path 'CourseDownloaderStudio.exe') -PathType Leaf)) { throw "Not a recognized package: $path" }
     foreach ($process in @(Get-Process CourseDownloaderStudio -ErrorAction SilentlyContinue)) {
         if ($process.Path -and $process.Path.StartsWith($dir.FullName + '\', [StringComparison]::OrdinalIgnoreCase)) {
-            throw "Close Course Downloader Studio (PID $($process.Id)) before replacing $path."
+            throw "Close Video Downloader Studio (PID $($process.Id)) before replacing $path."
         }
     }
 }

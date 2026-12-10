@@ -9,14 +9,14 @@ namespace CourseDownloader.Core;
 public sealed record StudioUpdate(Version Version,string AssetName,Uri DownloadUrl,string Sha256,long Size);
 public static class ReleaseUpdater
 {
-    public const string Repository="victoralecrim11/course-downloader-studio";
+    public const string Repository="victoralecrim11/video-downloader-studio";
     public const string ReleasesPage="https://github.com/"+Repository+"/releases";
-    public const string RenamedRepository="victoralecrim11/video-downloader-studio";
-    public const string RenamedReleasesPage="https://github.com/"+RenamedRepository+"/releases";
+    public const string LegacyRepository="victoralecrim11/course-downloader-studio";
+    public const string LegacyReleasesPage="https://github.com/"+LegacyRepository+"/releases";
     // The GitHub repository ID survives a rename and cannot be reassigned to a new repository.
     internal const string ReleaseApi="https://api.github.com/repositories/1489882924/releases/latest";
     private static bool TrustedDownloadUrl(string? url,string tag,string assetName)=>
-        url==ReleasesPage+"/download/"+tag+"/"+assetName||url==RenamedReleasesPage+"/download/"+tag+"/"+assetName;
+        url==ReleasesPage+"/download/"+tag+"/"+assetName||url==LegacyReleasesPage+"/download/"+tag+"/"+assetName;
     private const long MaxBytes=1024L*1024*1024;
     public static string? CurrentAsset()
     {

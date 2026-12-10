@@ -1,13 +1,15 @@
-# Course Downloader Capture — Chrome, Edge e Chromium (0.1.7)
+# Video Downloader Capture — Chrome, Edge e Chromium (0.1.8)
 
 ## Instalação e atualização
 
 Use somente em dispositivos e navegadores onde a instalação seja autorizada.
 
-1. Baixe o artefato `CourseDownloaderCapture-Chrome-Edge` de uma execução aprovada do [CI](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml) ou use a pasta `extensions/course-downloader-capture` do checkout atualizado. Não use a pasta `extension/`, que pertence ao projeto original.
+1. Baixe o artefato `CourseDownloaderCapture-Chrome-Edge` de uma execução aprovada do [CI](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-ci.yml) ou use a pasta `extensions/course-downloader-capture` do checkout atualizado. Não use a pasta `extension/`, que pertence ao projeto original.
 2. Extraia o ZIP para uma pasta estável, com o manifest.json na raiz. Abra chrome://extensions, edge://extensions ou chromium://extensions. Habilite o modo de desenvolvedor, se permitido, e clique Carregar sem compactação.
-3. Se já instalada, atualize os arquivos na mesma pasta e clique Recarregar na página de extensões. Confirme a versão 0.1.7. Aceite a nova permissão de downloads se o navegador solicitar; ela permite salvar as listas pelo gerenciador de downloads.
+3. Se já instalada, atualize os arquivos na mesma pasta e clique Recarregar na página de extensões. Confirme a versão 0.1.8. A mudança de nome não altera o ID de uma instalação existente se recarregada no mesmo local. Aceite a nova permissão de downloads se o navegador solicitar; ela permite salvar as listas pelo gerenciador de downloads.
 4. Copie o ID de 32 caracteres se quiser usar Native Messaging. Não altere políticas corporativas nem desative proteções.
+
+A versão 0.1.8 muda apenas a identidade pública da extensão em relação à 0.1.7; mantenha a instalação existente para preservar o cache.
 
 ## Uso e cache
 

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
-  "name": "Course Downloader Capture",
-  "version": "0.1.7",
+  "name": "Video Downloader Capture",
+  "version": "0.1.8",
   "description": "Organiza playlists HLS autorizadas para importar no Studio.",
   "permissions": [
     "storage",

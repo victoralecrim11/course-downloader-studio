@@ -64,7 +64,7 @@ public partial class MainWindow : Window
     private string? downloadedUpdatePath;
     private PreparedUpdate? pendingInstall;
     private CancellationTokenSource? updateOperation;
-    private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,0);
+    private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,1);
     private void UpdatesOpenClick(object sender,RoutedEventArgs e)=>StudioTabs.SelectedItem=SettingsTab;
     private async void CheckUpdateClick(object sender,RoutedEventArgs e)=>await CheckUpdatesAsync();
     internal async Task CheckUpdatesAsync()
@@ -751,7 +751,7 @@ public partial class MainWindow : Window
             await CompileFiles(manifest,root,direct,mode,height,cancellation.Token);
         }
         catch (OperationCanceledException) { Summary.Text = "Compilação cancelada. Aulas individuais preservadas."; }
-        catch (Exception ex) { MessageBox.Show(ex.Message,"Course Downloader Studio",MessageBoxButton.OK,MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(ex.Message,"Video Downloader Studio",MessageBoxButton.OK,MessageBoxImage.Warning); }
         finally { cancellation?.Dispose(); cancellation = null; SetBusy(false); }
     }
 
@@ -884,7 +884,7 @@ public partial class MainWindow : Window
             }
         }
         catch (OperationCanceledException) { Summary.Text = "Operação cancelada. MP4 concluídos preservados."; }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Video Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally
         {
             foreach (var gate in gates.Values) gate.Dispose();
@@ -958,6 +958,6 @@ public partial class MainWindow : Window
     }
     private static void Try(Action action)
     {
-        try { action(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        try { action(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Video Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 }

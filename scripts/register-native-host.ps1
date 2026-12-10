@@ -12,7 +12,7 @@ if([IO.Path]::GetExtension($exe) -ne '.exe'){throw 'Informe o executável do Stu
 $folder=Join-Path $env:LOCALAPPDATA 'CourseDownloaderStudio/native-host'
 New-Item -ItemType Directory -Force $folder | Out-Null
 $manifest=Join-Path $folder "$Browser.json"
-$json = @{name='com.coursestudio.capture';description='Course Downloader Studio';path=$exe;type='stdio';allowed_origins=@("chrome-extension://$ExtensionId/")} | ConvertTo-Json
+$json = @{name='com.coursestudio.capture';description='Video Downloader Studio';path=$exe;type='stdio';allowed_origins=@("chrome-extension://$ExtensionId/")} | ConvertTo-Json
 [IO.File]::WriteAllText($manifest,$json, (New-Object System.Text.UTF8Encoding($false)))
 $base=if($Browser -eq 'Chrome'){'HKCU:\Software\Google\Chrome\NativeMessagingHosts'}else{'HKCU:\Software\Microsoft\Edge\NativeMessagingHosts'}
 $key=Join-Path $base 'com.coursestudio.capture'

@@ -304,7 +304,7 @@ public partial class YouTubePanel : UserControl
     }
     private async Task AcceptCredential(UserCredential credential,ProtectedOAuthStore? store,string? expected,CancellationToken token)
     {
-        var candidate=new YouTubeService(new BaseClientService.Initializer{HttpClientInitializer=credential,ApplicationName="Course Downloader Studio"});
+        var candidate=new YouTubeService(new BaseClientService.Initializer{HttpClientInitializer=credential,ApplicationName="Video Downloader Studio"});
         bool accepted=false;
         try
         {

@@ -97,7 +97,7 @@ public sealed class StudioWindow : Window
     private readonly Button installUpdate=new(){Content="Instalar atualização",IsEnabled=false};
     private readonly Button cancelUpdate=new(){Content="Cancelar transferência",IsEnabled=false};
     private readonly Button updatesHeader=new(){Content="Atualizações"};
-    private Version InstalledVersion=>typeof(StudioWindow).Assembly.GetName().Version??new Version(1,1,0);
+    private Version InstalledVersion=>typeof(StudioWindow).Assembly.GetName().Version??new Version(1,1,1);
     private Control UpdateSettings()
     {
         checkUpdate.Click+=async (_,_)=>await CheckUpdatesAsync();
@@ -179,7 +179,7 @@ public sealed class StudioWindow : Window
 
     public StudioWindow()
     {
-        Title = "Course Downloader Studio — Avalonia (prévia)";
+        Title = "Video Downloader Studio — Avalonia (prévia)";
         Width = 1280; Height = 850; MinWidth = 760; MinHeight = 560;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         root.Text = Path.Combine(home, "Videos");
@@ -258,7 +258,7 @@ public sealed class StudioWindow : Window
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
-                new TextBlock { Text = "Course Downloader Capture 0.1.7: instale/atualize extensions/course-downloader-capture no navegador e aceite a permissão de downloads. TXT/JSON manual não exige host. Para envio direto, execute register-native-host-linux.sh com navegador, ID e caminho absoluto do Studio; desbloqueie o Secret Service. Consulte docs/BROWSER-EXTENSION.md.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = "Video Downloader Capture 0.1.8: instale/atualize extensions/course-downloader-capture no navegador e aceite a permissão de downloads. TXT/JSON manual não exige host. Para envio direto, execute register-native-host-linux.sh com navegador, ID e caminho absoluto do Studio; desbloqueie o Secret Service. Consulte docs/BROWSER-EXTENSION.md.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 ActionButton("Atualizar caixa de entrada",()=>RunSync(RefreshInbox)),inbox,inboxStatus,
                 ActionButton("Importar mensagem selecionada",()=>RunSync(ImportInbox)),ActionButton("Importar TXT/JSON manualmente", ImportFile)
             }}}},

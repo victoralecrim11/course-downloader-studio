@@ -24,7 +24,7 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 
 1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
 2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e download > Motores e opções avançadas e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
-3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
+3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
 
 ```bash
 tar -xzf CourseDownloaderStudio-linux-x64-preview.tar.gz
@@ -77,8 +77,7 @@ Arch requer base-devel/makepkg, dependências instaladas e usuário não root. D
 
 ## Pendências e limitações
 
-- Validar KDE/XWayland no CachyOS, upload real, troca de contas Google e extensão real no navegador.
-- Revisar paridade com WPF: seleção múltipla de células, gerenciamento da caixa de entrada e demais detalhes de UX.
+- Validar captura em plataformas externas autorizadas e atualização entre releases oficiais. Em CachyOS, os testes de mídia sintética, Chrome e host nativo passaram na versão 1.1.0; o mantenedor confirmou Google/YouTube e paridade visual.
 - Consolidar o código dos serviços YouTube atualmente portado para as duas interfaces, e revisar a redistribuição de dependências.
 - RPM e Flatpak não estão implementados.
 
@@ -88,4 +87,4 @@ Use apenas vídeos autorizados. A autorização para baixar não implica autoriz
 
 A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. Feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
 
-A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). O pacote Arch desta revisão tem versão 1.1.0-1.
+A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). A revisão 1.1.1 prepara a instalação de atualizações e a nova identidade Video Downloader Studio; os nomes técnicos do pacote Arch/DEB e os diretórios existentes continuam iguais.

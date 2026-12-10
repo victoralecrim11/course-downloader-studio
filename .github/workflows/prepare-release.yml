@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, e.g. 1.1.0 (must match both app projects)'
+        description: 'Version, e.g. 1.1.1 (must match both app projects)'
         required: true
         type: string
       windows_run:
@@ -64,4 +64,4 @@ jobs:
           cp "$work/linux/CourseDownloaderStudio-linux-amd64-deb-preview/"*.deb "$work/release/CourseDownloaderStudio-linux-amd64.deb"
           cp "$work/linux/CourseDownloaderStudio-AppImage-x86_64-preview/"*.AppImage "$work/release/CourseDownloaderStudio-linux-x64.AppImage"
           (cd "$work/release"; sha256sum CourseDownloaderStudio-* > SHA256SUMS.txt)
-          gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Course Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."
+          gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."
