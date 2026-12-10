@@ -18,7 +18,7 @@ A migração mantém a aplicação WPF e seu pipeline Windows intactos. O novo p
 | DEB, Arch, AppImage | Scripts de empacotamento disponíveis; consulte o CI |
 | RPM, Flatpak | Não implementados |
 
-A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Ainda não validada em hardware CachyOS.
+A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Validação automatizada em hardware CachyOS realizada em 10/12/2026: pacote 1.1.0-1, sessão KDE Wayland/XWayland, resolução 1920 × 1080 e escala 100%; `pacman -Qk` encontrou 248 arquivos e nenhum ausente. `course-downloader-studio --verify-ui` retornou código 0, incluindo detecção dos motores, importação, progresso, tema, persistência cifrada e estados de upload sintéticos. A avaliação visual manual e integrações reais permanecem pendentes.
 
 ## CachyOS / Arch Linux x86_64
 
@@ -36,7 +36,7 @@ O pacote é self-contained para o runtime .NET, mas depende das bibliotecas grá
 
 ## Desenvolvimento
 
-Na branch feature/linux-avalonia, com SDK .NET 10 instalado:
+Na branch `main`, com SDK .NET 10 instalado:
 
 ```bash
 dotnet build src/CourseDownloader.Avalonia -c Release
@@ -77,7 +77,7 @@ Arch requer base-devel/makepkg, dependências instaladas e usuário não root. D
 
 ## Pendências e limitações
 
-- Validar KDE/XWayland no CachyOS, upload real, troca de contas Google e extensão real no navegador.
+- Completar revisão visual em diferentes escalas e resoluções no KDE/XWayland, upload de mídia própria ou licenciada, troca de contas Google e extensão real no navegador. A regressão automatizada no CachyOS já passou.
 - Revisar paridade com WPF: seleção múltipla de células, gerenciamento da caixa de entrada e demais detalhes de UX.
 - Consolidar o código dos serviços YouTube atualmente portado para as duas interfaces, e revisar a redistribuição de dependências.
 - RPM e Flatpak não estão implementados.
@@ -88,4 +88,4 @@ Use apenas vídeos autorizados. A autorização para baixar não implica autoriz
 
 A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. Feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
 
-A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). O pacote Arch desta revisão tem versão 1.1.0-1.
+A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). O pacote Arch desta revisão tem versão 1.1.0-1. A PR #3 foi integrada experimentalmente; os workflows Windows (48610219634) e Linux (48610219590) passaram no commit `146b603d28fca9cd7c062cc83741efe72da16c50`. Isso não constitui release oficial. Consulte THIRD-PARTY.md antes de redistribuir.
