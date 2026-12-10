@@ -209,6 +209,10 @@ var assetName="CourseDownloaderStudio-linux-x64.tar.gz";
 var releaseJson=System.Text.Json.JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v2.0.0",assets=new[]{new{name=assetName,state="uploaded",browser_download_url=ReleaseUpdater.ReleasesPage+"/download/v2.0.0/"+assetName,digest="sha256:"+digest,size=updateBytes.Length}}});
 var update=ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),assetName);
 Check(update?.Version==new Version(2,0,0),"New official release selected");
+var renamedRelease=releaseJson.Replace(ReleaseUpdater.ReleasesPage,ReleaseUpdater.RenamedReleasesPage);
+var renamedUpdate=ReleaseUpdater.ParseRelease(renamedRelease,new Version(1,1,0),assetName);
+Check(renamedUpdate?.Version==new Version(2,0,0)&&renamedUpdate.DownloadUrl.AbsoluteUri.StartsWith(ReleaseUpdater.RenamedReleasesPage+"/download/",StringComparison.Ordinal),"Repository rename preserves release discovery");
+try{ReleaseUpdater.ParseRelease(renamedRelease.Replace("victoralecrim11/video-downloader-studio","untrusted/video-downloader-studio"),new Version(1,1,0),assetName);Check(false,"Other repository rejected");}catch(IOException){Check(true,"Other repository rejected");}
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(2,0,0),assetName)==null,"No downgrade or reinstall");
 Check(ReleaseUpdater.ParseRelease(releaseJson.Replace("\"prerelease\":false","\"prerelease\":true"),new Version(1,1,0),assetName)==null,"Prerelease ignored");
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),"another-package")==null,"Incompatible package ignored");
@@ -237,6 +241,9 @@ try
 
     try{await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"No overwrite update");}catch(IOException){Check(true,"No overwrite update");}
     File.Delete(downloaded);
+    var renamedFile=await ReleaseUpdater.DownloadAsync(renamedUpdate!,updateDir,null,CancellationToken.None,fakeClient);
+    Check(File.ReadAllBytes(renamedFile).SequenceEqual(updateBytes),"Verified download from renamed repository");
+    File.Delete(renamedFile);
     try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
 }
 finally{Directory.Delete(updateDir,true);}
