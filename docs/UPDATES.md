@@ -10,9 +10,23 @@ Para publicação local, defina a variável de ambiente CourseStudioOAuthConfig 
 
 ## Atualizador
 
-A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Não substitui arquivos, não solicita privilégios e não executa o pacote automaticamente. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
+A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Baixar não instala nem executa o pacote. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
 
-Feche o Studio antes de instalar. No Windows, substitua o EXE único ou extraia o ZIP em uma pasta nova e troque a pasta antiga preservando seus vídeos e estado local. No Arch/CachyOS, use sudo pacman -U ./CourseDownloaderStudio-linux-x64.pkg.tar.zst; no Debian, sudo apt install ./CourseDownloaderStudio-linux-amd64.deb. Para AppImage ou tar.gz, substitua o pacote/pasta após fechar. Não altere arquivos da instalação manualmente enquanto uma operação estiver ativa.
+### Aplicar a atualização pelo Studio
+
+Após baixar, o botão **Instalar e fechar Studio** fica habilitado nos formatos suportados. Salve alterações da biblioteca e finalize downloads e uploads antes de usar. O aplicativo copia o pacote para uma pasta temporária privada e verifica novamente tamanho e SHA-256. Só abre o instalador após validar o fechamento normal e salvar a fila. O processo externo aguarda a saída do Studio e verifica mais uma vez o pacote.
+
+| Formato | Ação |
+| --- | --- |
+| Windows EXE único | Substituição pelo PowerShell e backup do executável anterior na mesma pasta, usando File.Replace. |
+| Arch/CachyOS | Terminal gráfico com sudo pacman -U; exige consentimento e autenticação normais do sistema. |
+| Debian/Ubuntu | Terminal gráfico com sudo apt install; exige consentimento e autenticação normais do sistema. |
+| AppImage | Substituição do arquivo e backup ao lado do original, sem sudo. |
+| Windows ZIP / Linux TAR.GZ | Instalação manual: extraia em pasta nova e substitua a edição anterior depois de fechar. |
+
+O instalador exibe o resultado; reabra o Studio manualmente quando a instalação terminar. A cópia baixada escolhida pelo usuário permanece intacta. A instalação nunca ignora regras de assinatura do gerenciador de pacotes nem tenta obter privilégios silenciosamente. Se não houver terminal compatível, se o destino estiver protegido ou se o fechamento for cancelado, use a instalação manual. Em EXE/AppImage, preserve o backup até confirmar o funcionamento da nova versão; não há rollback automático após a inicialização. Pacotes Arch/DEB dependem dos mecanismos da distribuição para recuperação. Não são alterados vídeos, configurações ou credenciais pessoais.
+
+Os formatos portáteis com múltiplos arquivos ainda são manuais para não sobrescrever dados do usuário ou instalações não dedicadas. A validação entre releases oficiais permanece necessária.
 
 ## Publicação oficial
 
