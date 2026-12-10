@@ -117,12 +117,20 @@ public static class PortableUpdateInstaller
     {
         var parts=name.TrimEnd('/').Split('/');
         if(parts.Any(p=>p.Length==0||p=="."||p==".."||p.EndsWith('.')||p.EndsWith(' ')||
-            p.Contains('\\')||p.Contains(':')||p.Any(char.IsControl)||p.IndexOfAny(Path.GetInvalidFileNameChars())>=0))
+            p.Contains('\\')||p.Contains(':')||IsReservedDevice(p)||p.Any(char.IsControl)||p.IndexOfAny(Path.GetInvalidFileNameChars())>=0))
             throw new IOException("Caminho de arquivo inválido.");
         var full=Path.GetFullPath(Path.Combine(root,Path.Combine(parts)));
         if(!full.StartsWith(root+Path.DirectorySeparatorChar,OperatingSystem.IsWindows()?StringComparison.OrdinalIgnoreCase:StringComparison.Ordinal))
             throw new IOException("Entrada fora da pasta de destino.");
         return full;
+    }
+
+    private static bool IsReservedDevice(string part)
+    {
+        var name=part.Split('.')[0].TrimEnd(' ').ToUpperInvariant();
+        return name is "CON" or "PRN" or "AUX" or "NUL" or "CONIN$" or "CONOUT$"||
+            (name.Length==4&&(name.StartsWith("COM",StringComparison.Ordinal)||name.StartsWith("LPT",StringComparison.Ordinal))&&
+            "123456789¹²³".Contains(name[3]));
     }
 
     private static async Task CopyBoundedAsync(Stream input,Stream output,long expected,CancellationToken token)
