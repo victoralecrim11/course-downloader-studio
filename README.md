@@ -1,12 +1,13 @@
 # Course Downloader Studio
 
 [![CI](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml/badge.svg)](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml)
+![Linux x64](https://img.shields.io/badge/Linux-x64-FCC624)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-0078D4)
 ![.NET](https://img.shields.io/badge/.NET-10-512BD4)
-![C%23](https://img.shields.io/badge/C%23-WPF-512BD4)
+![C%23](https://img.shields.io/badge/C%23-WPF%20%2F%20Avalonia-512BD4)
 [![Licença MIT](https://img.shields.io/badge/Licen%C3%A7a-MIT-green)](LICENSE)
 
-Aplicação desktop em **C# / .NET 10 / WPF** para baixar vídeos HLS autorizados, organizar bibliotecas de aulas, compilar vídeos por módulo ou curso e publicar mídias próprias ou licenciadas no YouTube. Inclui uma extensão para Chrome e Edge, interface em português e temas claro e escuro.
+Aplicação desktop em **C# / .NET 10 / WPF (Windows) e Avalonia (Linux)** para baixar vídeos HLS autorizados, organizar bibliotecas de aulas, compilar vídeos por módulo ou curso e publicar mídias próprias ou licenciadas no YouTube. Inclui uma extensão para Chrome, Edge e Chromium, interface em português e temas claro e escuro.
 
 ## Funcionalidades
 
@@ -15,13 +16,13 @@ Aplicação desktop em **C# / .NET 10 / WPF** para baixar vídeos HLS autorizado
 | Biblioteca | Importação TXT, CSV e JSON; edição em lote de títulos e módulos; organização e renomeação de MP4 locais. |
 | Downloads | Fila simultânea configurável, progresso, velocidade, tempo restante, pausa, cancelamento e limpeza de temporários concluídos. |
 | Compilação | MP4 por aula, um MP4 por módulo ou um MP4 do curso; junção de arquivos existentes com FFmpeg, preservando os originais. |
-| Extensão | Course Downloader Capture para Chrome/Edge; identificação de playlists autorizadas, diagnóstico de frames, exportação TXT/JSON e envio ao Studio via Native Messaging. |
+| Extensão | Course Downloader Capture para Chrome/Edge; identificação de playlists autorizadas, diagnóstico de frames, cache local de 24h de inatividade, exportação TXT/JSON e envio ao Studio via Native Messaging. |
 | YouTube | OAuth 2.0, upload em lote, progresso e estados de processamento, playlists, fila persistente, validação de duração e retomada manual após limites. |
-| Persistência | Sessão Google, histórico de URLs e fila de uploads protegidos por Windows DPAPI; preferência de tema salva localmente. |
+| Persistência | Sessão Google, histórico de URLs e fila de uploads protegidos por DPAPI no Windows ou Secret Service/AES-GCM no Linux; preferência de tema salva localmente. |
 
 ## Instalação rápida
 
-O Studio é portátil para Windows x64 e não exige Python nem instalação separada do runtime .NET.
+Para Windows, o Studio é portátil x64 e não exige Python nem instalação separada do runtime .NET.
 
 1. Abra o [GitHub Actions](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml) e selecione uma execução bem-sucedida da branch `main`.
 2. Baixe um dos artefatos abaixo (o GitHub pode solicitar login).
@@ -32,6 +33,8 @@ O Studio é portátil para Windows x64 e não exige Python nem instalação sepa
 | `CourseDownloaderStudio-single-file-win-x64` | Executável único (recomendado). |
 | `CourseDownloaderStudio-multi-file-win-x64` | Executável e dependências em uma pasta; mantenha os arquivos juntos. |
 | `CourseDownloaderCapture-Chrome-Edge` | Extensão para instalação local autorizada. |
+
+Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Quando houver release oficial publicada, utilize [GitHub Releases](https://github.com/victoralecrim11/course-downloader-studio/releases) ou o atualizador interno; os artefatos do Actions expiram.
 
 Consulte o [guia de publicação portátil](docs/PORTABLE.md) para requisitos, atualização e limitações de redistribuição.
 
@@ -49,9 +52,13 @@ Exemplo de lista TXT (URLs ilustrativas):
 002 - Fundamentos | https://example.com/b.m3u8
 ```
 
+## Linux (prévia em migração)
+
+O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; testes reais no CachyOS e paridade completa com Windows ainda estão pendentes.
+
 ## Desenvolvimento local
 
-Requisitos: Windows x64, Git, SDK .NET 10 e Node.js para os testes da extensão.
+Para WPF: Windows x64, Git, SDK .NET 10 e Node.js para os testes da extensão.
 
 ```powershell
 git clone https://github.com/victoralecrim11/course-downloader-studio.git
@@ -76,7 +83,8 @@ Com o Studio fechado, execute `./scripts/publish-current.ps1` para validar e sub
 course-downloader-studio/
 ├── src/
 │   ├── CourseDownloader.Core/       # Manifestos, fila, motores e compilação
-│   └── CourseDownloader.Desktop/    # Interface WPF e integrações
+│   ├── CourseDownloader.Desktop/    # Interface WPF e integrações
+│   └── CourseDownloader.Avalonia/   # Interface Linux
 ├── extensions/course-downloader-capture/ # Extensão Chrome/Edge
 ├── tests/CourseDownloader.SmokeTests/    # Testes automatizados
 ├── scripts/                         # Publicação e registro do host
@@ -91,7 +99,9 @@ course-downloader-studio/
 | [Studio](docs/COURSE-STUDIO.md) | Importação, downloads, módulos, edição e compilação. |
 | [Extensão](docs/BROWSER-EXTENSION.md) | Instalação, permissões, Native Messaging e diagnóstico. |
 | [YouTube Studio](docs/YOUTUBE-INTEGRATION.md) | OAuth, fila persistente, playlists, limites e recuperação. |
+| [Linux / CachyOS](docs/LINUX.md) | Prévia Avalonia, instalação e limitações. |
 | [Pacotes portáteis](docs/PORTABLE.md) | Download, compilação e atualização dos executáveis. |
+| [Atualizações e OAuth](docs/UPDATES.md) | Login Google reutilizável e releases. |
 | [Componentes de terceiros](docs/THIRD-PARTY.md) | Procedência, licenças e obrigações de redistribuição. |
 
 ## Origem e licença
@@ -99,3 +109,7 @@ course-downloader-studio/
 O Course Downloader Studio possui uma solução própria, desenvolvida a partir do projeto [N_m3u8DL-RE GUI](https://github.com/naravid19/N_m3u8DL_RE_GUI), de Narawit. A [documentação original](https://github.com/naravid19/N_m3u8DL_RE_GUI#readme), o histórico Git e a [licença MIT](LICENSE) permanecem como referências. Os motores [N_m3u8DL-RE](https://github.com/nilaoda/N_m3u8DL-RE) e [FFmpeg](https://ffmpeg.org/) possuem licenças próprias; consulte os avisos de terceiros antes de redistribuir binários.
 
 > Use apenas conteúdo autorizado e dispositivos onde a execução seja permitida. A aplicação não contorna DRM nem controles de acesso. A autorização de download não implica autorização de publicação. Não versione credenciais OAuth ou URLs privadas. Integrações dependem das permissões e dos limites das plataformas; testes automatizados não substituem a validação real.
+
+### Atualizações e login Google
+
+O login reutiliza a configuração OAuth protegida; o atualizador consulta as versões oficiais e baixa o pacote compatível após confirmação. Consulte [Atualizações e OAuth](docs/UPDATES.md) para configuração inicial e publicação de releases.

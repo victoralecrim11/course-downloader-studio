@@ -23,7 +23,8 @@ jobs:
           node --check extensions/course-downloader-capture/diagnostics.js
           node --check extensions/course-downloader-capture/frame-diagnostics.js
           node --check extensions/course-downloader-capture/network-diagnostics.js
-          node --test extensions/course-downloader-capture/worker.test.cjs extensions/course-downloader-capture/diagnostics.test.cjs extensions/course-downloader-capture/advanced-diagnostics.test.cjs
+          node --check extensions/course-downloader-capture/session-status.js
+          node --test extensions/course-downloader-capture/worker.test.cjs extensions/course-downloader-capture/diagnostics.test.cjs extensions/course-downloader-capture/advanced-diagnostics.test.cjs extensions/course-downloader-capture/session-status.test.cjs
       - name: Upload extension source
         uses: actions/upload-artifact@v4
         with:
@@ -37,10 +38,36 @@ jobs:
         run: |
           $env:COURSE_STUDIO_TEST_FFMPEG = (Resolve-Path ffmpeg.exe).Path
           dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
+      - name: WPF interface regression on every branch
+        shell: pwsh
+        run: |
+          $env:COURSE_STUDIO_TEST_LOG = Join-Path $env:RUNNER_TEMP "studio-wpf-verify.txt"
+          $exe = Resolve-Path "src/CourseDownloader.Desktop/bin/Release/net10.0-windows/CourseDownloaderStudio.exe"
+          $p = Start-Process -FilePath $exe.Path -ArgumentList '--verify-import' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill($true); throw 'WPF regression timed out.' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path $env:COURSE_STUDIO_TEST_LOG) { Get-Content $env:COURSE_STUDIO_TEST_LOG }
+            throw "WPF regression failed: $($p.ExitCode)"
+          }
+          Write-Host 'PASS: WPF UI and protected OAuth configuration'
       - name: Publish and verify single executable
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
-        run: ./scripts/publish-single-file.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-single-file"
+        env:
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON }}
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP ("studio-oauth-" + [guid]::NewGuid() + ".json")
+          try {
+            if ($env:COURSE_STUDIO_OAUTH_DESKTOP_JSON) {
+              [IO.File]::WriteAllText($config, $env:COURSE_STUDIO_OAUTH_DESKTOP_JSON)
+              $env:CourseStudioOAuthConfig = $config
+              Remove-Item Env:COURSE_STUDIO_OAUTH_DESKTOP_JSON
+            }
+            ./scripts/publish-single-file.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-single-file"
+          } finally {
+            Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
+          }
       - name: Upload single EXE
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
@@ -54,7 +81,21 @@ jobs:
       - name: Publish and verify multi-file fallback
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
-        run: ./scripts/publish-portable.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-win-x64"
+        env:
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON }}
+        run: |
+          $config = Join-Path $env:RUNNER_TEMP ("studio-oauth-" + [guid]::NewGuid() + ".json")
+          try {
+            if ($env:COURSE_STUDIO_OAUTH_DESKTOP_JSON) {
+              [IO.File]::WriteAllText($config, $env:COURSE_STUDIO_OAUTH_DESKTOP_JSON)
+              $env:CourseStudioOAuthConfig = $config
+              Remove-Item Env:COURSE_STUDIO_OAUTH_DESKTOP_JSON
+            }
+            ./scripts/publish-portable.ps1 -OutputDirectory "${{ runner.temp }}/CourseDownloaderStudio-win-x64"
+          } finally {
+            Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
+            Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
+          }
       - name: Upload multi-file fallback
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4

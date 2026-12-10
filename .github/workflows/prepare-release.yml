@@ -1,0 +1,67 @@
+name: Prepare official release (draft)
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version, e.g. 1.1.0 (must match both app projects)'
+        required: true
+        type: string
+      windows_run:
+        description: 'Successful Windows CI run ID on current main'
+        required: true
+        type: string
+      linux_run:
+        description: 'Successful Linux CI run ID on current main'
+        required: true
+        type: string
+      licenses_reviewed:
+        description: 'Third-party redistribution rights and corresponding sources reviewed'
+        required: true
+        type: boolean
+        default: false
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    if: github.ref == 'refs/heads/main' && inputs.licenses_reviewed
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify matching successful builds and prepare release draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ inputs.version }}
+          WINDOWS_RUN: ${{ inputs.windows_run }}
+          LINUX_RUN: ${{ inputs.linux_run }}
+        run: |
+          set -euo pipefail
+          [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$WINDOWS_RUN" =~ ^[0-9]+$ && "$LINUX_RUN" =~ ^[0-9]+$ ]]
+          for project in src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj; do
+            grep -Fq "<Version>$RELEASE_VERSION</Version>" "$project"
+          done
+          verify_run() {
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -e --arg sha "$GITHUB_SHA" --arg workflow "$2" '
+              .head_sha == $sha and .head_branch == "main" and .conclusion == "success" and
+              (.path | split("@")[0]) == $workflow and (.event == "push" or .event == "workflow_dispatch")'
+          }
+          verify_run "$WINDOWS_RUN" ".github/workflows/course-studio-ci.yml"
+          verify_run "$LINUX_RUN" ".github/workflows/course-studio-linux.yml"
+          # Refuse reusing an existing tag or release with an unrelated commit.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then echo "Tag already exists; review manually." >&2; exit 1; fi
+          if gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release already exists; review manually." >&2; exit 1; fi
+          work="$(mktemp -d)"
+          trap 'rm -rf -- "$work"' EXIT
+          gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" -D "$work/win"
+          gh run download "$LINUX_RUN" --repo "$GITHUB_REPOSITORY" -D "$work/linux"
+          mkdir "$work/release"
+          cp "$work/win/CourseDownloaderStudio-single-file-win-x64/CourseDownloaderStudio.exe" "$work/release/CourseDownloaderStudio-win-x64-single.exe"
+          (cd "$work/win/CourseDownloaderStudio-multi-file-win-x64"; zip -qr "$work/release/CourseDownloaderStudio-win-x64-multi.zip" .)
+          cp "$work/linux/CourseDownloaderStudio-linux-x64-preview/"*.tar.gz "$work/release/CourseDownloaderStudio-linux-x64.tar.gz"
+          cp "$work/linux/CourseDownloaderStudio-arch-x86_64-preview/"*.pkg.tar.zst "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst"
+          cp "$work/linux/CourseDownloaderStudio-linux-amd64-deb-preview/"*.deb "$work/release/CourseDownloaderStudio-linux-amd64.deb"
+          cp "$work/linux/CourseDownloaderStudio-AppImage-x86_64-preview/"*.AppImage "$work/release/CourseDownloaderStudio-linux-x64.AppImage"
+          (cd "$work/release"; sha256sum CourseDownloaderStudio-* > SHA256SUMS.txt)
+          gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Course Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."

@@ -1,0 +1,163 @@
+name: Course Studio Linux preview
+on:
+  push:
+    branches: [main, 'feature/linux-avalonia']
+    paths:
+      - 'src/CourseDownloader.Avalonia/**'
+      - 'src/CourseDownloader.Core/**'
+      - 'tests/CourseDownloader.SmokeTests/**'
+      - 'scripts/publish-linux.sh'
+      - 'scripts/register-native-host-linux.sh'
+      - 'scripts/verify-linux-secret-service.sh'
+      - 'scripts/package-linux.sh'
+      - 'packaging/linux/**'
+      - 'docs/LINUX.md'
+      - '.github/workflows/course-studio-linux.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/CourseDownloader.Avalonia/**'
+      - 'src/CourseDownloader.Core/**'
+      - 'tests/CourseDownloader.SmokeTests/**'
+      - 'scripts/publish-linux.sh'
+      - 'scripts/register-native-host-linux.sh'
+      - 'scripts/verify-linux-secret-service.sh'
+      - 'scripts/package-linux.sh'
+      - 'packaging/linux/**'
+      - 'docs/LINUX.md'
+      - '.github/workflows/course-studio-linux.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Linux runtime and synthetic test dependencies
+        run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1 libsecret-tools gnome-keyring dbus-daemon jq
+      - name: Build Avalonia
+        run: dotnet build src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release --nologo
+      - name: Shared core tests on Linux
+        env:
+          COURSE_STUDIO_TEST_FFMPEG: /usr/bin/ffmpeg
+        run: dotnet run --project tests/CourseDownloader.SmokeTests -c Release
+      - name: Publish portable Linux preview and verify graphical startup
+        env:
+          VERIFY_LINUX_UI: '1'
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON || '' }}
+        run: |
+          set -euo pipefail
+          config="$(mktemp "$RUNNER_TEMP/studio-oauth.XXXXXX")"
+          trap 'rm -f -- "$config"' EXIT
+          chmod 600 "$config"
+          if [[ -n "$COURSE_STUDIO_OAUTH_DESKTOP_JSON" ]]; then
+            printf '%s' "$COURSE_STUDIO_OAUTH_DESKTOP_JSON" > "$config"
+            export CourseStudioOAuthConfig="$config"
+            unset COURSE_STUDIO_OAUTH_DESKTOP_JSON
+          fi
+          bash scripts/publish-linux.sh "$RUNNER_TEMP/course-studio-linux"
+      - name: Verify Secret Service and Native Messaging across processes
+        run: bash scripts/verify-linux-secret-service.sh "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz"
+      - name: Build Debian package from verified portable
+        run: bash scripts/package-linux.sh deb "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/course-studio-linux"
+      - name: Upload Debian preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-amd64-deb-preview
+          path: ${{ runner.temp }}/course-studio-linux/*.deb
+          if-no-files-found: error
+          retention-days: 30
+      - name: Upload portable tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-x64-preview
+          path: ${{ runner.temp }}/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz
+          if-no-files-found: error
+          retention-days: 30
+
+  arch:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-x64-preview
+          path: ${{ runner.temp }}/arch-input
+      - name: Build and verify Arch package in isolated container
+        run: |
+          mkdir -p "$RUNNER_TEMP/arch-output"
+          docker run --rm \
+            -v "$PWD:/repo:ro" \
+            -v "$RUNNER_TEMP/arch-input:/input:ro" \
+            -v "$RUNNER_TEMP/arch-output:/output" \
+            archlinux:base-devel bash -euc '
+              pacman -Syu --noconfirm --needed ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig ttf-dejavu libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
+              useradd -m builder
+              install -d -o builder -g builder /home/builder/output
+              runuser -u builder -- bash /repo/scripts/package-linux.sh arch /input/CourseDownloaderStudio-linux-x64-preview.tar.gz /home/builder/output
+              pkg=$(find /home/builder/output -maxdepth 1 -name "*.pkg.tar.zst" -print -quit)
+              test -n "$pkg"
+              pacman -U --noconfirm "$pkg"
+              # makepkg requires dependencies installed at build time; also verify the package declares them.
+              bsdtar -xOf "$pkg" .PKGINFO | grep -Fx "depend = ttf-dejavu"
+              pacman -Q ttf-dejavu
+              test -n "$(runuser -u builder -- fc-list : family)"
+              runuser -u builder -- fc-match sans-serif
+              runuser -u builder -- xvfb-run -a course-downloader-studio --verify-ui
+              cp "$pkg" /output/
+            '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-arch-x86_64-preview
+          path: ${{ runner.temp }}/arch-output/*.pkg.tar.zst
+          if-no-files-found: error
+          retention-days: 30
+  appimage:
+    needs: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: CourseDownloaderStudio-linux-x64-preview
+          path: ${{ runner.temp }}/appimage-input
+      - name: Prepare versioned official AppImage tools
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y desktop-file-utils xvfb xauth libx11-6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1
+          fetch_asset() {
+            local repo="$1" tag="$2" asset="$3" target="$4"
+            local json digest url
+            json=$(gh api "repos/$repo/releases/tags/$tag")
+            digest=$(jq -er --arg name "$asset" '.assets[] | select(.name==$name) | .digest | select(startswith("sha256:")) | sub("^sha256:";"")' <<< "$json")
+            url=$(jq -er --arg name "$asset" '.assets[] | select(.name==$name) | .browser_download_url' <<< "$json")
+            curl --fail --location --retry 3 "$url" -o "$target"
+            printf '%s  %s\n' "$digest" "$target" | sha256sum -c -
+          }
+          fetch_asset AppImage/appimagetool 1.9.1 appimagetool-x86_64.AppImage "$RUNNER_TEMP/appimagetool"
+          fetch_asset AppImage/type2-runtime 20251108 runtime-x86_64 "$RUNNER_TEMP/appimage-runtime"
+          chmod +x "$RUNNER_TEMP/appimagetool"
+      - name: Build and verify AppImage
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: '1'
+        run: |
+          export APPIMAGETOOL="$RUNNER_TEMP/appimagetool"
+          export APPIMAGETOOL_RUNTIME_FILE="$RUNNER_TEMP/appimage-runtime"
+          bash scripts/package-linux.sh appimage "$RUNNER_TEMP/appimage-input/CourseDownloaderStudio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/appimage-output"
+          xvfb-run -a "$RUNNER_TEMP/appimage-output/CourseDownloaderStudio-x86_64-preview.AppImage" --verify-ui
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CourseDownloaderStudio-AppImage-x86_64-preview
+          path: ${{ runner.temp }}/appimage-output/*.AppImage
+          if-no-files-found: error
+          retention-days: 30

@@ -59,6 +59,48 @@ public partial class MainWindow : Window
     private DownloadHistory history = new();
     private int historyFailures;
     private readonly Dictionary<int, DownloadJobGate> gates = new();
+    private StudioUpdate? availableUpdate;
+    private CancellationTokenSource? updateOperation;
+    private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,0);
+    private void UpdatesOpenClick(object sender,RoutedEventArgs e)=>StudioTabs.SelectedItem=SettingsTab;
+    private async void CheckUpdateClick(object sender,RoutedEventArgs e)=>await CheckUpdatesAsync();
+    internal async Task CheckUpdatesAsync()
+    {
+        if(updateOperation!=null)return;
+        var asset=ReleaseUpdater.CurrentAsset();
+        if(asset==null){UpdateStatus.Text="Formato de instalação não reconhecido.";return;}
+        updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;
+        try
+        {
+            availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
+            UpdateStatus.Text=availableUpdate==null?$"Versão {InstalledVersion.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.":$"Nova versão {availableUpdate.Version} disponível ({availableUpdate.Size/1048576d:0.#} MiB).";
+            UpdatesHeader.Content=availableUpdate==null?"Atualizações":"Atualização disponível";
+        }
+        catch{availableUpdate=null;UpdateStatus.Text="Não foi possível consultar as versões oficiais. Verifique a rede e tente novamente.";}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;}
+    }
+    private async void DownloadUpdateClick(object sender,RoutedEventArgs e)
+    {
+        if(updateOperation!=null||availableUpdate==null)return;
+        var folder=new OpenFolderDialog{Title="Salvar pacote de atualização verificado"};
+        if(folder.ShowDialog(this)!=true||updateOperation!=null)return;
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
+        try
+        {
+            var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
+            UpdateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio antes de substituir o EXE ou a pasta portátil. Nenhum arquivo da instalação foi alterado.";
+        }
+        catch(OperationCanceledException){UpdateStatus.Text="Transferência cancelada.";}
+        catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;}
+    }
+    private void CancelUpdateClick(object sender,RoutedEventArgs e)=>updateOperation?.Cancel();
+    private void OpenReleasesClick(object sender,RoutedEventArgs e)
+    {
+        try{Process.Start(new ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true});}catch{UpdateStatus.Text=ReleaseUpdater.ReleasesPage;}
+    }
     public MainWindow()
     {
         InitializeComponent();
@@ -877,6 +919,7 @@ public partial class MainWindow : Window
     internal void InitializeYouTube()=>PublicationPanel.InitializePersistence();
     private void WindowClosing(object? sender, CancelEventArgs e)
     {
+        if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;}
         if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
         if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; return; }
         if(!PublicationPanel.SaveForClose())e.Cancel=true;

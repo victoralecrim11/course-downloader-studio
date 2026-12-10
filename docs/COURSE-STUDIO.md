@@ -1,6 +1,6 @@
-# Course Downloader Studio — v1.0
+# Course Downloader Studio — guia da biblioteca (Windows)
 Adaptação local do N_m3u8DL_RE_GUI (MIT; LICENSE original preservada).
-A nova solução usa C# / .NET 10 / WPF e os motores N_m3u8DL-RE e FFmpeg já presentes no clone. Não utiliza Python, funcionalidades de bypass, cookies ou chaves DRM. Use somente links autorizados e em dispositivos nos quais a execução é permitida.
+Este guia descreve principalmente o WPF. Para a interface Avalonia, consulte [LINUX.md](LINUX.md); alguns botões e modos de seleção diferem. A solução Windows usa C# / .NET 10 / WPF e os motores N_m3u8DL-RE e FFmpeg já presentes no clone. Não utiliza Python, funcionalidades de bypass, cookies ou chaves DRM. Use somente links autorizados e em dispositivos nos quais a execução é permitida.
 
 ## Compilar e abrir
 Na raiz do repositório:
@@ -59,7 +59,7 @@ Distribuir módulos permite definir prefixo, número inicial e quantidade de aul
 
 ## Organizar vídeos locais sem importar links
 Ao selecionar ou colar uma pasta com MP4 e sair do campo (ou pressionar Enter), se a tabela estiver vazia os vídeos são carregados automaticamente. Verificar vídeos existentes também carrega uma tabela vazia. Para trocar a lista atual, use Carregar vídeos da pasta e confirme. Nenhum arquivo é excluído. A leitura considera a pasta do curso e até um nível de módulos quando identificável, ignora arquivos vazios e pastas ocultas/de incompletos. Se os nomes têm prefixos numéricos únicos, a ordem original é preservada; caso contrário, usa a ordem numérica disponível e desempata por caminho/nome, atribuindo números únicos. Confira a ordem antes de aplicar títulos.
-As linhas locais têm URL vazia, situação Já existe (local) e progresso 100% se o arquivo permanece acessível. Aplicar títulos em lote e Distribuir módulos funcionam sem URL. Marque a opção de renomear/mover arquivos e confirme para efetivar as alterações; sem marcar, apenas a tabela muda. O caminho real de origem permanece associado à linha mesmo quando o título ou módulo muda. Não há novo download em listas exclusivamente locais. A exportação de lista de downloads JSON continua exigindo as URLs originais. Para mudar de pasta, recarregue a lista; arquivos fora do destino escolhido não são movimentados.
+As linhas locais sem histórico correspondente têm URL vazia, situação Já existe (local) e progresso 100% se o arquivo permanece acessível. Aplicar títulos em lote e Distribuir módulos funcionam sem URL. Marque a opção de renomear/mover arquivos e confirme para efetivar as alterações; sem marcar, apenas a tabela muda. O caminho real de origem permanece associado à linha mesmo quando o título ou módulo muda. Não há novo download em listas exclusivamente locais. A exportação de lista de downloads JSON continua exigindo as URLs originais. Para mudar de pasta, recarregue a lista; arquivos fora do destino escolhido não são movimentados.
 
 
 ## Colagem com prévia e interface compacta

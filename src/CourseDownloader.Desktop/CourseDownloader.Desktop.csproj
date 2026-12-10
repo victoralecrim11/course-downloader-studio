@@ -6,7 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>CourseDownloaderStudio</AssemblyName>
-    <Version>1.0.0</Version>
+    <Version>1.1.0</Version>
     <Product>Course Downloader Studio</Product>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
@@ -28,5 +28,8 @@
   <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
     <EmbeddedResource Include="..\..\N_m3u8DL-RE.exe" LogicalName="CourseStudio.Tools.N_m3u8DL-RE.exe"/>
     <EmbeddedResource Include="..\..\ffmpeg.exe" LogicalName="CourseStudio.Tools.ffmpeg.exe"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(CourseStudioOAuthConfig)' != ''">
+    <EmbeddedResource Include="$(CourseStudioOAuthConfig)" LogicalName="CourseStudio.OAuth.Desktop.json"/>
   </ItemGroup>
 </Project>

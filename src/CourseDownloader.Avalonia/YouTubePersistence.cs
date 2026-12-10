@@ -1,0 +1,125 @@
+using System.IO;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using Google.Apis.Auth.OAuth2;
+using Google.Apis.Auth.OAuth2.Responses;
+using Google.Apis.Util.Store;
+using CourseDownloader.Core;
+
+namespace CourseDownloader.AvaloniaDesktop;
+
+internal sealed class ProtectedStudioStore(string directory)
+{
+    internal static string DefaultDirectory => Path.Combine(LinuxSecrets.StateDirectory, "youtube");
+    internal T? Read<T>(string name) where T : class
+    {
+        var path = Path.Combine(directory,name);
+        if (!File.Exists(path)) return null;
+        return JsonSerializer.Deserialize<T>(LinuxSecrets.Unprotect(File.ReadAllBytes(path)))
+            ?? throw new InvalidDataException("Estado local inválido.");
+    }
+    internal void Save<T>(string name,T value)
+    {
+        LinuxSecrets.PrivateDirectory(directory);
+        var path=Path.Combine(directory,name);
+        var temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            var bytes=LinuxSecrets.Protect(JsonSerializer.SerializeToUtf8Bytes(value));
+            using(var file=new FileStream(temp,new FileStreamOptions { Mode=FileMode.CreateNew,Access=FileAccess.Write,Share=FileShare.None,UnixCreateMode=UnixFileMode.UserRead|UnixFileMode.UserWrite }))
+            {file.Write(bytes);file.Flush(true);}
+            File.Move(temp,path,true);
+        }
+        finally { if(File.Exists(temp))File.Delete(temp); }
+    }
+    internal void Delete(string name){var path=Path.Combine(directory,name);if(File.Exists(path))File.Delete(path);}
+    internal static string QueueName(string channel)=>"queue-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(channel)))+".bin";
+}
+internal sealed record SavedOAuth(string ClientId,string ClientSecret,string ChannelId,string TokenJson,string Title="");
+internal sealed record OAuthAccounts(string? Active,List<SavedOAuth> Accounts);
+internal sealed class ProtectedOAuthStore(ProtectedStudioStore disk,ClientSecrets secrets) : IDataStore
+{
+    internal const string User="current-session";
+    private const string FileName="oauth.bin";
+    private readonly object gate=new();
+    private string? json;
+    private string? channel;
+    private string title="";
+    private static OAuthAccounts Vault(ProtectedStudioStore disk)
+    {
+        var vault=disk.Read<OAuthAccounts>(FileName);
+        if(vault?.Accounts!=null)return vault;
+        var legacy=disk.Read<SavedOAuth>(FileName);
+        return legacy==null?new(null,[]):new(legacy.ChannelId,[legacy]);
+    }
+    internal static IReadOnlyList<SavedOAuth> Accounts(ProtectedStudioStore disk)=>Vault(disk).Accounts;
+    internal static SavedOAuth? Load(ProtectedStudioStore disk)
+    {
+        var vault=Vault(disk);return vault.Accounts.SingleOrDefault(a=>a.ChannelId==vault.Active);
+    }
+    private const string ClientFile="oauth-client.bin";
+    internal static DesktopOAuthConfig? ReadClient(ProtectedStudioStore disk)
+    {
+        var configured=disk.Read<DesktopOAuthConfig>(ClientFile);
+        if(configured!=null)return configured;
+        var saved=Load(disk)??Accounts(disk).FirstOrDefault();
+        if(saved==null)return null;
+        var migrated=new DesktopOAuthConfig(saved.ClientId,saved.ClientSecret);
+        SaveClient(disk,migrated);return migrated;
+    }
+    internal static void SaveClient(ProtectedStudioStore disk,DesktopOAuthConfig config)=>disk.Save(ClientFile,config);
+    internal static void ForgetClient(ProtectedStudioStore disk)=>disk.Delete(ClientFile);
+    internal static void Forget(ProtectedStudioStore disk)
+    {
+        var vault=Vault(disk);
+        if(disk.Read<DesktopOAuthConfig>(ClientFile)==null&&vault.Accounts.FirstOrDefault(a=>a.ChannelId==vault.Active) is { } active)
+            SaveClient(disk,new(active.ClientId,active.ClientSecret));
+        var remaining=vault.Accounts.Where(a=>a.ChannelId!=vault.Active).ToList();
+        if(remaining.Count==0)disk.Delete(FileName);
+        else disk.Save(FileName,new OAuthAccounts(null,remaining));
+    }
+    internal void Activate(string channelId,TokenResponse token,string channelTitle="")
+    {
+        lock(gate)
+        {
+            json=Newtonsoft.Json.JsonConvert.SerializeObject(token);
+            channel=channelId;title=channelTitle;
+            Persist(true);
+        }
+    }
+    internal void Deactivate(){lock(gate){channel=null;json=null;}}
+    private void Persist(bool activate=false)
+    {
+        if(channel==null||json==null)return;
+        var vault=Vault(disk);
+        if(!activate&&vault.Active!=channel)return;
+        var accounts=vault.Accounts.Where(a=>a.ChannelId!=channel).ToList();
+        accounts.Add(new SavedOAuth(secrets.ClientId,secrets.ClientSecret,channel,json,title));
+        disk.Save(FileName,new OAuthAccounts(channel,accounts));
+    }
+    public Task StoreAsync<T>(string key,T value)
+    {
+        lock(gate)
+        {
+            if(key!=User||value is not TokenResponse)throw new InvalidOperationException("Tipo de credencial inesperado.");
+            json=Newtonsoft.Json.JsonConvert.SerializeObject(value);Persist();
+        }
+        return Task.CompletedTask;
+    }
+    public Task<T> GetAsync<T>(string key)
+    {
+        lock(gate)return Task.FromResult(key==User&&json!=null?Newtonsoft.Json.JsonConvert.DeserializeObject<T>(json)!:default!);
+    }
+    public Task DeleteAsync<T>(string key)
+    {
+        lock(gate){if(key==User){if(channel!=null&&Load(disk)?.ChannelId==channel)Forget(disk);json=null;}}
+        return Task.CompletedTask;
+    }
+    public Task ClearAsync()=>DeleteAsync<TokenResponse>(User);
+}
+internal sealed record SavedUpload(int Order,string Title,string Module,string Path,bool Selected,string? VideoId,string? ChannelId,
+    string? PlaylistId,bool PlaylistPending,string PlaylistIssue,UploadState State,string Detail,long Length,long LastWriteUtc,
+    string? PlaylistKey,string? PlaylistTitle,string? PlaylistPrivacy);
+internal sealed record SavedQueue(List<SavedUpload> Rows,Dictionary<string,string> Playlists,DateTimeOffset? BlockedUntil,
+    int Privacy,int Mode,string Name,int Audience,bool LongVideos,string? ExistingPlaylistId=null,bool AutoOrder=true);

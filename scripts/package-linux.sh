@@ -1,0 +1,70 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $# -ge 2 && $# -le 3 ]] || { echo "Uso: $0 deb|arch|appimage pacote.tar.gz [destino]"; exit 2; }
+kind="$1"; tarball="$(realpath -- "$2")"; out="${3:-$PWD/artifacts}"
+repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
+mkdir -p -- "$out"; out="$(cd -- "$out" && pwd)"
+work="$(mktemp -d)"; trap 'rm -rf -- "$work"' EXIT
+# Input must be the trusted tarball produced by publish-linux.sh.
+tar -xzf "$tarball" -C "$work"
+src="$work/CourseDownloaderStudio-linux-x64-preview"
+test -x "$src/CourseDownloaderStudio.Avalonia"
+stage="$work/stage"
+install -d "$stage/opt/course-downloader-studio" "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/scalable/apps"
+cp -a "$src/." "$stage/opt/course-downloader-studio/"
+install -m 644 "$repo/packaging/linux/course-downloader-studio.desktop" "$stage/usr/share/applications/"
+install -m 644 "$repo/packaging/linux/course-downloader-studio.svg" "$stage/usr/share/icons/hicolor/scalable/apps/"
+printf '%s\n' '#!/bin/sh' 'exec /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia "$@"' > "$stage/usr/bin/course-downloader-studio"
+chmod 755 "$stage/usr/bin/course-downloader-studio"
+case "$kind" in
+ deb)
+   install -d "$stage/DEBIAN"
+   cat > "$stage/DEBIAN/control" <<'CONTROL'
+Package: course-downloader-studio
+Version: 1.1.0~preview1
+Architecture: amd64
+Maintainer: Course Downloader Studio contributors
+Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1
+Description: Course Downloader Studio experimental Avalonia edition
+ Linux preview for authorized media and local libraries.
+CONTROL
+   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_1.1.0-preview1_amd64.deb"
+   ;;
+ arch)
+   command -v makepkg >/dev/null
+   [[ "$(id -u)" != 0 ]] || { echo "Execute makepkg como usuário normal."; exit 2; }
+   mv "$stage" "$work/pkg-content"
+   cat > "$work/PKGBUILD" <<'PKG'
+pkgname=course-downloader-studio
+pkgver=1.1.0
+pkgrel=1
+pkgdesc='Course Downloader Studio Avalonia preview'
+arch=('x86_64')
+url='https://github.com/victoralecrim11/course-downloader-studio'
+license=('MIT')
+depends=('ffmpeg' 'libsecret' 'libx11' 'libxext' 'libxrandr' 'libxi' 'libxcursor' 'libice' 'libsm' 'fontconfig' 'ttf-dejavu' 'libglvnd' 'icu' 'openssl' 'zlib')
+options=('!strip' '!debug')
+package() {
+  cp -a "$startdir/pkg-content/." "$pkgdir/"
+  install -Dm644 "$pkgdir/opt/course-downloader-studio/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
+PKG
+   (cd "$work"; PKGDEST="$out" makepkg --clean --force)
+   ;;
+ appimage)
+   tool="${APPIMAGETOOL:-appimagetool}"; command -v "$tool" >/dev/null
+   appdir="$work/CourseDownloaderStudio.AppDir"
+   mkdir -p "$appdir/usr/bin"
+   cp -a "$src/." "$appdir/usr/bin/"
+   cp "$repo/packaging/linux/course-downloader-studio.desktop" "$appdir/"
+   cp "$repo/packaging/linux/course-downloader-studio.svg" "$appdir/"
+   sed -i 's/^Exec=.*/Exec=CourseDownloaderStudio.Avalonia/' "$appdir/course-downloader-studio.desktop"
+   ln -s course-downloader-studio.svg "$appdir/.DirIcon"
+   printf '%s\n' '#!/bin/sh' 'exec "$APPDIR/usr/bin/CourseDownloaderStudio.Avalonia" "$@"' > "$appdir/AppRun"
+   chmod 755 "$appdir/AppRun"
+   args=()
+   if [[ -n "${APPIMAGETOOL_RUNTIME_FILE:-}" ]]; then args+=(--runtime-file "$APPIMAGETOOL_RUNTIME_FILE"); fi
+   ARCH=x86_64 "$tool" "${args[@]}" "$appdir" "$out/CourseDownloaderStudio-x86_64-preview.AppImage"
+   ;;
+ *) echo "Formato inválido."; exit 2;;
+esac
