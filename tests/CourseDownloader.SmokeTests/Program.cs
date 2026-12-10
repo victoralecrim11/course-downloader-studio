@@ -221,6 +221,20 @@ try
     using var fakeClient=new System.Net.Http.HttpClient(new SyntheticUpdateHandler(updateBytes));
     var downloaded=await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);
     Check(File.ReadAllBytes(downloaded).SequenceEqual(updateBytes),"Verified update saved");
+    await UpdateInstaller.VerifyFileAsync(update!,downloaded,CancellationToken.None);
+    Check(true,"Installer revalidates the downloaded package");
+    try{await UpdateInstaller.VerifyFileAsync(update! with{Sha256=new string('0',64)},downloaded,CancellationToken.None);Check(false,"Installer rejects modified package");}
+    catch(IOException){Check(true,"Installer rejects modified package");}
+    try{await UpdateInstaller.VerifyFileAsync(update! with{Size=updateBytes.Length+1},downloaded,CancellationToken.None);Check(false,"Installer rejects wrong size");}
+    catch(IOException){Check(true,"Installer rejects wrong size");}
+    Check(!UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-multi.zip")&&!UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.tar.gz"),"Multi-file portable packages remain manual");
+    Check(UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-single.exe")==OperatingSystem.IsWindows()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.pkg.tar.zst")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-amd64.deb")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.AppImage")==OperatingSystem.IsLinux(),"Only supported platform packages can be installed");
+    try{await UpdateInstaller.PrepareAsync(update!,downloaded,CancellationToken.None);Check(false,"Unsupported package cannot be staged");}
+    catch(IOException){Check(true,"Unsupported package cannot be staged");}
+
     try{await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"No overwrite update");}catch(IOException){Check(true,"No overwrite update");}
     File.Delete(downloaded);
     try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
