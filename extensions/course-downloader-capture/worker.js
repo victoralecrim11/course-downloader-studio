@@ -5,7 +5,7 @@ async function loadCache(){
  if(data[CACHE_KEY]){
   const c=data[CACHE_KEY];
   if(Date.now()-c.updatedAt>=MAX_AGE){
-   await chrome.storage.local.remove(CACHE_KEY);
+   await saveCache({items:[],settings:c.settings||{}});
    // Do not silently restart a previously authorized capture after expiry.
    const {session}=await chrome.storage.session.get("session");
    if(session?.active)await chrome.storage.session.set({session:{...session,active:false}});
@@ -105,7 +105,7 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   if(msg.action==="clear"){cache.items=[];await saveCache(cache);await chrome.storage.session.set({networkRows:[]});return {};}
   if(msg.action==="export"){
    if(!["json","txt"].includes(msg.format))throw Error("Formato inválido.");
-   return await downloadManifest(cache,msg.format);
+   return {exportCache:cache,format:msg.format};
   }
   if(msg.action==="manifest")return {manifest:makeManifest(cache)};
   const index=items.findIndex(x=>x.url===msg.url);if(index<0)throw Error("Aula não encontrada. Atualize a lista.");
@@ -117,6 +117,8 @@ chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
   if(msg.action==="move"&&[1,-1].includes(msg.delta)&&items[index+msg.delta]) [items[index],items[index+msg.delta]]=[items[index+msg.delta],items[index]];
   items.forEach((x,i)=>x.ordem=i+1);
   await saveCache(cache);return {};
- }).then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error?.message||"Falha na operação."}));
+ });
+ // Do not hold the storage queue while the browser file picker is open.
+ chain.then(async result=>{if(result.exportCache)return downloadManifest(result.exportCache,result.format);return result;}).then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error?.message||"Falha na operação."}));
  return true;
 });
