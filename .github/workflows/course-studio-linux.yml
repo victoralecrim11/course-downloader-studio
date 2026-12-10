@@ -31,7 +31,7 @@ permissions:
   contents: read
 jobs:
   linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -39,7 +39,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Linux runtime and synthetic test dependencies
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1 libsecret-tools gnome-keyring dbus-daemon jq
+        run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1 libsecret-tools gnome-keyring dbus-daemon jq
       - name: Build Avalonia
         run: dotnet build src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release --nologo
       - name: Shared core tests on Linux
@@ -82,7 +82,7 @@ jobs:
 
   arch:
     needs: linux
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -121,7 +121,7 @@ jobs:
           retention-days: 30
   appimage:
     needs: linux
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
@@ -133,8 +133,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          sudo apt-get update
-          sudo apt-get install -y desktop-file-utils xvfb xauth libx11-6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y desktop-file-utils xvfb xauth libx11-6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1
           fetch_asset() {
             local repo="$1" tag="$2" asset="$3" target="$4"
             local json digest url
