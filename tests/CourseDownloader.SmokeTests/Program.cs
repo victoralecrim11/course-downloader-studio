@@ -199,5 +199,37 @@ foreach(var move in moves){actual.Remove(move.Id);actual.Insert(move.Position,mo
 Check(actual.SequenceEqual(new[]{"a","x","b","y","c"})&&moves.All(m=>m.Id!="x"&&m.Id!="y"),"Playlist preserves unrelated positions");
 Check(PlaylistOrdering.Plan(mixedPlaylist,i=>null).Count==0,"No numbered entries leaves playlist unchanged");
 Check(UploadOutcome.Explain("manualSortRequired").Contains("classificação manual"),"Manual ordering diagnostic");
+using(var configStream=new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""{"installed":{"client_id":"test.apps.googleusercontent.com","client_secret":"fake-desktop"}}""")))
+    Check(DesktopOAuthConfig.Parse(configStream).ClientId=="test.apps.googleusercontent.com","Desktop OAuth config accepted");
+using(var webStream=new MemoryStream(System.Text.Encoding.UTF8.GetBytes("""{"web":{"client_id":"test.apps.googleusercontent.com","client_secret":"fake-web"}}""")))
+    try{DesktopOAuthConfig.Parse(webStream);Check(false,"Web OAuth rejected");}catch(FormatException){Check(true,"Web OAuth rejected");}
+var updateBytes=System.Text.Encoding.UTF8.GetBytes("synthetic package");
+var digest=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(updateBytes)).ToLowerInvariant();
+var assetName="CourseDownloaderStudio-linux-x64.tar.gz";
+var releaseJson=System.Text.Json.JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v2.0.0",assets=new[]{new{name=assetName,state="uploaded",browser_download_url=ReleaseUpdater.ReleasesPage+"/download/v2.0.0/"+assetName,digest="sha256:"+digest,size=updateBytes.Length}}});
+var update=ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),assetName);
+Check(update?.Version==new Version(2,0,0),"New official release selected");
+Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(2,0,0),assetName)==null,"No downgrade or reinstall");
+Check(ReleaseUpdater.ParseRelease(releaseJson.Replace("\"prerelease\":false","\"prerelease\":true"),new Version(1,1,0),assetName)==null,"Prerelease ignored");
+Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),"another-package")==null,"Incompatible package ignored");
+try{ReleaseUpdater.ParseRelease(releaseJson.Replace("github.com","example.com"),new Version(1,1,0),assetName);Check(false,"External release rejected");}catch(IOException){Check(true,"External release rejected");}
+try{ReleaseUpdater.ParseRelease(releaseJson.Replace("sha256:","md5:"),new Version(1,1,0),assetName);Check(false,"Missing digest rejected");}catch(IOException){Check(true,"Missing digest rejected");}
+var updateDir=Path.Combine(Path.GetTempPath(),"studio-update-test-"+Guid.NewGuid());
+Directory.CreateDirectory(updateDir);
+try
+{
+    using var fakeClient=new System.Net.Http.HttpClient(new SyntheticUpdateHandler(updateBytes));
+    var downloaded=await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);
+    Check(File.ReadAllBytes(downloaded).SequenceEqual(updateBytes),"Verified update saved");
+    try{await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"No overwrite update");}catch(IOException){Check(true,"No overwrite update");}
+    File.Delete(downloaded);
+    try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
+}
+finally{Directory.Delete(updateDir,true);}
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
+sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHandler
+{
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
+        =>Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.ByteArrayContent(data)});
+}

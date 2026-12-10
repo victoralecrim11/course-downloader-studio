@@ -60,7 +60,7 @@
   <Grid Margin="12">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <Border Background="{DynamicResource StudioHeader}" CornerRadius="10" Padding="12,6" Margin="0,0,0,8">
-      <DockPanel LastChildFill="True"><ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeSwitchStyle}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Content="Tema escuro" ToolTip="Alternar entre tema claro e escuro" AutomationProperties.Name="Tema escuro" Checked="ThemeChanged" Unchecked="ThemeChanged"/><StackPanel><TextBlock Text="COURSE DOWNLOADER STUDIO" Foreground="White" FontSize="20" FontWeight="Bold"/><TextBlock Text="Biblioteca de aulas • .NET 10" Foreground="#B8C5DB" Margin="0,5,0,0"/></StackPanel></DockPanel>
+      <DockPanel LastChildFill="True"><ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeSwitchStyle}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Content="Tema escuro" ToolTip="Alternar entre tema claro e escuro" AutomationProperties.Name="Tema escuro" Checked="ThemeChanged" Unchecked="ThemeChanged"/><Button x:Name="UpdatesHeader" Content="Atualizações" DockPanel.Dock="Right" VerticalAlignment="Center" Click="UpdatesOpenClick" Margin="8,0"/><StackPanel><TextBlock Text="COURSE DOWNLOADER STUDIO" Foreground="White" FontSize="20" FontWeight="Bold"/><TextBlock Text="Biblioteca de aulas • .NET 10" Foreground="#B8C5DB" Margin="0,5,0,0"/></StackPanel></DockPanel>
     </Border>
     <TabControl x:Name="StudioTabs" Grid.Row="1" Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioText}">
       <TabItem Header="Biblioteca e Downloads">
@@ -127,11 +127,11 @@
       </TabItem>
       <TabItem Header="Extensão"><local:IntegrationPanel x:Name="CapturePanel"/></TabItem>
       <TabItem Header="YouTube Studio"><local:YouTubePanel x:Name="PublicationPanel"/></TabItem>
-      <TabItem Header="Configurações">
+      <TabItem x:Name="SettingsTab" Header="Configurações">
         <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="18">
-          <TextBlock Text="Integrações e preferências" FontSize="22" Foreground="{DynamicResource StudioText}" FontWeight="SemiBold"/>
+          <TextBlock Text="Integrações e preferências" FontSize="22" Foreground="{DynamicResource StudioText}" FontWeight="SemiBold"/><TextBlock x:Name="UpdateStatus" Text="Atualizações: consulta automática ao abrir." TextWrapping="Wrap" Margin="0,12,0,4"/><ProgressBar x:Name="UpdateProgress" Minimum="0" Maximum="100" Height="8" Margin="0,4"/><WrapPanel><Button x:Name="CheckUpdate" Content="Verificar atualizações" Click="CheckUpdateClick"/><Button x:Name="DownloadUpdate" Content="Baixar atualização verificada" Click="DownloadUpdateClick" IsEnabled="False"/><Button x:Name="CancelUpdate" Content="Cancelar transferência" Click="CancelUpdateClick" IsEnabled="False"/><Button Content="Abrir GitHub Releases" Click="OpenReleasesClick"/></WrapPanel>
           <TextBlock Text="Extensão Chrome / Edge: instale a extensão autorizada e registre o host usando scripts/register-native-host.ps1. A exportação JSON funciona sem registro." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,12"/>
-          <TextBlock Text="YouTube: habilite a YouTube Data API v3 no Google Cloud, crie credenciais OAuth do tipo aplicativo para computador e selecione o JSON na aba YouTube Studio. A sessão e a fila são salvas de forma criptografada no Windows. Desconecte para remover as credenciais locais." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,12"/>
+          <TextBlock Text="YouTube: use Conectar com Google. Se não houver cliente configurado ou incorporado, importe o JSON OAuth desktop uma única vez em Configurar OAuth. Desconectar remove a sessão do canal; remover configuração OAuth apaga o cliente local quando não há canais salvos." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,12"/>
           <TextBlock Text="O tema segue a preferência do botão no cabeçalho. A limpeza de temporários e o histórico protegido de downloads continuam ativos." Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap" Margin="0,12"/>
         </StackPanel></ScrollViewer>
       </TabItem>

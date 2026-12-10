@@ -21,14 +21,14 @@ case "$kind" in
    install -d "$stage/DEBIAN"
    cat > "$stage/DEBIAN/control" <<'CONTROL'
 Package: course-downloader-studio
-Version: 0.1.0~preview3
+Version: 1.1.0~preview1
 Architecture: amd64
 Maintainer: Course Downloader Studio contributors
 Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1
 Description: Course Downloader Studio experimental Avalonia edition
  Linux preview for authorized media and local libraries.
 CONTROL
-   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_0.1.0-preview3_amd64.deb"
+   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_1.1.0-preview1_amd64.deb"
    ;;
  arch)
    command -v makepkg >/dev/null
@@ -36,8 +36,8 @@ CONTROL
    mv "$stage" "$work/pkg-content"
    cat > "$work/PKGBUILD" <<'PKG'
 pkgname=course-downloader-studio
-pkgver=0.1.0
-pkgrel=3
+pkgver=1.1.0
+pkgrel=1
 pkgdesc='Course Downloader Studio Avalonia preview'
 arch=('x86_64')
 url='https://github.com/victoralecrim11/course-downloader-studio'

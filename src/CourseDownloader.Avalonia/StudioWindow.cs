@@ -85,6 +85,60 @@ public sealed class StudioWindow : Window
     private CancellationTokenSource? operation;
     private readonly YouTubePanel youtube = new();
     private TabControl? mainTabs;
+    private StudioUpdate? availableUpdate;
+    private CancellationTokenSource? updateOperation;
+    private readonly TextBlock updateStatus=new(){Text="Atualizações: consulta automática ao abrir.",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
+    private readonly ProgressBar updateProgress=new(){Minimum=0,Maximum=100,Height=8};
+    private readonly Button checkUpdate=new(){Content="Verificar atualizações"};
+    private readonly Button downloadUpdate=new(){Content="Baixar atualização verificada",IsEnabled=false};
+    private readonly Button cancelUpdate=new(){Content="Cancelar transferência",IsEnabled=false};
+    private readonly Button updatesHeader=new(){Content="Atualizações"};
+    private Version InstalledVersion=>typeof(StudioWindow).Assembly.GetName().Version??new Version(1,1,0);
+    private Control UpdateSettings()
+    {
+        checkUpdate.Click+=async (_,_)=>await CheckUpdatesAsync();
+        downloadUpdate.Click+=async (_,_)=>await DownloadUpdateAsync();
+        cancelUpdate.Click+=(_,_)=>updateOperation?.Cancel();
+        var releases=new Button{Content="Abrir GitHub Releases"};
+        releases.Click+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true});}catch{updateStatus.Text=ReleaseUpdater.ReleasesPage;}};
+        return new ScrollViewer{Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={
+            new TextBlock{Text="Atualizações e preferências",FontSize=22,FontWeight=Avalonia.Media.FontWeight.SemiBold},
+            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,cancelUpdate,releases}},
+            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. A instalação exige confirmação e deve ocorrer com o Studio fechado.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
+        }}};
+    }
+    private async Task CheckUpdatesAsync()
+    {
+        if(updateOperation!=null)return;
+        var asset=ReleaseUpdater.CurrentAsset();
+        if(asset==null){updateStatus.Text="Formato de instalação não reconhecido.";return;}
+        updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
+        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;
+        try
+        {
+            availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
+            updateStatus.Text=availableUpdate==null?$"Versão {InstalledVersion.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.":$"Nova versão {availableUpdate.Version} disponível ({availableUpdate.Size/1048576d:0.#} MiB).";
+            updatesHeader.Content=availableUpdate==null?"Atualizações":"Atualização disponível";
+        }
+        catch{availableUpdate=null;updateStatus.Text="Não foi possível consultar as versões oficiais. Verifique a rede e tente novamente.";}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;}
+    }
+    private async Task DownloadUpdateAsync()
+    {
+        if(updateOperation!=null||availableUpdate==null)return;
+        var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Salvar pacote de atualização verificado",AllowMultiple=false});
+        if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder||updateOperation!=null)return;
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
+        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;updateProgress.Value=0;
+        try
+        {
+            var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
+            updateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio e instale pelo gerenciador de pacotes ou substitua a edição portátil. A instalação atual não foi alterada.";
+        }
+        catch(OperationCanceledException){updateStatus.Text="Transferência cancelada.";}
+        catch{updateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;}
+    }
     private readonly ComboBox inbox = new(){MinWidth=300};
     private readonly TextBlock inboxStatus = new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBox batchTitles = new(){AcceptsReturn=true,Height=95,Watermark="Um título por linha"};
@@ -111,10 +165,10 @@ public sealed class StudioWindow : Window
         cancel.Click += (_, _) => operation?.Cancel();
         pause.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Pause();row.Update("Pausado");Refresh();}};
         resume.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Resume();row.Update("Aguardando",0);Refresh();}};
-        Closing += (_, e) => { if (operation != null) { e.Cancel = true; operation.Cancel(); status.Text = "Cancelando. Feche após a conclusão."; } else if(!Program.VerifyUi&&!youtube.SaveForClose())e.Cancel=true; };
+        Closing += (_, e) => { if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;} if (operation != null) { e.Cancel = true; operation.Cancel(); status.Text = "Cancelando. Feche após a conclusão."; } else if(!Program.VerifyUi&&!youtube.SaveForClose())e.Cancel=true; };
         youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
         youtube.Course=CourseName;youtube.Ffmpeg=()=>ffmpeg.Text;
-        if(!Program.VerifyUi)Opened+=(_,_)=>youtube.InitializePersistence();
+        if(!Program.VerifyUi)Opened+=(_,_)=>{youtube.InitializePersistence();_=CheckUpdatesAsync();};
         var folderRow=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
         folderRow.Children.Add(Labeled("Pasta de destino",root));
         var browse=ActionButton("Procurar...",PickFolder);browse.VerticalAlignment=VerticalAlignment.Bottom;
@@ -170,14 +224,16 @@ public sealed class StudioWindow : Window
                 ActionButton("Atualizar caixa de entrada",()=>RunSync(RefreshInbox)),inbox,inboxStatus,
                 ActionButton("Importar mensagem selecionada",()=>RunSync(ImportInbox)),ActionButton("Importar TXT/JSON manualmente", ImportFile)
             }}}},
-            new TabItem { Header = "YouTube Studio", Content = youtube }
+            new TabItem { Header = "YouTube Studio", Content = youtube },
+            new TabItem { Header = "Configurações", Content = UpdateSettings() }
         }};
         mainTabs=tabs;
         var header = new DockPanel { Margin = new Thickness(14,10), LastChildFill = true };
         var theme = new Button { Content = "Alternar tema" };
         theme.Click += (_, _) => { if (Application.Current is { } app) {app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; if(!Program.VerifyUi)SaveTheme(app.RequestedThemeVariant);} };
         DockPanel.SetDock(theme,Dock.Right); header.Children.Add(theme);
-        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "COURSE DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)+" • Prévia 3",FontSize=12}}});
+        updatesHeader.Click+=(_,_)=>tabs.SelectedIndex=3;DockPanel.SetDock(updatesHeader,Dock.Right);header.Children.Add(updatesHeader);
+        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "COURSE DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)+" • Prévia multiplataforma",FontSize=12}}});
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
         if(!Program.VerifyUi)CheckMotors();
