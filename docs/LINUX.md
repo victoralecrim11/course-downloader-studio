@@ -23,7 +23,7 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 ## CachyOS / Arch Linux x86_64
 
 1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
-2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Informe seu caminho absoluto nas configurações ou use um diretório confiável já presente em PATH.
+2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e motores e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
 3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
 
 ```bash

@@ -36,6 +36,7 @@ public sealed class StudioWindow : Window
     private readonly TextBox root = new() { Watermark = "Pasta de destino (absoluta)" };
     private readonly TextBox downloader = new() { Watermark = "Caminho absoluto de N_m3u8DL-RE (ou PATH)" };
     private readonly TextBox ffmpeg = new() { Watermark = "Caminho absoluto de ffmpeg (ou PATH)" };
+    private readonly TextBlock motorStatus = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly TextBox paste = new() { AcceptsReturn = true, Height = 85, Watermark = "Título | URL .m3u8, uma aula por linha" };
     private readonly TextBox editTitle = new() { Watermark = "Novo título da aula selecionada" };
     private readonly TextBox editModule = new() { Watermark = "Módulo da aula selecionada" };
@@ -92,7 +93,9 @@ public sealed class StudioWindow : Window
         if(!Program.VerifyUi)Opened+=(_,_)=>youtube.InitializePersistence();
         var config = new StackPanel { Spacing = 6, Children = {
             Pair(course,module), Pair(root, ActionButton("Procurar pasta", PickFolder)),
-            direct, Pair(downloader,ffmpeg), Pair(Labeled("Downloads simultâneos",concurrency),Labeled("Saída",compilation))
+            direct, Pair(Labeled("Motor N_m3u8DL-RE",downloader),Labeled("FFmpeg",ffmpeg)),
+            ActionButton("Verificar motores",()=>RunSync(CheckMotors)),motorStatus,
+            Pair(Labeled("Downloads simultâneos",concurrency),Labeled("Saída",compilation))
         }};
         var tools = new WrapPanel { Children = {
             ActionButton("Importar TXT / CSV / JSON", ImportFile), ActionButton("Carregar MP4 da pasta", () => RunSync(LoadLocal)),
@@ -128,7 +131,17 @@ public sealed class StudioWindow : Window
         header.Children.Add(new TextBlock { Text = "COURSE DOWNLOADER STUDIO  ·  Prévia multiplataforma", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center });
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
+        if(!Program.VerifyUi)CheckMotors();
         if(!Program.VerifyUi&&OperatingSystem.IsLinux())try{var f=Path.Combine(LinuxSecrets.StateDirectory,"theme.txt");if(File.Exists(f)&&Application.Current is { } app)app.RequestedThemeVariant=File.ReadAllText(f)=="light"?ThemeVariant.Light:ThemeVariant.Dark;}catch{}
+    }
+    private void CheckMotors()
+    {
+        string Describe(TextBox field,string name)
+        {
+            try{return name+": "+ToolPaths.Resolve(field.Text,name);}
+            catch(IOException ex){return ex.Message;}
+        }
+        motorStatus.Text=Describe(downloader,"N_m3u8DL-RE")+"\n"+Describe(ffmpeg,"ffmpeg");
     }
     private void SaveTheme(ThemeVariant variant)
     {
@@ -149,7 +162,7 @@ public sealed class StudioWindow : Window
             if (operation != null) return;
             try { await action(); }
             catch (OperationCanceledException) { status.Text = "Operação cancelada."; }
-            catch (Exception ex) { status.Text = "Não foi possível concluir: " + (ex is FormatException ? ex.Message : "confira arquivos, caminhos e permissões."); }
+            catch (Exception ex) { status.Text = "Não foi possível concluir: " + (ex is FormatException || ex is IOException && ex.Message.StartsWith("Motor não encontrado",StringComparison.Ordinal) ? ex.Message : "confira arquivos, caminhos e permissões."); }
         };
         locked.Add(b); return b;
     }
@@ -333,6 +346,7 @@ public sealed class StudioWindow : Window
     }
     internal void VerifyUi()
     {
+        ToolPaths.Verify();
         SetManifest(CourseManifest.FromText("Aula A | https://example.com/a.m3u8\nAula B | https://example.com/b.m3u8","Synthetic"));
         if(rows.Count!=2||Snapshot().Aulas[1].Ordem!=2)throw new InvalidOperationException("Importação da interface falhou.");
         rows[0].Update("Concluído",100);Refresh();
