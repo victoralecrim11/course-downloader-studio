@@ -10,7 +10,7 @@ tar -xzf "$tarball" -C "$work"
 src="$work/CourseDownloaderStudio-linux-x64-preview"
 test -x "$src/CourseDownloaderStudio.Avalonia"
 version="$(bash "$repo/scripts/release-version.sh")"
-commit="$(git -C "$repo" rev-parse HEAD)"
+commit="$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)"
 grep -Fxq "Version: $version" "$src/BUILD-INFO.txt" || { echo "Package version does not match checkout" >&2; exit 1; }
 grep -Fxq "Commit: $commit" "$src/BUILD-INFO.txt" || { echo "Package commit does not match checkout" >&2; exit 1; }
 stage="$work/stage"
