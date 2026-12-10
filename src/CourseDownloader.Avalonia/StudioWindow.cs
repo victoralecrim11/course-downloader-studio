@@ -56,6 +56,7 @@ public sealed class StudioWindow : Window
     private readonly Button cancel = new() { Content = "Cancelar operação", IsEnabled = false };
     private CancellationTokenSource? operation;
     private readonly YouTubePanel youtube = new();
+    private TabControl? mainTabs;
     private readonly ComboBox inbox = new(){MinWidth=300};
     private readonly TextBlock inboxStatus = new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBox batchTitles = new(){AcceptsReturn=true,Height=95,Watermark="Um título por linha"};
@@ -68,7 +69,7 @@ public sealed class StudioWindow : Window
     public StudioWindow()
     {
         Title = "Course Downloader Studio — Avalonia (prévia)";
-        Width = 1160; Height = 850; MinWidth = 760; MinHeight = 560;
+        Width = 1280; Height = 850; MinWidth = 760; MinHeight = 560;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         root.Text = Path.Combine(home, "Videos");
         list.ItemsSource = rows;list.SelectionMode=SelectionMode.Multiple;
@@ -124,6 +125,7 @@ public sealed class StudioWindow : Window
             }}},
             new TabItem { Header = "YouTube Studio", Content = youtube }
         }};
+        mainTabs=tabs;
         var header = new DockPanel { Margin = new Thickness(14), LastChildFill = true };
         var theme = new Button { Content = "Alternar tema" };
         theme.Click += (_, _) => { if (Application.Current is { } app) {app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; if(!Program.VerifyUi)SaveTheme(app.RequestedThemeVariant);} };
@@ -356,6 +358,7 @@ public sealed class StudioWindow : Window
         try{using var input=new MemoryStream();using var output=new MemoryStream();var bytes=JsonSerializer.SerializeToUtf8Bytes(new{type="import",manifest=Snapshot()});input.Write(BitConverter.GetBytes(bytes.Length));input.Write(bytes);input.Position=0;NativeInbox.Run(input,output,folder);if(NativeInbox.Read(folder).Count!=1)throw new InvalidOperationException("Native inbox failed.");}finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
         var histDir=Path.Combine(Path.GetTempPath(),"studio-history-"+Guid.NewGuid());
         try{Directory.CreateDirectory(histDir);var file=Path.Combine(histDir,"test.mp4");File.WriteAllText(file,"synthetic");var h=new DownloadHistory(histDir);if(!h.Save(file,"https://example.com/test.m3u8")||h.Read(file)!="https://example.com/test.m3u8")throw new InvalidOperationException("History failed.");File.AppendAllText(file,"changed");if(h.Read(file)!=null)throw new InvalidOperationException("Stale history.");}finally{if(Directory.Exists(histDir))Directory.Delete(histDir,true);}
+        if(mainTabs!=null){mainTabs.SelectedIndex=2;UpdateLayout();}
         youtube.VerifyPersistence();youtube.VerifyPlaylistUi();youtube.VerifyUploadUi();
         Console.WriteLine("PASS: Avalonia UI import, progress, theme, encrypted persistence and upload states");
     }

@@ -51,7 +51,7 @@ Para teste de abertura com servidor X virtual: `VERIFY_LINUX_UI=1 bash scripts/p
 
 No KDE Plasma, habilite e desbloqueie o serviço de segredos (KWallet com suporte a org.freedesktop.secrets, ou um Secret Service compatível). O comando /usr/bin/secret-tool deve estar disponível na sessão gráfica. A aplicação não solicita senha do cofre diretamente. Sem o serviço, a persistência de URLs e credenciais fica indisponível; não apague o cofre para tentar reparar uma sessão. A edição WPF usa DPAPI; credenciais antigas do Windows não são transferidas ao Linux.
 
-Na aba YouTube Studio, selecione seu JSON OAuth desktop, confirme a conta no navegador e revise os vídeos, direitos, público infantil e playlist antes de enviar. A sessão e fila ficam separadas por canal; os limites oficiais permanecem aplicáveis. Nenhum upload ocorre automaticamente na abertura. O comportamento segue o [guia YouTube](YOUTUBE-INTEGRATION.md), porém o novo painel ainda necessita testes reais de autenticação e publicação. Os tokens de teste continuam sujeitos às políticas do Google.
+Na aba YouTube Studio, clique em Conectar Google (.json) e selecione o mesmo JSON OAuth desktop utilizado no Windows (não transfira os arquivos DPAPI). Desbloqueie o cofre Linux se solicitado, confirme a conta no navegador e revise os vídeos, direitos, público infantil e playlist antes de enviar. A sessão e fila ficam separadas por canal; os limites oficiais permanecem aplicáveis. Nenhum upload ocorre automaticamente na abertura. O comportamento segue o [guia YouTube](YOUTUBE-INTEGRATION.md), porém o novo painel ainda necessita testes reais de autenticação e publicação. Os tokens de teste continuam sujeitos às políticas do Google.
 
 ## Extensão e Native Messaging
 

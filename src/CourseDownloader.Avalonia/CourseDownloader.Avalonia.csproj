@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
     <PackageReference Include="Google.Apis.YouTube.v3" Version="1.78.0.4345" />
+    <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.12" />
     <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
     <ProjectReference Include="../CourseDownloader.Core/CourseDownloader.Core.csproj" />

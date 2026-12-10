@@ -117,7 +117,10 @@ public partial class YouTubePanel : UserControl
     internal Func<string>? Course { get; set; }
     internal bool IsBusy => operation != null;
     internal Func<string?>? Ffmpeg { get; set; }
-    private readonly StackPanel Options=new(){Spacing=5};
+    private readonly StackPanel Options=new(){Spacing=8,HorizontalAlignment=HorizontalAlignment.Stretch};
+    private Expander? SettingsExpander;
+    private StackPanel? ToolbarHost;
+    private readonly TextBlock EmptyQueue=new(){Text="Nenhum vídeo na fila. Conecte sua conta e carregue a biblioteca ou adicione MP4.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private readonly ComboBox SavedAccounts=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(AccountChoice.Id))};
     private readonly ComboBox ExistingPlaylists=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(PlaylistChoice.Id))};
     private readonly ComboBox Privacy=new(){ItemsSource=new[]{new ComboBoxItem{Content="Privado",Tag="private"},new ComboBoxItem{Content="Não listado",Tag="unlisted"},new ComboBoxItem{Content="Público",Tag="public"}},SelectedIndex=0};
@@ -131,40 +134,75 @@ public partial class YouTubePanel : UserControl
     private readonly TextBlock Counters=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBlock LimitNotice=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBlock Status=new(){Text="Conecte o Google para iniciar.",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
-    private readonly CheckBox LongVideos=new(){Content="Canal autorizado para vídeos acima de 15 minutos"};
+    private readonly CheckBox LongVideos=new(){Content="Canal autorizado para vídeos acima de 15 minutos",IsChecked=false};
     private readonly CheckBox AutoOrder=new(){Content="Organizar por ordem da fila após envio",IsChecked=true};
     private readonly CheckBox Authorized=new(){Content="Tenho os direitos necessários para publicar os vídeos selecionados."};
-    private readonly ListBox Queue=new();
+    private readonly DataGrid Queue=new(){AutoGenerateColumns=false,IsReadOnly=true,CanUserSortColumns=false,CanUserReorderColumns=false,CanUserResizeColumns=true,RowHeight=38,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,HeadersVisibility=DataGridHeadersVisibility.Column,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal};
     private readonly ProgressBar OverallProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button Upload=new(){Content="Enviar / retomar selecionados",IsEnabled=false};
     private readonly Button Cancel=new(){Content="Cancelar operação",IsEnabled=false};
     private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,5,4)};b.Click+=handler;return b;}
+    private static StackPanel Labelled(string title,Control control)
+    {
+        control.HorizontalAlignment=HorizontalAlignment.Stretch;
+        return new StackPanel{Spacing=3,Margin=new Thickness(0,0,8,0),Children={new TextBlock{Text=title,FontWeight=Avalonia.Media.FontWeight.SemiBold},control}};
+    }
     private void BuildUi()
     {
-        Options.Children.Add(new WrapPanel{Children={Btn("Conectar Google (.json)",ConnectClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick),SavedAccounts,Btn("Trocar canal",SwitchAccountClick)}});
+        Options.Children.Add(new WrapPanel{Children={Btn("Conectar Google (.json)",ConnectClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick)}});
+        Channel.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
         Options.Children.Add(Channel);
-        Options.Children.Add(new WrapPanel{Children={Btn("Carregar biblioteca",LoadClick),Btn("Adicionar MP4",FilesClick),Btn("Atualizar situação",RefreshClick),Btn("Verificar canal",VerifyChannelClick)}});
-        Options.Children.Add(new WrapPanel{Children={Privacy,PlaylistMode,Audience}});
+        var accounts=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
+        accounts.Children.Add(Labelled("Canal salvo",SavedAccounts));
+        var switchButton=Btn("Trocar canal",SwitchAccountClick);switchButton.VerticalAlignment=VerticalAlignment.Bottom;
+        Grid.SetColumn(switchButton,1);accounts.Children.Add(switchButton);Options.Children.Add(accounts);
+        var fields=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*,*")};
+        int index=0;
+        foreach(var field in new[]{Labelled("Visibilidade",Privacy),Labelled("Playlist",PlaylistMode),Labelled("Conteúdo para crianças?",Audience)})
+        {Grid.SetColumn(field,index++);fields.Children.Add(field);}
+        Options.Children.Add(fields);
         Options.Children.Add(PlaylistName);
         PlaylistPicker.Children.Add(ExistingPlaylists);PlaylistPicker.Children.Add(Btn("Atualizar playlists",RefreshPlaylistsClick));
         Options.Children.Add(PlaylistPicker);Options.Children.Add(PlaylistNotice);
         Options.Children.Add(new WrapPanel{Children={Btn("Organizar playlist",OrderPlaylistClick),Btn("Regularizar pendências",RepairPlaylistClick),ExistingVideoId,Btn("Vincular ID",LinkExistingClick)}});
-        Options.Children.Add(LongVideos);Options.Children.Add(AutoOrder);
-        Queue.ItemTemplate=new FuncDataTemplate<UploadRow>((_,_)=>{
-            var check=new CheckBox();
+        Options.Children.Add(new WrapPanel{Children={LongVideos,AutoOrder}});
+        Queue.Columns.Add(new DataGridTemplateColumn{Header="Enviar",Width=new DataGridLength(72),CellTemplate=new FuncDataTemplate<UploadRow>((_,_)=>{
+            var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
             check.Bind(ToggleButton.IsCheckedProperty,new Binding(nameof(UploadRow.Selected)){Mode=BindingMode.TwoWay});
-            check.Bind(IsEnabledProperty,new Binding(nameof(UploadRow.CanSelect)));
-            var label=new TextBlock{TextWrapping=Avalonia.Media.TextWrapping.Wrap};
-            label.Bind(TextBlock.TextProperty,new Binding(nameof(UploadRow.Display)));
-            var bar=new ProgressBar{Minimum=0,Maximum=100,Height=7};
-            bar.Bind(ProgressBar.ValueProperty,new Binding(nameof(UploadRow.Percent)));
-            var dock=new DockPanel();DockPanel.SetDock(check,Dock.Left);dock.Children.Add(check);
-            dock.Children.Add(new StackPanel{Spacing=4,Children={label,bar}});return dock;
-        });
+            check.Bind(IsEnabledProperty,new Binding(nameof(UploadRow.CanSelect)));return check;
+        })});
+        void TextColumn(string header,string property,double width,bool star=false)
+        {
+            Queue.Columns.Add(new DataGridTextColumn{Header=header,Binding=new Binding(property){Mode=BindingMode.OneWay},Width=new DataGridLength(width,star?DataGridLengthUnitType.Star:DataGridLengthUnitType.Pixel),MinWidth=star?150:48,IsReadOnly=true});
+        }
+        TextColumn("Ordem",nameof(UploadRow.Ordem),64);
+        TextColumn("Vídeo",nameof(UploadRow.Title),3,true);
+        TextColumn("Módulo",nameof(UploadRow.Module),1,true);
+        TextColumn("Situação",nameof(UploadRow.Status),172);
+        Queue.Columns.Add(new DataGridTemplateColumn{Header="Upload",Width=new DataGridLength(130),CellTemplate=new FuncDataTemplate<UploadRow>((_,_)=>{
+            var bar=new ProgressBar{Minimum=0,Maximum=100,Height=18,VerticalAlignment=VerticalAlignment.Center};
+            bar.Bind(ProgressBar.ValueProperty,new Binding(nameof(UploadRow.Percent)){Mode=BindingMode.OneWay});
+            var label=new TextBlock{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            label.Bind(TextBlock.TextProperty,new Binding(nameof(UploadRow.PercentText)){Mode=BindingMode.OneWay});
+            return new Grid{Margin=new Thickness(6,0),Children={bar,label}};
+        })});
+        TextColumn("Velocidade",nameof(UploadRow.Speed),100);
+        TextColumn("Restante",nameof(UploadRow.Remaining),90);
+        TextColumn("Duração",nameof(UploadRow.DurationText),88);
+        TextColumn("Playlist",nameof(UploadRow.PlaylistStatus),105);
+        TextColumn("Detalhes",nameof(UploadRow.Detail),2,true);
         Upload.Click+=UploadClick;Cancel.Click+=CancelClick;
-        var bottom=new StackPanel{Spacing=5,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};
-        var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,*,Auto")};
-        grid.Children.Add(new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options});Grid.SetRow(Queue,1);grid.Children.Add(Queue);Grid.SetRow(bottom,2);grid.Children.Add(bottom);Content=grid;
+        var bottom=new StackPanel{Spacing=6,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};
+        var tools=new WrapPanel{Children={Btn("Carregar vídeos da biblioteca",LoadClick),Btn("Adicionar MP4",FilesClick),Btn("Atualizar situação no YouTube",RefreshClick),Btn("Verificar canal",VerifyChannelClick)}};
+        // Keep all actions disabled while an operation is active, including the toolbar.
+        var toolbarHost=new StackPanel{Children={tools}};
+        ToolbarHost=toolbarHost;
+        var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto")};
+        SettingsExpander=new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        grid.Children.Add(SettingsExpander);Grid.SetRow(toolbarHost,1);grid.Children.Add(toolbarHost);
+        var queueArea=new Grid{Children={Queue,EmptyQueue},Margin=new Thickness(0,6,0,6)};
+        Grid.SetRow(queueArea,2);grid.Children.Add(queueArea);Grid.SetRow(bottom,3);grid.Children.Add(bottom);Content=grid;
+        rows.CollectionChanged+=(_,_)=>EmptyQueue.IsVisible=rows.Count==0;
     }
     private async Task<List<string>> PickFiles(string title,string pattern,bool multiple)
     {
@@ -190,7 +228,7 @@ public partial class YouTubePanel : UserControl
         Audience.SelectionChanged+=(_,_)=>SaveQuietly();PlaylistName.LostFocus+=(_,_)=>SaveQuietly();
         LongVideos.IsCheckedChanged+=(_,_)=>SaveQuietly();AutoOrder.IsCheckedChanged+=(_,_)=>SaveQuietly();
     }
-    private void Busy(bool value) { Options.IsEnabled=Authorized.IsEnabled=!value; Upload.IsEnabled=!value&&service!=null; foreach(var row in rows)row.SetBusy(value); Cancel.IsEnabled=value; }
+    private void Busy(bool value) { Options.IsEnabled=Authorized.IsEnabled=!value;if(ToolbarHost!=null)ToolbarHost.IsEnabled=!value; Upload.IsEnabled=!value&&service!=null; foreach(var row in rows)row.SetBusy(value); Cancel.IsEnabled=value; }
     internal async void InitializePersistence()
     {
         if(!OperatingSystem.IsLinux()){Status.Text="Use a edição WPF no Windows.";IsEnabled=false;return;}
@@ -312,10 +350,10 @@ public partial class YouTubePanel : UserControl
     private async void ConnectClick(object sender,RoutedEventArgs e)
     {
         if(IsBusy)return;
-        var paths=await PickFiles("Credenciais OAuth desktop","*.json",false);
-        if(paths.Count==0)return;
         try
         {
+            var paths=await PickFiles("Credenciais OAuth desktop","*.json",false);
+            if(paths.Count==0||IsBusy)return;
             using var json=JsonDocument.Parse(File.ReadAllBytes(paths[0]));
             var installed=json.RootElement.GetProperty("installed");
             await AuthorizeNew(new ClientSecrets{ClientId=installed.GetProperty("client_id").GetString(),ClientSecret=installed.GetProperty("client_secret").GetString()});
@@ -338,8 +376,15 @@ public partial class YouTubePanel : UserControl
         operation=new CancellationTokenSource(TimeSpan.FromMinutes(5));Busy(true);
         try
         {
+            if(disk==null){Status.Text="Armazenamento seguro não inicializado.";return;}
+            Status.Text="Verificando o cofre Linux. Desbloqueie a carteira se solicitado.";
+            try{await Task.Run(()=>LinuxSecrets.Protect([]),operation.Token);}
+            catch(OperationCanceledException){throw;}
+            catch{Status.Text="Cofre Linux indisponível. Desbloqueie KWallet/Secret Service e confira secret-tool. Nenhuma credencial foi salva.";return;}
+            operation.Token.ThrowIfCancellationRequested();
             Persist();
-            var store=disk==null?null:new ProtectedOAuthStore(disk,secrets);
+            Status.Text="Autorize sua conta Google no navegador e retorne ao Studio.";
+            var store=new ProtectedOAuthStore(disk,secrets);
             var credential=await GoogleWebAuthorizationBroker.AuthorizeAsync(new GoogleAuthorizationCodeFlow.Initializer{ClientSecrets=secrets,Prompt="select_account consent"},[YouTubeService.Scope.YoutubeForceSsl],ProtectedOAuthStore.User,true,operation.Token,(IDataStore?)store??new NullDataStore());
             await AcceptCredential(credential,store,null,operation.Token);
         }
@@ -892,11 +937,13 @@ public partial class YouTubePanel : UserControl
     }
     internal void VerifyUploadUi()
     {
+        if(Queue.Columns.Count!=11||SettingsExpander?.HorizontalContentAlignment!=HorizontalAlignment.Stretch||!EmptyQueue.IsVisible)throw new InvalidOperationException("Upload layout regression.");
         var sample = new UploadRow(1,"Teste sintético","Módulo","");
         Add(sample);
         try
         {
             Busy(true);
+            if(EmptyQueue.IsVisible)throw new InvalidOperationException("Empty queue overlay not hidden.");
             if (!Queue.IsEnabled || sample.CanSelect) throw new InvalidOperationException("Upload grid must remain enabled and read-only during transfer.");
             sample.SetState(UploadState.Sending);
             sample.SetProgress(50,100,2);
