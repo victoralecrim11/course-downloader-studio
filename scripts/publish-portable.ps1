@@ -30,9 +30,12 @@ Write-Host 'PASS: TXT import and WPF progress binding'
 Copy-Item -LiteralPath (Join-Path $repo 'LICENSE') -Destination (Join-Path $out 'LICENSE.txt')
 Copy-Item -LiteralPath (Join-Path $repo 'docs/PORTABLE.md') -Destination (Join-Path $out 'LEIA-ME.md')
 Copy-Item -LiteralPath (Join-Path $repo 'docs/THIRD-PARTY.md') -Destination (Join-Path $out 'THIRD-PARTY.md')
+Copy-Item -LiteralPath (Join-Path $repo 'docs/UPDATES.md') -Destination (Join-Path $out 'UPDATES.md')
 $sha = git -C $repo rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify source commit.' }
-"Commit: $sha" | Set-Content -LiteralPath (Join-Path $out 'BUILD-INFO.txt') -Encoding utf8
+[xml]$projectXml = Get-Content -LiteralPath $project -Raw
+$version = @($projectXml.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+"Version: $version`nCommit: $sha" | Set-Content -LiteralPath (Join-Path $out 'BUILD-INFO.txt') -Encoding utf8
 Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
     $relative = $_.FullName.Substring($out.Length).TrimStart([char[]]@('\','/'))
     $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

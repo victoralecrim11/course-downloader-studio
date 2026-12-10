@@ -9,6 +9,10 @@ work="$(mktemp -d)"; trap 'rm -rf -- "$work"' EXIT
 tar -xzf "$tarball" -C "$work"
 src="$work/CourseDownloaderStudio-linux-x64-preview"
 test -x "$src/CourseDownloaderStudio.Avalonia"
+version="$(bash "$repo/scripts/release-version.sh")"
+commit="$(git -C "$repo" rev-parse HEAD)"
+grep -Fxq "Version: $version" "$src/BUILD-INFO.txt" || { echo "Package version does not match checkout" >&2; exit 1; }
+grep -Fxq "Commit: $commit" "$src/BUILD-INFO.txt" || { echo "Package commit does not match checkout" >&2; exit 1; }
 stage="$work/stage"
 install -d "$stage/opt/course-downloader-studio" "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/scalable/apps"
 cp -a "$src/." "$stage/opt/course-downloader-studio/"
@@ -19,16 +23,16 @@ chmod 755 "$stage/usr/bin/course-downloader-studio"
 case "$kind" in
  deb)
    install -d "$stage/DEBIAN"
-   cat > "$stage/DEBIAN/control" <<'CONTROL'
+   cat > "$stage/DEBIAN/control" <<CONTROL
 Package: course-downloader-studio
-Version: 1.1.0~preview1
+Version: $version-1
 Architecture: amd64
 Maintainer: Course Downloader Studio contributors
 Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1
 Description: Course Downloader Studio experimental Avalonia edition
  Linux preview for authorized media and local libraries.
 CONTROL
-   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_1.1.0-preview1_amd64.deb"
+   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_${version}-1_amd64.deb"
    ;;
  arch)
    command -v makepkg >/dev/null
@@ -36,7 +40,7 @@ CONTROL
    mv "$stage" "$work/pkg-content"
    cat > "$work/PKGBUILD" <<'PKG'
 pkgname=course-downloader-studio
-pkgver=1.1.0
+pkgver=__STUDIO_VERSION__
 pkgrel=1
 pkgdesc='Course Downloader Studio Avalonia preview'
 arch=('x86_64')
@@ -49,6 +53,7 @@ package() {
   install -Dm644 "$pkgdir/opt/course-downloader-studio/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }
 PKG
+   sed -i "s/^pkgver=__STUDIO_VERSION__$/pkgver=$version/" "$work/PKGBUILD"
    (cd "$work"; PKGDEST="$out" makepkg --clean --force)
    ;;
  appimage)

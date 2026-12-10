@@ -39,9 +39,7 @@ jobs:
           set -euo pipefail
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           [[ "$WINDOWS_RUN" =~ ^[0-9]+$ && "$LINUX_RUN" =~ ^[0-9]+$ ]]
-          for project in src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj; do
-            grep -Fq "<Version>$RELEASE_VERSION</Version>" "$project"
-          done
+          [[ "$(bash scripts/release-version.sh)" == "$RELEASE_VERSION" ]]
           verify_run() {
             gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -e --arg sha "$GITHUB_SHA" --arg workflow "$2" '
               .head_sha == $sha and .head_branch == "main" and .conclusion == "success" and
@@ -57,11 +55,23 @@ jobs:
           gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" -D "$work/win"
           gh run download "$LINUX_RUN" --repo "$GITHUB_REPOSITORY" -D "$work/linux"
           mkdir "$work/release"
+          wininfo="$work/win/CourseDownloaderStudio-multi-file-win-x64/BUILD-INFO.txt"
+          tr -d '\r' < "$wininfo" | grep -Fx "Version: $RELEASE_VERSION"
+          tr -d '\r' < "$wininfo" | grep -Fx "Commit: $GITHUB_SHA"
+          tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/BUILD-INFO.txt > "$work/linux-info"
+          grep -Fx "Version: $RELEASE_VERSION" "$work/linux-info"
+          grep -Fx "Commit: $GITHUB_SHA" "$work/linux-info"
           cp "$work/win/CourseDownloaderStudio-single-file-win-x64/CourseDownloaderStudio.exe" "$work/release/CourseDownloaderStudio-win-x64-single.exe"
           (cd "$work/win/CourseDownloaderStudio-multi-file-win-x64"; zip -qr "$work/release/CourseDownloaderStudio-win-x64-multi.zip" .)
           cp "$work/linux/CourseDownloaderStudio-linux-x64-preview/"*.tar.gz "$work/release/CourseDownloaderStudio-linux-x64.tar.gz"
           cp "$work/linux/CourseDownloaderStudio-arch-x86_64-preview/"*.pkg.tar.zst "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst"
           cp "$work/linux/CourseDownloaderStudio-linux-amd64-deb-preview/"*.deb "$work/release/CourseDownloaderStudio-linux-amd64.deb"
           cp "$work/linux/CourseDownloaderStudio-AppImage-x86_64-preview/"*.AppImage "$work/release/CourseDownloaderStudio-linux-x64.AppImage"
-          (cd "$work/release"; sha256sum CourseDownloaderStudio-* > SHA256SUMS.txt)
+          [[ "$(dpkg-deb -f "$work/release/CourseDownloaderStudio-linux-amd64.deb" Version)" == "$RELEASE_VERSION-1" ]]
+          [[ "$(dpkg-deb -f "$work/release/CourseDownloaderStudio-linux-amd64.deb" Architecture)" == "amd64" ]]
+          tar --zstd -xOf "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst" .PKGINFO > "$work/arch-info"
+          grep -Fx "pkgver = $RELEASE_VERSION-1" "$work/arch-info"
+          grep -Fx "arch = x86_64" "$work/arch-info"
+          (cd "$work/win/CourseDownloaderCapture-Chrome-Edge"; zip -qr "$work/release/CourseDownloaderCapture-Chrome-Edge.zip" .)
+          (cd "$work/release"; sha256sum CourseDownloaderStudio-* CourseDownloaderCapture-Chrome-Edge.zip > SHA256SUMS.txt)
           gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Course Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."
