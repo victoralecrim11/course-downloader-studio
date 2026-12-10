@@ -89,11 +89,12 @@ public partial class MainWindow : Window
         CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
         try
         {
-            var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
-            UpdateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio antes de substituir o EXE ou a pasta portátil. Nenhum arquivo da instalação foi alterado.";
+            var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
+            UpdateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+staged.Path+" . Feche o Studio antes de substituir o EXE ou a pasta portátil. Nenhum arquivo da instalação foi alterado.";
         }
         catch(OperationCanceledException){UpdateStatus.Text="Transferência cancelada.";}
-        catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
+        catch(IOException ex){UpdateStatus.Text="Falha na atualização: "+ex.Message;}
+        catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço e rede.";}
         finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;}
     }
     private void CancelUpdateClick(object sender,RoutedEventArgs e)=>updateOperation?.Cancel();

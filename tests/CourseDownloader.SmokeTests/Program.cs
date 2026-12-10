@@ -224,6 +224,16 @@ try
     try{await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"No overwrite update");}catch(IOException){Check(true,"No overwrite update");}
     File.Delete(downloaded);
     try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
+    var stage=await ReleaseUpdater.StageAsync(update!,updateDir,null,CancellationToken.None,fakeClient);
+    Check(!stage.Reused&&stage.Path==Path.Combine(updateDir,"CourseDownloaderStudio-v2.0.0",assetName),"Version-specific staging");
+    using var offline=new System.Net.Http.HttpClient(new SyntheticUpdateHandler([]));
+    var cached=await ReleaseUpdater.StageAsync(update!,updateDir,null,CancellationToken.None,offline);
+    Check(cached.Reused&&cached.Path==stage.Path,"Verified cached package reused without network");
+    File.WriteAllBytes(stage.Path,[1,2,3]);
+    try{await ReleaseUpdater.StageAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt staged package rejected");}catch(IOException){Check(File.ReadAllBytes(stage.Path).SequenceEqual(new byte[]{1,2,3}),"Corrupt staged package rejected without overwrite");}
+    var v3=update! with{Version=new Version(3,0,0),DownloadUrl=new Uri(ReleaseUpdater.ReleasesPage+"/download/v3.0.0/"+assetName)};
+    var stage3=await ReleaseUpdater.StageAsync(v3,updateDir,null,CancellationToken.None,fakeClient);
+    Check(stage3.Path!=stage.Path&&File.Exists(stage.Path),"Different release does not overwrite earlier package");
 }
 finally{Directory.Delete(updateDir,true);}
 await QueueTests.RunAsync(Check);

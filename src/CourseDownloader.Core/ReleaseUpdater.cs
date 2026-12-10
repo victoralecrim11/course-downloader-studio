@@ -39,7 +39,7 @@ public static class ReleaseUpdater
         if(root.GetProperty("draft").GetBoolean()||root.GetProperty("prerelease").GetBoolean())return null;
         var tag=root.GetProperty("tag_name").GetString()??"";
         if(!tag.StartsWith("v",StringComparison.Ordinal)||!Version.TryParse(tag[1..],out var version)
-            ||version.Build<0||version.Revision>=0||version<=current)return null;
+            ||version.Build<0||version.Revision>=0||tag!="v"+version||version<=current)return null;
         foreach(var asset in root.GetProperty("assets").EnumerateArray())
         {
             if(asset.GetProperty("name").GetString()!=assetName)continue;
@@ -69,12 +69,41 @@ public static class ReleaseUpdater
         using var client=Client();
         return await DownloadAsync(update,directory,progress,token,client);
     }
+    // Keep distinct releases in separate directories. Existing files must pass the
+    // same size/digest checks as fresh downloads. Never replace a failed cache entry.
+    public static async Task<(string Path,bool Reused)> StageAsync(StudioUpdate update,string root,IProgress<double>? progress,CancellationToken token,HttpClient? client=null)
+    {
+        Validate(update);
+        token.ThrowIfCancellationRequested();
+        if(!Path.IsPathFullyQualified(root))throw new IOException("Escolha uma pasta absoluta.");
+        var folder=Path.Combine(root,"CourseDownloaderStudio-v"+update.Version);
+        Directory.CreateDirectory(folder);
+        if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new IOException("A pasta da atualização não pode ser um link.");
+        var path=Path.Combine(folder,update.AssetName);
+        if(File.Exists(path))
+        {
+            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("Pacote existente não pode ser um link.");
+            await using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,81920,true);
+            if(stream.Length!=update.Size||!string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(stream,token)),update.Sha256,StringComparison.OrdinalIgnoreCase))
+                throw new IOException("Pacote existente não corresponde à release. Escolha outra pasta ou remova essa cópia manualmente.");
+            progress?.Report(100);
+            return (path,true);
+        }
+        return (client==null?await DownloadAsync(update,folder,progress,token):await DownloadAsync(update,folder,progress,token,client),false);
+    }
+    private static void Validate(StudioUpdate update)
+    {
+        if(string.IsNullOrWhiteSpace(update.AssetName)||Path.GetFileName(update.AssetName)!=update.AssetName||
+           update.AssetName.IndexOfAny(['/', '\\', ':'])>=0||update.AssetName is "." or ".."||
+           update.Version.Build<0||update.Version.Revision>=0||update.Size<=0||update.Size>MaxBytes||
+           update.Sha256.Length!=64||!update.Sha256.All(Uri.IsHexDigit)||
+           update.DownloadUrl.AbsoluteUri!=ReleasesPage+"/download/v"+update.Version+"/"+update.AssetName)
+            throw new IOException("Pacote inválido.");
+    }
     // The caller supplies a folder chosen by the user; no automatic execution or overwrite.
     public static async Task<string> DownloadAsync(StudioUpdate update,string directory,IProgress<double>? progress,CancellationToken token,HttpClient client)
     {
-        if(Path.GetFileName(update.AssetName)!=update.AssetName||update.Size<=0||update.Size>MaxBytes||
-           update.DownloadUrl.AbsoluteUri!=ReleasesPage+"/download/v"+update.Version+"/"+update.AssetName)
-            throw new IOException("Pacote inválido.");
+        Validate(update);
         var target=Path.Combine(directory,update.AssetName);
         if(File.Exists(target))throw new IOException("O arquivo já existe. Escolha outra pasta ou remova a cópia antiga.");
         var temp=Path.Combine(directory,".studio-update-"+Guid.NewGuid().ToString("N")+".part");

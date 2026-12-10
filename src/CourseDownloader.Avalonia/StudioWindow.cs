@@ -133,11 +133,12 @@ public sealed class StudioWindow : Window
             var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Salvar pacote de atualização verificado",AllowMultiple=false});
             if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder)return;
             updateOperation.Token.ThrowIfCancellationRequested();
-            var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
-            updateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio e instale pelo gerenciador de pacotes ou substitua a edição portátil. A instalação atual não foi alterada.";
+            var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
+            updateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+staged.Path+" . Feche o Studio e instale pelo gerenciador de pacotes ou substitua a edição portátil. A instalação atual não foi alterada.";
         }
         catch(OperationCanceledException){updateStatus.Text="Transferência cancelada.";}
-        catch{updateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
+        catch(IOException ex){updateStatus.Text="Falha na atualização: "+ex.Message;}
+        catch{updateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço e rede.";}
         finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;}
     }
     private readonly ComboBox inbox = new(){MinWidth=300};
