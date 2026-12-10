@@ -60,6 +60,9 @@ public partial class MainWindow : Window
     private int historyFailures;
     private readonly Dictionary<int, DownloadJobGate> gates = new();
     private StudioUpdate? availableUpdate;
+    private StudioUpdate? downloadedUpdate;
+    private string? downloadedUpdatePath;
+    private PreparedUpdate? pendingInstall;
     private CancellationTokenSource? updateOperation;
     private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,0);
     private void UpdatesOpenClick(object sender,RoutedEventArgs e)=>StudioTabs.SelectedItem=SettingsTab;
@@ -70,7 +73,8 @@ public partial class MainWindow : Window
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){UpdateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
-        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;
+        downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
             availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
@@ -86,15 +90,32 @@ public partial class MainWindow : Window
         var folder=new OpenFolderDialog{Title="Salvar pacote de atualização verificado"};
         if(folder.ShowDialog(this)!=true||updateOperation!=null)return;
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
+        downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
             var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
-            UpdateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio antes de substituir o EXE ou a pasta portátil. Nenhum arquivo da instalação foi alterado.";
+            downloadedUpdate=availableUpdate;downloadedUpdatePath=file;
+            UpdateStatus.Text="Pacote validado por SHA-256: "+file+(UpdateInstaller.Supported(availableUpdate.AssetName)?" . Clique em Instalar e fechar Studio para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
         }
         catch(OperationCanceledException){UpdateStatus.Text="Transferência cancelada.";}
         catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
-        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;InstallUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);}
+    }
+    private async void InstallUpdateClick(object sender,RoutedEventArgs e)
+    {
+        if(updateOperation!=null||downloadedUpdate==null||downloadedUpdatePath==null)return;
+        if(cancellation!=null||PublicationPanel.IsBusy){UpdateStatus.Text="Finalize os downloads e operações do YouTube antes de atualizar.";return;}
+        if(MessageBox.Show("O Studio será fechado e a atualização instalada. Guarde alterações da biblioteca antes de continuar. A edição anterior será preservada como backup. Continuar?","Instalar atualização",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;
+        PreparedUpdate? prepared=null;
+        try{UpdateStatus.Text="Preparando e verificando novamente o pacote...";prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
+        catch(OperationCanceledException){UpdateStatus.Text="Preparação cancelada.";}
+        catch(Exception ex){UpdateStatus.Text="Não foi possível preparar a instalação: "+ex.Message;}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;InstallUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);CancelUpdate.IsEnabled=false;}
+        if(prepared==null)return;
+        using(prepared){pendingInstall=prepared;try{Close();}finally{pendingInstall=null;}}
     }
     private void CancelUpdateClick(object sender,RoutedEventArgs e)=>updateOperation?.Cancel();
     private void OpenReleasesClick(object sender,RoutedEventArgs e)
@@ -922,7 +943,12 @@ public partial class MainWindow : Window
         if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;}
         if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
         if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; return; }
-        if(!PublicationPanel.SaveForClose())e.Cancel=true;
+        if(!PublicationPanel.SaveForClose()){e.Cancel=true;return;}
+        if(pendingInstall!=null)
+        {
+            try{pendingInstall.Launch();}
+            catch(Exception ex){e.Cancel=true;UpdateStatus.Text="Não foi possível iniciar o instalador: "+ex.Message;}
+        }
     }
     private static void Try(Action action)
     {
