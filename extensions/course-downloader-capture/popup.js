@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let items=[],session=null,settings={},statusRevision=0;
+let items=[],session=null,settings={},statusRevision=0,lastActiveHere=false;
 function message(t){$("status").textContent=t;}
 async function refresh(){
  const data=await request("get");
@@ -36,7 +36,8 @@ async function updatePermissionStatus(restoreAuthorization=false){
  const {session:current,networkRows=[]}=await chrome.storage.session.get(["session","networkRows"]);
  if(revision!==statusRevision)return;
  const state=sessionStatus(current,tab,origin,checks,networkRows);
- if(restoreAuthorization||state.activeHere)$("authorized").checked=state.activeHere;
+ if(restoreAuthorization||(!state.activeHere&&lastActiveHere))$("authorized").checked=state.activeHere;
+ lastActiveHere=state.activeHere;
  $("captureState").textContent=(state.activeHere?"Monitoramento ativo nesta aba":current?.active?"Monitoramento ativo em outra aba":"Monitoramento pausado")+" · "+items.length+" playlists salvas.";
  $("scope").textContent="Página: "+origin+"\nOrigens adicionais informadas (player ou servidor de mídia): "+(additional.join(", ")||"nenhuma")+"\nEscopo da sessão nesta aba: "+(state.activeHere?current.origins.join(", "):"nenhum");
  $("permissionState").textContent=state.pending.length?"Permissões pendentes nas origens informadas: "+state.pending.join(", "):"Permissões concedidas somente para as origens informadas; isso não confirma acesso a todos os servidores de mídia.";
