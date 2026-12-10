@@ -2,10 +2,10 @@ const $=id=>document.getElementById(id);
 let items=[],session=null,settings={};
 function message(t){$("status").textContent=t;}
 async function refresh(){
- const data=await chrome.storage.session.get(["items","session","settings"]);
+ const data=await request("get");
  items=data.items||[];session=data.session||null;settings=data.settings||{};
 }
-async function saveSettings(){settings={course:$("course").value.trim(),module:$("module").value.trim(),auto:$("auto").checked,moduleSelector:$("moduleSelector").value.trim(),origin:$("origin").value.trim()};await chrome.storage.session.set({settings});}
+async function saveSettings(){settings={course:$("course").value.trim(),module:$("module").value.trim(),auto:$("auto").checked,moduleSelector:$("moduleSelector").value.trim(),origin:$("origin").value.trim()};await request("settings",{value:settings});}
 function render(){
  const root=$("items");root.replaceChildren();
  let module=null;
@@ -18,12 +18,13 @@ function render(){
   const b=document.createElement("button");b.textContent="Remover";b.onclick=()=>remove(x.url);a.append(b);root.append(a);
  });
  $("scope").textContent=session?.active ? "Origens permitidas nesta sessão: "+session.origins.join(", ") : "";
- message((session?.active?"Monitoramento ativo":"Monitoramento pausado")+" · "+items.length+" playlists registradas. Revise possíveis variantes do mesmo vídeo.");
+ message((session?.active?"Monitoramento ativo":"Monitoramento pausado")+" · "+items.length+" playlists salvas. Revise possíveis variantes do mesmo vídeo.");
 }
-async function mutate(action,fields={}){const result=await chrome.runtime.sendMessage({action,...fields});if(!result?.ok)throw Error("Não foi possível alterar a lista.");await refresh();}
-async function edit(url,key,value){await mutate("edit",{url,key,value});}
-async function move(url,delta){await mutate("move",{url,delta});render();}
-async function remove(url){await mutate("remove",{url});render();}
+async function request(action,fields={}){const result=await chrome.runtime.sendMessage({action,...fields});if(!result?.ok)throw Error(result?.error||"Não foi possível alterar a lista.");return result;}
+async function mutate(action,fields={}){await request(action,fields);await refresh();}
+async function edit(url,key,value){try{await mutate("edit",{url,key,value});}catch(e){message(e.message);}}
+async function move(url,delta){try{await mutate("move",{url,delta});render();}catch(e){message(e.message);}}
+async function remove(url){try{await mutate("remove",{url});render();}catch(e){message(e.message);}}
 async function start(){
  if(!$("authorized").checked)throw Error("Confirme a autorização.");
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});const page=new URL(tab.url);
@@ -33,14 +34,18 @@ async function start(){
  await saveSettings();await mutate("session",{value:{active:true,tabId:tab.id,pageOrigin:page.origin,origins,module:settings.module,auto:settings.auto,moduleSelector:settings.moduleSelector}});await refresh();render();
 }
 async function stop(){await refresh();if(session)await mutate("session",{value:{...session,active:false}});await refresh();render();}
-async function manifest(){await saveSettings();await refresh();const course=settings.course;if(!course)throw Error("Informe o nome do curso.");const aulas=items.filter(x=>x.selected!==false).map((x,i)=>({ordem:i+1,titulo:x.titulo||"Aula "+(i+1),modulo:x.modulo||null,url:x.url,duracao:x.duracao}));if(!aulas.length)throw Error("Selecione pelo menos uma aula.");return {curso:course,modulo:null,aulas};}
-function exportFile(text,name,type){const u=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement("a");a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}
+async function manifest(){await saveSettings();return (await request("manifest")).manifest;}
 function bind(id,fn){$(id).onclick=()=>Promise.resolve().then(fn).catch(e=>message(e.message));}
-bind("start",start);bind("stop",stop);bind("clear",async()=>{if(confirm("Limpar os registros desta sessão?")){await mutate("clear");render();}});
-bind("txt",async()=>{const m=await manifest();exportFile(m.aulas.map(a=>a.titulo.replace(/[\r\n|]/g," ")+" | "+a.url).join("\n"),"aulas.txt","text/plain");message("TXT exportado. Módulos individuais só são preservados em JSON.");});
-bind("json",async()=>{exportFile(JSON.stringify(await manifest(),null,2),"aulas.json","application/json");message("JSON preparado.");});
+bind("start",start);bind("stop",stop);bind("clear",async()=>{if(confirm("Limpar os registros salvos?")){await mutate("clear");render();}});
+async function exportList(format){
+ await saveSettings();
+ await request("export",{format});
+ message(format.toUpperCase()+" encaminhado aos downloads do navegador. Confira a conclusão no histórico de downloads.");
+}
+bind("txt",()=>exportList("txt"));bind("json",()=>exportList("json"));
 bind("send",async()=>{const result=await chrome.runtime.sendNativeMessage("com.coursestudio.capture",{type:"import",manifest:await manifest()});if(!result?.ok)throw Error(result?.error||"Host não aceitou a lista. Exporte JSON.");message("Lista enviada. Abra a aba Extensão do Studio e atualize a caixa de entrada.");});
-(async()=>{await refresh();for(const k of ["course","module","origin","moduleSelector"])$(k).value=settings[k]||"";$("auto").checked=settings.auto!==false;render();})();
+(async()=>{await refresh();for(const k of ["course","module","origin","moduleSelector"])$(k).value=settings[k]||"";$("auto").checked=settings.auto!==false;render();})().catch(e=>message(e.message));
+for(const k of ["course","module","origin","moduleSelector","auto"])$(k).addEventListener("change",()=>saveSettings().catch(e=>message(e.message)));
 
 $("ping").onclick=async()=>{
  const status=$("connection");
@@ -51,7 +56,7 @@ $("ping").onclick=async()=>{
  }catch(e){status.textContent="Falha de conexão: "+e.message;}
 };
 chrome.storage.onChanged.addListener((changes,area)=>{
- if(area!=="session"||(!changes.items&&!changes.session))return;
+ if(!((area==="local"&&changes.captureCacheV2)||(area==="session"&&changes.session)))return;
  if(document.activeElement && $("items").contains(document.activeElement))return;
  refresh().then(render).catch(e=>message(e.message));
 });

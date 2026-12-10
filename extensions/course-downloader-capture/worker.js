@@ -1,4 +1,48 @@
 importScripts("network-diagnostics.js");
+const CACHE_KEY="captureCacheV2", MAX_AGE=24*60*60*1000;
+async function loadCache(){
+ const data=await chrome.storage.local.get(CACHE_KEY);
+ if(data[CACHE_KEY]){
+  const c=data[CACHE_KEY];
+  if(Date.now()-c.updatedAt>=MAX_AGE){
+   await chrome.storage.local.remove(CACHE_KEY);
+   // Do not silently restart a previously authorized capture after expiry.
+   const {session}=await chrome.storage.session.get("session");
+   if(session?.active)await chrome.storage.session.set({session:{...session,active:false}});
+   return {items:[],settings:c.settings||{}};
+  }
+  return {items:c.items||[],settings:c.settings||{}};
+ }
+ // Migrate the old browser-session list if it still exists.
+ const {items=[],settings={}}=await chrome.storage.session.get(["items","settings"]);
+ if(items.length||Object.keys(settings).length){
+  await saveCache({items,settings});
+  await chrome.storage.session.remove(["items","settings"]);
+ }
+ return {items,settings};
+}
+async function saveCache(cache){
+ await chrome.storage.local.set({[CACHE_KEY]:{items:cache.items,settings:cache.settings,updatedAt:Date.now()}});
+}
+function makeManifest(cache){
+ const aulas=cache.items.filter(x=>x.selected!==false).map((x,i)=>({ordem:i+1,titulo:x.titulo||"Aula "+(i+1),modulo:x.modulo||null,url:x.url,duracao:x.duracao??null}));
+ if(!aulas.length)throw Error("Selecione pelo menos uma aula antes de exportar.");
+ return {curso:cache.settings.course?.trim()||"Curso",modulo:null,aulas};
+}
+async function downloadManifest(cache,format){
+ const m=makeManifest(cache);
+ const json=format==="json";
+ const text=json?JSON.stringify(m,null,2):m.aulas.map(a=>a.titulo.replace(/[\r\n|]/g," ")+" | "+a.url).join("\n")+"\n";
+ const bytes=new TextEncoder().encode(text);
+ if(bytes.length>1400000)throw Error("Lista muito grande para exportar de uma vez. Selecione menos aulas.");
+ let binary="";
+ for(let i=0;i<bytes.length;i+=8192)binary+=String.fromCharCode(...bytes.subarray(i,i+8192));
+ const name="aulas."+(json?"json":"txt");
+ const id=await chrome.downloads.download({url:"data:"+(json?"application/json":"text/plain")+";charset=utf-8;base64,"+btoa(binary),filename:name,saveAs:true,conflictAction:"uniquify"});
+ if(!Number.isInteger(id))throw Error("O navegador não confirmou o início da exportação.");
+ return {downloadId:id};
+}
+
 let chain = Promise.resolve();
 chrome.webRequest.onCompleted.addListener(details => {
   if (details.tabId < 0) return;
@@ -6,7 +50,8 @@ chrome.webRequest.onCompleted.addListener(details => {
   try { url = new URL(details.url); } catch { return; }
   if (!/^https?:$/.test(url.protocol) || !url.pathname.toLowerCase().endsWith(".m3u8") || url.username || url.password) return;
   chain = chain.catch(()=>{}).then(async () => {
-    const {session,items=[],networkRows=[]} = await chrome.storage.session.get(["session","items","networkRows"]);
+    const cache=await loadCache();const {items}=cache;
+    const {session,networkRows=[]} = await chrome.storage.session.get(["session","networkRows"]);
     if (!session?.active || session.tabId !== details.tabId || !session.origins.includes(url.origin)) return;
     if (details.initiator && !session.origins.includes(details.initiator)) return;
 
@@ -29,24 +74,49 @@ chrome.webRequest.onCompleted.addListener(details => {
     const seconds = Number.isFinite(meta.duration) ? Math.floor(meta.duration) : 0;
     const duration = seconds > 0 ? [Math.floor(seconds/3600),Math.floor(seconds%3600/60),seconds%60].map(v=>String(v).padStart(2,"0")).join(":") : null;
     items.push({ordem:items.length+1,titulo:(meta.title || tab.title || "Aula").slice(0,250),modulo:(session.auto && meta.module ? meta.module : session.module || "").slice(0,150),url:details.url,duracao:duration});
-    await chrome.storage.session.set({items});
+    await saveCache(cache);
   }).catch(() => console.warn("Falha ao registrar playlist autorizada."));
 },{urls:["https://*/*","http://*/*"]});
-chrome.tabs.onRemoved.addListener(async id => {
+chrome.tabs.onRemoved.addListener(id=>{
+ chain=chain.catch(()=>{}).then(async()=>{
   const {session}=await chrome.storage.session.get("session");
-  if(session?.tabId===id) await chrome.storage.session.set({session:{...session,active:false}});
+  if(session?.tabId===id)await chrome.storage.session.set({session:{...session,active:false}});
+ });
 });
 chrome.runtime.onMessage.addListener((msg,sender,reply)=>{
- if(sender.id!==chrome.runtime.id || !msg || !["edit","move","remove","clear","session"].includes(msg.action)) return;
+ if(sender.id!==chrome.runtime.id||sender.tab||!msg||!["get","settings","edit","move","remove","clear","session","export","manifest"].includes(msg.action))return;
  chain=chain.catch(()=>{}).then(async()=>{
-  const {items=[],session}=await chrome.storage.session.get(["items","session"]);
-  if(msg.action==="session"){await chrome.storage.session.set(msg.value?.active?{session:msg.value,networkRows:[]}:{session:msg.value});return;}
-  if(msg.action==="clear"){await chrome.storage.session.set({items:[],networkRows:[]});return;}
-  const index=items.findIndex(x=>x.url===msg.url);if(index<0)return;
-  if(msg.action==="edit"&&["titulo","modulo","selected"].includes(msg.key))items[index][msg.key]=msg.value;
+  const cache=await loadCache();const {items}=cache;
+  const {session}=await chrome.storage.session.get("session");
+  if(msg.action==="get")return {items,settings:cache.settings,session:session||null};
+  if(msg.action==="settings"){
+   const v=msg.value||{};
+   cache.settings={course:String(v.course||"").slice(0,250),module:String(v.module||"").slice(0,150),auto:v.auto!==false,moduleSelector:String(v.moduleSelector||"").slice(0,500),origin:String(v.origin||"").slice(0,4000)};
+   await saveCache(cache);return {};
+  }
+  if(msg.action==="session"){
+   const value=msg.value;
+   if(value?.active){
+    if(!Number.isInteger(value.tabId)||!Array.isArray(value.origins)||!value.origins.includes(value.pageOrigin))throw Error("Sessão inválida.");
+    await chrome.storage.session.set({session:value,networkRows:[]});
+   }else await chrome.storage.session.set({session:value});
+   return {};
+  }
+  if(msg.action==="clear"){cache.items=[];await saveCache(cache);await chrome.storage.session.set({networkRows:[]});return {};}
+  if(msg.action==="export"){
+   if(!["json","txt"].includes(msg.format))throw Error("Formato inválido.");
+   return await downloadManifest(cache,msg.format);
+  }
+  if(msg.action==="manifest")return {manifest:makeManifest(cache)};
+  const index=items.findIndex(x=>x.url===msg.url);if(index<0)throw Error("Aula não encontrada. Atualize a lista.");
+  if(msg.action==="edit"){
+   if(msg.key==="selected")items[index].selected=msg.value===true;
+   else if(["titulo","modulo"].includes(msg.key))items[index][msg.key]=String(msg.value||"").slice(0,msg.key==="titulo"?250:150);
+  }
   if(msg.action==="remove")items.splice(index,1);
   if(msg.action==="move"&&[1,-1].includes(msg.delta)&&items[index+msg.delta]) [items[index],items[index+msg.delta]]=[items[index+msg.delta],items[index]];
-  await chrome.storage.session.set({items});
- }).then(()=>reply({ok:true}),()=>reply({ok:false}));
+  items.forEach((x,i)=>x.ordem=i+1);
+  await saveCache(cache);return {};
+ }).then(result=>reply({ok:true,...result}),error=>reply({ok:false,error:error?.message||"Falha na operação."}));
  return true;
 });
