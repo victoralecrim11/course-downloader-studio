@@ -128,7 +128,7 @@ public partial class YouTubePanel : UserControl
     private readonly ComboBox Audience=new(){ItemsSource=new[]{"Selecione público infantil","Sim","Não"},SelectedIndex=0};
     private readonly TextBox PlaylistName=new(){Watermark="Nome da nova playlist"};
     private readonly TextBox ExistingVideoId=new(){Watermark="ID de vídeo já enviado",Width=165};
-    private readonly StackPanel PlaylistPicker=new(){Orientation=Orientation.Horizontal,Spacing=5};
+    private readonly WrapPanel PlaylistPicker=new(){Orientation=Orientation.Horizontal};
     private readonly TextBlock PlaylistNotice=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBlock Channel=new(){Text="Nenhuma conta conectada"};
     private readonly TextBlock Counters=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
@@ -199,7 +199,9 @@ public partial class YouTubePanel : UserControl
         ToolbarHost=toolbarHost;
         var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto")};
         SettingsExpander=new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
-        grid.Children.Add(SettingsExpander);Grid.SetRow(toolbarHost,1);grid.Children.Add(toolbarHost);
+        var scroll=new ScrollViewer{Content=SettingsExpander,MaxHeight=300,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        grid.SizeChanged+=(_,e)=>scroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.37,90,330);
+        grid.Children.Add(scroll);Grid.SetRow(toolbarHost,1);grid.Children.Add(toolbarHost);
         var queueArea=new Grid{Children={Queue,EmptyQueue},Margin=new Thickness(0,6,0,6)};
         Grid.SetRow(queueArea,2);grid.Children.Add(queueArea);Grid.SetRow(bottom,3);grid.Children.Add(bottom);Content=grid;
         rows.CollectionChanged+=(_,_)=>EmptyQueue.IsVisible=rows.Count==0;

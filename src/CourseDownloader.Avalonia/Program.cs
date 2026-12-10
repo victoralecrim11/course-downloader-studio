@@ -7,6 +7,7 @@ using Avalonia.Media;
 using Avalonia.Markup.Xaml.Styling;
 using Avalonia.Controls;
 using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
 
 namespace CourseDownloader.AvaloniaDesktop;
 internal static class Program
@@ -48,6 +49,22 @@ public sealed class StudioApp : Application
             ListLow=Color.Parse("#E2E8F0"),ListMedium=Color.Parse("#CBD5E1")
         };
         Styles.Add(theme);
+        Resources.ThemeDictionaries[ThemeVariant.Dark]=new ResourceDictionary
+        {
+            ["StudioBackground"]=new SolidColorBrush(Color.Parse("#111827")),
+            ["StudioSurface"]=new SolidColorBrush(Color.Parse("#1E293B")),
+            ["StudioForeground"]=new SolidColorBrush(Color.Parse("#F1F5F9")),
+            ["StudioBorder"]=new SolidColorBrush(Color.Parse("#334155"))
+        };
+        Resources.ThemeDictionaries[ThemeVariant.Light]=new ResourceDictionary
+        {
+            ["StudioBackground"]=new SolidColorBrush(Color.Parse("#F8FAFC")),
+            ["StudioSurface"]=new SolidColorBrush(Colors.White),
+            ["StudioForeground"]=new SolidColorBrush(Color.Parse("#172033")),
+            ["StudioBorder"]=new SolidColorBrush(Color.Parse("#CBD5E1"))
+        };
+        Styles.Add(new Style(s=>s.OfType<Window>()){Setters={new Setter(Window.BackgroundProperty,new DynamicResourceExtension("StudioBackground")),new Setter(Window.ForegroundProperty,new DynamicResourceExtension("StudioForeground"))}});
+        Styles.Add(new Style(s=>s.OfType<DataGrid>()){Setters={new Setter(DataGrid.BackgroundProperty,new DynamicResourceExtension("StudioSurface")),new Setter(DataGrid.BorderBrushProperty,new DynamicResourceExtension("StudioBorder")),new Setter(DataGrid.BorderThicknessProperty,new Thickness(1))}});
         Styles.Add(new StyleInclude(new Uri("avares://CourseDownloaderStudio.Avalonia/"))
         {Source=new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml")});
         Styles.Add(new Style(s=>s.OfType<Expander>()) {Setters={new Setter(Expander.HorizontalAlignmentProperty,HorizontalAlignment.Stretch),new Setter(Expander.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch)}});

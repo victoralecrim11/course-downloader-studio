@@ -17,12 +17,26 @@ internal sealed class LessonRow(Lesson lesson, string? path = null) : INotifyPro
     public string? LocalPath { get; set; } = path;
     public string State { get; private set; } = path == null ? "Aguardando" : "Local";
     public double Percent { get; private set; } = path == null ? 0 : 100;
+    public int Order => Lesson.Ordem;
+    public string Title => Lesson.Titulo;
+    public string Module => Lesson.Modulo ?? "";
+    public string Url => Lesson.Url;
+    public string PercentText => $"{Percent:0}%";
+    public string Speed { get; private set; } = "—";
+    public string Remaining { get; private set; } = "—";
     public string Display => $"{Lesson.Ordem:D3}  ·  {Lesson.Titulo}" +
         (string.IsNullOrWhiteSpace(Lesson.Modulo) ? "" : $"  |  {Lesson.Modulo}") + $"  —  {State}";
     public void Edit(Lesson value) { Lesson = value; Notify(); }
     public void Update(string state, double? percent = null)
     {
-        State = state; if (percent.HasValue) Percent = Math.Clamp(percent.Value, 0, 100); Notify();
+        State = state; if (percent.HasValue) Percent = Math.Clamp(percent.Value, 0, 100);
+        if(state!="Baixando"){Speed="—";Remaining="—";}Notify();
+    }
+    public void Telemetry(DownloadTelemetry p)
+    {
+        Speed=p.BytesPerSecond is double b?$"{b/1048576:0.00} MiB/s":"—";
+        Remaining=p.Eta is TimeSpan t?t.ToString(@"hh\:mm\:ss"):"—";
+        Update("Baixando",p.Percent);
     }
     public event PropertyChangedEventHandler? PropertyChanged;
     private void Notify() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(null));
@@ -47,7 +61,21 @@ public sealed class StudioWindow : Window
     private readonly TextBlock status = new() { Text = "Importe uma lista autorizada ou carregue seus MP4 locais.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly TextBlock counters = new();
     private readonly ProgressBar totalProgress = new() { Minimum = 0, Maximum = 100, Height = 8 };
-    private readonly ListBox list = new();
+    private readonly DataGrid list = new()
+    {
+        AutoGenerateColumns=false,IsReadOnly=true,SelectionMode=DataGridSelectionMode.Extended,
+        CanUserSortColumns=false,CanUserResizeColumns=true,CanUserReorderColumns=false,
+        RowHeight=34,HeadersVisibility=DataGridHeadersVisibility.Column,
+        GridLinesVisibility=DataGridGridLinesVisibility.Horizontal,
+        HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch
+    };
+    private readonly TextBlock emptyLibrary=new(){Text="Nenhuma aula na biblioteca. Importe uma lista ou carregue vídeos da pasta.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
+    private Grid? libraryGrid;
+    private ScrollViewer? settingsScroll;
+    private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
+    private DataGridColumn? urlColumn;
+    private readonly CheckBox showUrl=new(){Content="Mostrar URL M3U8",IsChecked=false};
+    private readonly CheckBox showTelemetry=new(){Content="Mostrar velocidade e restante",IsChecked=true};
     private readonly DownloadHistory history=new();
     private readonly Dictionary<LessonRow,DownloadJobGate> gates=new();
     private readonly Button pause=new(){Content="Pausar aula",IsEnabled=false};
@@ -72,18 +100,13 @@ public sealed class StudioWindow : Window
         Width = 1280; Height = 850; MinWidth = 760; MinHeight = 560;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         root.Text = Path.Combine(home, "Videos");
-        list.ItemsSource = rows;list.SelectionMode=SelectionMode.Multiple;
-        list.ItemTemplate = new FuncDataTemplate<LessonRow>((_, _) =>
-        {
-            var text = new TextBlock { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-            text.Bind(TextBlock.TextProperty, new Binding(nameof(LessonRow.Display)));
-            var bar = new ProgressBar { Minimum = 0, Maximum = 100, Height = 6 };
-            bar.Bind(ProgressBar.ValueProperty, new Binding(nameof(LessonRow.Percent)));
-            return new StackPanel { Spacing = 4, Children = { text, bar } };
-        });
+        list.ItemsSource = rows;
+        BuildLibraryColumns();
+        rows.CollectionChanged+=(_,_)=>emptyLibrary.IsVisible=rows.Count==0;
         list.SelectionChanged += (_, _) =>
         {
             if (list.SelectedItem is LessonRow row) { editTitle.Text = row.Lesson.Titulo; editModule.Text = row.Lesson.Modulo; }
+            Refresh();
         };
         cancel.Click += (_, _) => operation?.Cancel();
         pause.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Pause();row.Update("Pausado");Refresh();}};
@@ -92,49 +115,112 @@ public sealed class StudioWindow : Window
         youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
         youtube.Course=CourseName;youtube.Ffmpeg=()=>ffmpeg.Text;
         if(!Program.VerifyUi)Opened+=(_,_)=>youtube.InitializePersistence();
+        var folderRow=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
+        folderRow.Children.Add(Labeled("Pasta de destino",root));
+        var browse=ActionButton("Procurar...",PickFolder);browse.VerticalAlignment=VerticalAlignment.Bottom;
+        Grid.SetColumn(browse,1);folderRow.Children.Add(browse);
+        var motorOptions=new StackPanel{Spacing=6,Children={
+            Pair(Labeled("Motor N_m3u8DL-RE",downloader),Labeled("FFmpeg",ffmpeg)),
+            ActionButton("Verificar motores",()=>RunSync(CheckMotors)),motorStatus
+        }};
         var config = new StackPanel { Spacing = 6, Children = {
-            Pair(course,module), Pair(root, ActionButton("Procurar pasta", PickFolder)),
-            direct, Pair(Labeled("Motor N_m3u8DL-RE",downloader),Labeled("FFmpeg",ffmpeg)),
-            ActionButton("Verificar motores",()=>RunSync(CheckMotors)),motorStatus,
-            Pair(Labeled("Downloads simultâneos",concurrency),Labeled("Saída",compilation))
+            Pair(Labeled("Nome do curso",course),Labeled("Módulo padrão (opcional)",module)),
+            folderRow,direct,
+            Pair(Labeled("Downloads simultâneos",concurrency),Labeled("Formato de saída",compilation)),
+            Section("Motores e opções avançadas",motorOptions,false)
         }};
+        courseSettings=Section("Configurações do curso e download",config,true);
+        pasteSettings=Section("Colar links e títulos",new StackPanel{Spacing=6,Children={paste,ActionButton("Importar texto",()=>RunSync(ImportPaste))}},false);
+        editSettings=Section("Editar aula selecionada",new StackPanel{Spacing=6,Children={Pair(Labeled("Título",editTitle),Labeled("Módulo",editModule)),ActionButton("Aplicar edição",()=>RunSync(EditLesson))}},false);
+        batchSettings=Section("Edição em lote e módulos",new StackPanel{Spacing=6,Children={
+            Pair(Labeled("Um título por linha",batchTitles),new StackPanel{Spacing=5,Children={selectedOnly,renameLocal,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles))}}),
+            Pair(Labeled("Prefixo do módulo",groupPrefix),Labeled("Número inicial",groupStart)),
+            Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))
+        }},false);
+        settingsScroll=new ScrollViewer{MaxHeight=260,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+            Content=new StackPanel{Spacing=5,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
+        var focus=new Button{Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
+        focus.Click+=(_,_)=>{settingsScroll.IsVisible=!settingsScroll.IsVisible;focus.Content=settingsScroll.IsVisible?"Expandir tabela":"Mostrar configurações";};
         var tools = new WrapPanel { Children = {
-            ActionButton("Importar TXT / CSV / JSON", ImportFile), ActionButton("Carregar MP4 da pasta", () => RunSync(LoadLocal)),
-            ActionButton("Importar texto", () => RunSync(ImportPaste)), ActionButton("Editar aula selecionada", () => RunSync(EditLesson)),
-            ActionButton("Exportar JSON", ExportFile)
-        }};
-        var top = new StackPanel { Spacing = 6, Children = {
-            new Expander { Header = "Configurações do curso e motores", IsExpanded = true, Content = config },
-            tools, new Expander { Header = "Colar links e títulos", Content = paste },
-            Pair(editTitle,editModule), new Expander{Header="Edição em lote",Content=new StackPanel{Spacing=5,Children={batchTitles,selectedOnly,renameLocal,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles)),Pair(groupPrefix,Labeled("Número inicial",groupStart)),Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))}}}
+            ActionButton("Importar TXT / CSV / JSON", ImportFile),
+            ActionButton("Colar links e títulos",()=>RunSync(()=>OpenSection(pasteSettings))),
+            ActionButton("Carregar MP4 da pasta", () => RunSync(LoadLocal)),
+            ActionButton("Editar aula",()=>RunSync(()=>OpenSection(editSettings))),
+            ActionButton("Edição em lote",()=>RunSync(()=>OpenSection(batchSettings))),
+            ActionButton("Exportar JSON", ExportFile),
+            ActionButton("Selecionar todas",()=>RunSync(()=>{list.SelectedItems.Clear();foreach(var r in rows)list.SelectedItems.Add(r);Refresh();})),
+            focus,showUrl,showTelemetry
         }};
         var bottom = new StackPanel { Spacing = 5, Children = {
             authorized,totalProgress,counters,status,
-            new WrapPanel { Children = { ActionButton("Baixar", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),pause,resume,cancel } }
+            new WrapPanel { Children = { ActionButton("Baixar / tentar novamente", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),pause,resume,cancel } }
         }};
         locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,batchTitles,groupPrefix,groupStart,groupSize,renameLocal,selectedOnly]);
-        var library = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto"), Margin = new Thickness(14) };
-        library.Children.Add(top); Grid.SetRow(list,1); library.Children.Add(list);
-        Grid.SetRow(bottom,2); library.Children.Add(bottom);
+        var library = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(14) };
+        libraryGrid=library;
+        library.Children.Add(settingsScroll);Grid.SetRow(tools,1);library.Children.Add(tools);
+        var tableArea=new Grid{Margin=new Thickness(0,6,0,6),Children={list,emptyLibrary}};
+        Grid.SetRow(tableArea,2);library.Children.Add(tableArea);
+        Grid.SetRow(bottom,3);library.Children.Add(bottom);
+        library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.34,76,300);
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
-            new TabItem { Header = "Extensão", Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, Children = {
+            new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
                 new TextBlock { Text = "Caixa de entrada protegida da extensão. Registre o host para seu navegador e desbloqueie o Secret Service.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 ActionButton("Atualizar caixa de entrada",()=>RunSync(RefreshInbox)),inbox,inboxStatus,
                 ActionButton("Importar mensagem selecionada",()=>RunSync(ImportInbox)),ActionButton("Importar TXT/JSON manualmente", ImportFile)
-            }}},
+            }}}},
             new TabItem { Header = "YouTube Studio", Content = youtube }
         }};
         mainTabs=tabs;
-        var header = new DockPanel { Margin = new Thickness(14), LastChildFill = true };
+        var header = new DockPanel { Margin = new Thickness(14,10), LastChildFill = true };
         var theme = new Button { Content = "Alternar tema" };
         theme.Click += (_, _) => { if (Application.Current is { } app) {app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; if(!Program.VerifyUi)SaveTheme(app.RequestedThemeVariant);} };
         DockPanel.SetDock(theme,Dock.Right); header.Children.Add(theme);
-        header.Children.Add(new TextBlock { Text = "COURSE DOWNLOADER STUDIO  ·  Prévia multiplataforma", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "COURSE DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)+" • Prévia 3",FontSize=12}}});
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
         if(!Program.VerifyUi)CheckMotors();
         if(!Program.VerifyUi&&OperatingSystem.IsLinux())try{var f=Path.Combine(LinuxSecrets.StateDirectory,"theme.txt");if(File.Exists(f)&&Application.Current is { } app)app.RequestedThemeVariant=File.ReadAllText(f)=="light"?ThemeVariant.Light:ThemeVariant.Dark;}catch{}
+    }
+    private static Expander Section(string title,Control content,bool expanded)=>new()
+    {
+        Header=title,Content=content,IsExpanded=expanded,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch
+    };
+    private void OpenSection(Expander? section)
+    {
+        if(section==null||settingsScroll==null)return;
+        settingsScroll.IsVisible=true;
+        foreach(var item in new[]{courseSettings,pasteSettings,editSettings,batchSettings})
+            if(item!=null)item.IsExpanded=item==section;
+        section.BringIntoView();
+    }
+    private void BuildLibraryColumns()
+    {
+        DataGridTextColumn Text(string header,string property,double width,bool star=false)
+        {
+            var col=new DataGridTextColumn{Header=header,Binding=new Binding(property){Mode=BindingMode.OneWay},
+                Width=new DataGridLength(width,star?DataGridLengthUnitType.Star:DataGridLengthUnitType.Pixel),
+                MinWidth=star?110:48,IsReadOnly=true};
+            list.Columns.Add(col);return col;
+        }
+        Text("Ordem",nameof(LessonRow.Order),64);
+        Text("Nome da aula",nameof(LessonRow.Title),3,true);
+        Text("Módulo da aula",nameof(LessonRow.Module),1.3,true);
+        urlColumn=Text("URL M3U8",nameof(LessonRow.Url),2,true);urlColumn.IsVisible=false;
+        Text("Situação",nameof(LessonRow.State),126);
+        list.Columns.Add(new DataGridTemplateColumn{Header="Progresso",Width=new DataGridLength(120),IsReadOnly=true,
+            CellTemplate=new FuncDataTemplate<LessonRow>((_,_)=>{
+                var bar=new ProgressBar{Minimum=0,Maximum=100,Height=16,VerticalAlignment=VerticalAlignment.Center};
+                bar.Bind(ProgressBar.ValueProperty,new Binding(nameof(LessonRow.Percent)){Mode=BindingMode.OneWay});
+                var label=new TextBlock{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+                label.Bind(TextBlock.TextProperty,new Binding(nameof(LessonRow.PercentText)){Mode=BindingMode.OneWay});
+                return new Grid{Margin=new Thickness(6,0),Children={bar,label}};
+            })});
+        var speed=Text("Velocidade",nameof(LessonRow.Speed),100);
+        var eta=Text("Restante",nameof(LessonRow.Remaining),90);
+        showUrl.IsCheckedChanged+=(_,_)=>urlColumn.IsVisible=showUrl.IsChecked==true;
+        showTelemetry.IsCheckedChanged+=(_,_)=>speed.IsVisible=eta.IsVisible=showTelemetry.IsChecked==true;
     }
     private void CheckMotors()
     {
@@ -155,7 +241,7 @@ public sealed class StudioWindow : Window
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
         a.Margin = new Thickness(0,0,6,0); Grid.SetColumn(b,1); g.Children.Add(a); g.Children.Add(b); return g;
     }
-    private static StackPanel Labeled(string label, Control c) => new() { Children = { new TextBlock { Text = label }, c } };
+    private static StackPanel Labeled(string label, Control c) { c.HorizontalAlignment=HorizontalAlignment.Stretch;return new(){Spacing=3,Children={new TextBlock{Text=label,FontWeight=Avalonia.Media.FontWeight.SemiBold},c}}; }
     private Button ActionButton(string label, Func<Task> action)
     {
         var b = new Button { Content = label, Margin = new Thickness(0,0,6,4) };
@@ -171,7 +257,7 @@ public sealed class StudioWindow : Window
     private static Task RunSync(Action action) { action(); return Task.CompletedTask; }
     private void Refresh()
     {
-        counters.Text = $"Aulas: {rows.Count} | Concluídas/locais: {rows.Count(r => r.Percent == 100)} | Falhas: {rows.Count(r => r.State == "Falhou")}";
+        counters.Text = $"Aulas: {rows.Count} | Selecionadas: {list.SelectedItems.Count} | Ativas: {rows.Count(r=>r.State=="Baixando")} | Concluídas/locais: {rows.Count(r => r.Percent == 100)} | Falhas: {rows.Count(r => r.State == "Falhou")} | Pausadas: {rows.Count(r=>r.State=="Pausado")}";
         totalProgress.Value = rows.Count == 0 ? 0 : rows.Average(r => r.Percent);
     }
     private string Root() => ExistingVideos.NormalizeRoot(root.Text ?? "");
@@ -304,9 +390,7 @@ public sealed class StudioWindow : Window
                             row.LocalPath=null;row.Update("Baixando",0);Refresh();
                             var progress=new Progress<DownloadTelemetry>(p=>{
                                 if(!row.State.StartsWith("Baixando",StringComparison.Ordinal))return;
-                                var speed=p.BytesPerSecond is double b?$" · {b/1048576:0.00} MiB/s":"";
-                                var eta=p.Eta is TimeSpan t?" · restante "+t.ToString(@"hh\:mm\:ss"):"";
-                                row.Update("Baixando"+speed+eta,p.Percent);Refresh();
+                                row.Telemetry(p);Refresh();
                             });
                             var folder=manifest.Destination(destination,row.Lesson,isDirect);
                             var result=await engine.DownloadAsync(row.Lesson,folder,attempt,progress);
@@ -349,8 +433,11 @@ public sealed class StudioWindow : Window
     internal void VerifyUi()
     {
         ToolPaths.Verify();
+        if(list.Columns.Count!=8||urlColumn?.IsVisible!=false||batchSettings?.IsExpanded!=false||courseSettings?.HorizontalContentAlignment!=HorizontalAlignment.Stretch)throw new InvalidOperationException("Library layout regression.");
         SetManifest(CourseManifest.FromText("Aula A | https://example.com/a.m3u8\nAula B | https://example.com/b.m3u8","Synthetic"));
-        if(rows.Count!=2||Snapshot().Aulas[1].Ordem!=2)throw new InvalidOperationException("Importação da interface falhou.");
+        if(emptyLibrary.IsVisible||rows.Count!=2||Snapshot().Aulas[1].Ordem!=2)throw new InvalidOperationException("Importação da interface falhou.");
+        showUrl.IsChecked=true;if(urlColumn?.IsVisible!=true)throw new InvalidOperationException("URL toggle failed.");showUrl.IsChecked=false;
+        list.SelectedItems.Add(rows[0]);list.SelectedItems.Add(rows[1]);if(list.SelectedItems.Count!=2)throw new InvalidOperationException("Library selection failed.");
         rows[0].Update("Concluído",100);Refresh();
         if(totalProgress.Value!=50)throw new InvalidOperationException("Progresso geral incorreto.");
         if(Application.Current is { } app)app.RequestedThemeVariant=ThemeVariant.Light;
