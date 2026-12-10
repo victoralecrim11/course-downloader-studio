@@ -57,3 +57,17 @@ test("missing course has fallback and download rejection is reported without los
  f.chrome.downloads.download=async()=>{throw Error("Download recusado pelo navegador");};
  const result=await f.send("export",{format:"json"});assert.equal(result.ok,false);assert.match(result.error,/recusado/);assert.equal(f.local[KEY].items.length,1);
 });
+
+test("unrelated tab traffic does not touch expired cache or pause the authorized session",async()=>{
+ const f=fixture({[KEY]:{updatedAt:Date.now()-25*3600000,items:[{url:first}],settings:{course:"Curso"}}});
+ await f.emit(first,18);
+ assert.equal(f.local[KEY].items.length,1);assert.equal(f.session.session.active,true);
+ await f.emit(first);
+ assert.equal(f.local[KEY].items.length,0);assert.equal(f.session.session.active,false);
+});
+test("same tab remains active when page reloads at same origin",async()=>{
+ const f=fixture();await f.emit(first);
+ f.chrome.tabs.get=async()=>({url:"https://example.test/reloaded",title:"Aula recarregada"});
+ await f.emit(second);
+ assert.equal(f.local[KEY].items.length,2);assert.equal(f.session.session.active,true);
+});

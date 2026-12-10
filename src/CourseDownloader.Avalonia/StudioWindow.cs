@@ -221,7 +221,7 @@ public sealed class StudioWindow : Window
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
-                new TextBlock { Text = "Course Downloader Capture 0.1.4: instale/atualize extensions/course-downloader-capture no navegador e aceite a permissão de downloads. TXT/JSON manual não exige host. Para envio direto, execute register-native-host-linux.sh com navegador, ID e caminho absoluto do Studio; desbloqueie o Secret Service. Consulte docs/BROWSER-EXTENSION.md.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+                new TextBlock { Text = "Course Downloader Capture 0.1.5: instale/atualize extensions/course-downloader-capture no navegador e aceite a permissão de downloads. TXT/JSON manual não exige host. Para envio direto, execute register-native-host-linux.sh com navegador, ID e caminho absoluto do Studio; desbloqueie o Secret Service. Consulte docs/BROWSER-EXTENSION.md.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
                 ActionButton("Atualizar caixa de entrada",()=>RunSync(RefreshInbox)),inbox,inboxStatus,
                 ActionButton("Importar mensagem selecionada",()=>RunSync(ImportInbox)),ActionButton("Importar TXT/JSON manualmente", ImportFile)
             }}}},

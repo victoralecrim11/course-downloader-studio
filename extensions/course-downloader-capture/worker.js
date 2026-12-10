@@ -50,13 +50,15 @@ chrome.webRequest.onCompleted.addListener(details => {
   try { url = new URL(details.url); } catch { return; }
   if (!/^https?:$/.test(url.protocol) || !url.pathname.toLowerCase().endsWith(".m3u8") || url.username || url.password) return;
   chain = chain.catch(()=>{}).then(async () => {
-    const cache=await loadCache();const {items}=cache;
     const {session,networkRows=[]} = await chrome.storage.session.get(["session","networkRows"]);
     if (!session?.active || session.tabId !== details.tabId || !session.origins.includes(url.origin)) return;
     if (details.initiator && !session.origins.includes(details.initiator)) return;
 
     const tab = await chrome.tabs.get(details.tabId).catch(()=>null);
     if (!tab?.url || new URL(tab.url).origin !== session.pageOrigin) return;
+    const cache=await loadCache();const {items}=cache;
+    const current=await chrome.storage.session.get("session");
+    if(!current.session?.active)return;
     const outcome = details.statusCode >= 400 ? "HTTP " + details.statusCode :
       items.some(x => x.url === details.url) ? "Duplicada" : items.length >= 500 ? "Limite atingido" : "Observada";
     const nextRows = summarizeObservedRequest(networkRows,details,session,url.origin,outcome);

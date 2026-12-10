@@ -18,7 +18,18 @@ function render(){
   const b=document.createElement("button");b.textContent="Remover";b.onclick=()=>remove(x.url);a.append(b);root.append(a);
  });
  $("scope").textContent=session?.active ? "Origens permitidas nesta sessão: "+session.origins.join(", ") : "";
- message((session?.active?"Monitoramento ativo":"Monitoramento pausado")+" · "+items.length+" playlists salvas. Revise possíveis variantes do mesmo vídeo.");
+ $("captureState").textContent=(session?.active?"Monitoramento ativo":"Monitoramento pausado — clique em Iniciar nesta aba")+" · "+items.length+" playlists salvas.";
+ updatePermissionStatus().catch(()=>{$("permissionState").textContent="Não foi possível verificar as permissões.";});
+}
+async function updatePermissionStatus(){
+ const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+ const origin=httpOrigin(tab?.url);
+ if(!origin){$("permissionState").textContent="Abra uma página HTTP(S).";return;}
+ const activeHere=session?.active&&session.tabId===tab.id&&session.pageOrigin===origin;
+ const requested=[origin,...$("origin").value.split(/[;,\s]+/).filter(Boolean).map(httpOrigin).filter(Boolean)];
+ const checks=await Promise.all([...new Set(requested)].map(async o=>({origin:o,granted:await chrome.permissions.contains({origins:[o+"/*"]})})));
+ const pending=checks.filter(x=>!x.granted).map(x=>x.origin);
+ $("permissionState").textContent=(activeHere?"Sessão ativa nesta aba. ":"Nenhuma sessão ativa nesta aba. ")+(pending.length?"Permissões pendentes: "+pending.join(", "):"Origens informadas com permissão.")+($("origin").value.trim()?"":" Nenhuma origem adicional selecionada.");
 }
 async function request(action,fields={}){const result=await chrome.runtime.sendMessage({action,...fields});if(!result?.ok)throw Error(result?.error||"Não foi possível alterar a lista.");return result;}
 async function mutate(action,fields={}){await request(action,fields);await refresh();}
@@ -27,15 +38,15 @@ async function move(url,delta){try{await mutate("move",{url,delta});render();}ca
 async function remove(url){try{await mutate("remove",{url});render();}catch(e){message(e.message);}}
 async function start(){
  if(!$("authorized").checked)throw Error("Confirme a autorização.");
- const [tab]=await chrome.tabs.query({active:true,currentWindow:true});const page=new URL(tab.url);
+ const [tab]=await chrome.tabs.query({active:true,currentWindow:true});if(!tab?.url)throw Error("Abra uma página HTTP(S).");const page=new URL(tab.url);
  if(!/^https?:$/.test(page.protocol))throw Error("Abra uma página HTTP(S).");
  const origins=[page.origin];for(const raw of $("origin").value.split(/[;,\s]+/).filter(Boolean)){const extra=new URL(raw);if(!/^https?:$/.test(extra.protocol)||extra.username||extra.password)throw Error("Origem inválida.");origins.push(extra.origin);}
  const granted=await chrome.permissions.request({origins:[...new Set(origins)].map(o=>o+"/*")});if(!granted)throw Error("Permissão não concedida.");
- await saveSettings();await mutate("session",{value:{active:true,tabId:tab.id,pageOrigin:page.origin,origins,module:settings.module,auto:settings.auto,moduleSelector:settings.moduleSelector}});await refresh();render();
+ await saveSettings();await mutate("session",{value:{active:true,tabId:tab.id,pageOrigin:page.origin,origins:[...new Set(origins)],module:settings.module,auto:settings.auto,moduleSelector:settings.moduleSelector}});render();message("Monitoramento iniciado nesta aba para as origens confirmadas.");
 }
 async function stop(){await refresh();if(session)await mutate("session",{value:{...session,active:false}});await refresh();render();}
 async function manifest(){await saveSettings();return (await request("manifest")).manifest;}
-function bind(id,fn){$(id).onclick=()=>Promise.resolve().then(fn).catch(e=>message(e.message));}
+function bind(id,fn){$(id).onclick=()=>{try{Promise.resolve(fn()).catch(e=>message(e.message));}catch(e){message(e.message);}};}
 bind("start",start);bind("stop",stop);bind("clear",async()=>{if(confirm("Limpar os registros salvos?")){await mutate("clear");render();}});
 async function exportList(format){
  await saveSettings();
@@ -45,7 +56,7 @@ async function exportList(format){
 bind("txt",()=>exportList("txt"));bind("json",()=>exportList("json"));
 bind("send",async()=>{const result=await chrome.runtime.sendNativeMessage("com.coursestudio.capture",{type:"import",manifest:await manifest()});if(!result?.ok)throw Error(result?.error||"Host não aceitou a lista. Exporte JSON.");message("Lista enviada. Abra a aba Extensão do Studio e atualize a caixa de entrada.");});
 (async()=>{await refresh();for(const k of ["course","module","origin","moduleSelector"])$(k).value=settings[k]||"";$("auto").checked=settings.auto!==false;render();})().catch(e=>message(e.message));
-for(const k of ["course","module","origin","moduleSelector","auto"])$(k).addEventListener("change",()=>saveSettings().catch(e=>message(e.message)));
+for(const k of ["course","module","origin","moduleSelector","auto"])$(k).addEventListener("change",()=>saveSettings().then(updatePermissionStatus).catch(e=>message(e.message)));
 
 $("ping").onclick=async()=>{
  const status=$("connection");
@@ -86,7 +97,7 @@ bind("inspect",async()=>{
   const box=document.createElement("label"),check=document.createElement("input");check.type="checkbox";
   check.checked=existing.has(origin);
   box.append(check,document.createTextNode(" "+origin+" ("+[...kinds].join(", ")+")"));
-  check.onchange=()=>{if(check.checked)existing.add(origin);else existing.delete(origin);$("origin").value=[...existing].join("; ");};
+  check.onchange=()=>{if(check.checked)existing.add(origin);else existing.delete(origin);$("origin").value=[...existing].join("; ");saveSettings().then(updatePermissionStatus).catch(e=>message(e.message));message("Origem selecionada. Clique Iniciar nesta aba para confirmar as permissões e atualizar a sessão.");};
   root.append(box);
  }
  if(![...found.keys()].some(o=>o!==page.origin)){
@@ -102,8 +113,8 @@ async function renderNetwork(){
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
  const root=$("networkRows");root.replaceChildren();
  diagnosticLine(root,"Rede observável — apenas origens e contagens");
- if(!activeSession||activeSession.tabId!==tab?.id||httpOrigin(tab.url)!==activeSession.pageOrigin){
-  diagnosticLine(root,"Nenhuma sessão de monitoramento nesta aba.");return;
+ if(!activeSession?.active||activeSession.tabId!==tab?.id||httpOrigin(tab.url)!==activeSession.pageOrigin){
+  diagnosticLine(root,"Nenhuma sessão ativa nesta aba. A inspeção de origens não inicia o monitoramento.");return;
  }
  if(!networkRows.length)diagnosticLine(root,"Nenhum evento M3U8 observável registrado nesta sessão.");
  for(const row of networkRows){
