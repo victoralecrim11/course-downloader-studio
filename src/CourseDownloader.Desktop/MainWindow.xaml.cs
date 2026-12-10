@@ -942,7 +942,7 @@ public partial class MainWindow : Window
     {
         if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;}
         if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
-        if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; return; }
+        if (cancellation != null) { e.Cancel = true; if(pendingInstall==null)cancellation.Cancel(); Summary.Text = "Finalize a operação antes de fechar."; return; }
         if(!PublicationPanel.SaveForClose()){e.Cancel=true;return;}
         if(pendingInstall!=null)
         {
