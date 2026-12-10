@@ -11,6 +11,12 @@ public static class ReleaseUpdater
 {
     public const string Repository="victoralecrim11/course-downloader-studio";
     public const string ReleasesPage="https://github.com/"+Repository+"/releases";
+    public const string RenamedRepository="victoralecrim11/video-downloader-studio";
+    public const string RenamedReleasesPage="https://github.com/"+RenamedRepository+"/releases";
+    // The GitHub repository ID survives a rename and cannot be reassigned to a new repository.
+    internal const string ReleaseApi="https://api.github.com/repositories/1489882924/releases/latest";
+    private static bool TrustedDownloadUrl(string? url,string tag,string assetName)=>
+        url==ReleasesPage+"/download/"+tag+"/"+assetName||url==RenamedReleasesPage+"/download/"+tag+"/"+assetName;
     private const long MaxBytes=1024L*1024*1024;
     public static string? CurrentAsset()
     {
@@ -44,22 +50,22 @@ public static class ReleaseUpdater
         {
             if(asset.GetProperty("name").GetString()!=assetName)continue;
             if(asset.GetProperty("state").GetString()!="uploaded")throw new IOException("Pacote não publicado completamente.");
-            var expected=ReleasesPage+"/download/"+tag+"/"+assetName;
-            if(asset.GetProperty("browser_download_url").GetString()!=expected)
+            var expected=asset.GetProperty("browser_download_url").GetString();
+            if(!TrustedDownloadUrl(expected,tag,assetName))
                 throw new IOException("Endereço de atualização inesperado.");
             var digest=asset.GetProperty("digest").GetString()??"";
             if(!digest.StartsWith("sha256:",StringComparison.Ordinal)||digest.Length!=71||!digest[7..].All(Uri.IsHexDigit))
                 throw new IOException("Atualização sem SHA-256 verificável.");
             var size=asset.GetProperty("size").GetInt64();
             if(size<=0||size>MaxBytes)throw new IOException("Tamanho de atualização inválido.");
-            return new(version,assetName,new Uri(expected),digest[7..],size);
+            return new(version,assetName,new Uri(expected!),digest[7..],size);
         }
         return null;
     }
     public static async Task<StudioUpdate?> CheckAsync(Version current,string assetName,CancellationToken token)
     {
         using var client=Client();
-        using var response=await client.GetAsync("https://api.github.com/repos/"+Repository+"/releases/latest",token);
+        using var response=await client.GetAsync(ReleaseApi,token);
         if(response.StatusCode==HttpStatusCode.NotFound)return null;
         response.EnsureSuccessStatusCode();
         return ParseRelease(await response.Content.ReadAsStringAsync(token),new Version(current.Major,current.Minor,Math.Max(0,current.Build)),assetName);
@@ -73,7 +79,7 @@ public static class ReleaseUpdater
     public static async Task<string> DownloadAsync(StudioUpdate update,string directory,IProgress<double>? progress,CancellationToken token,HttpClient client)
     {
         if(Path.GetFileName(update.AssetName)!=update.AssetName||update.Size<=0||update.Size>MaxBytes||
-           update.DownloadUrl.AbsoluteUri!=ReleasesPage+"/download/v"+update.Version+"/"+update.AssetName)
+           !TrustedDownloadUrl(update.DownloadUrl.AbsoluteUri,"v"+update.Version,update.AssetName))
             throw new IOException("Pacote inválido.");
         var target=Path.Combine(directory,update.AssetName);
         if(File.Exists(target))throw new IOException("O arquivo já existe. Escolha outra pasta ou remova a cópia antiga.");
