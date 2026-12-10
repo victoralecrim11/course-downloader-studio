@@ -16,7 +16,7 @@ Aplicação desktop em **C# / .NET 10 / WPF (Windows) e Avalonia (Linux)** para 
 | Biblioteca | Importação TXT, CSV e JSON; edição em lote de títulos e módulos; organização e renomeação de MP4 locais. |
 | Downloads | Fila simultânea configurável, progresso, velocidade, tempo restante, pausa, cancelamento e limpeza de temporários concluídos. |
 | Compilação | MP4 por aula, um MP4 por módulo ou um MP4 do curso; junção de arquivos existentes com FFmpeg, preservando os originais. |
-| Extensão | Course Downloader Capture para Chrome/Edge; identificação de playlists autorizadas, diagnóstico de frames, cache local de 24h de inatividade, exportação TXT/JSON e envio ao Studio via Native Messaging. |
+| Extensão | Course Downloader Capture 0.1.7 para Chrome/Edge; identificação de playlists autorizadas, diagnóstico de frames, cache local de 24h de inatividade, exportação TXT/JSON e envio ao Studio via Native Messaging. |
 | YouTube | OAuth 2.0, upload em lote, progresso e estados de processamento, playlists, fila persistente, validação de duração e retomada manual após limites. |
 | Persistência | Sessão Google, histórico de URLs e fila de uploads protegidos por DPAPI no Windows ou Secret Service/AES-GCM no Linux; preferência de tema salva localmente. |
 
@@ -54,7 +54,7 @@ Exemplo de lista TXT (URLs ilustrativas):
 
 ## Linux (prévia em migração)
 
-O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; testes reais no CachyOS e paridade completa com Windows ainda estão pendentes.
+O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; a regressão automatizada no CachyOS passou em 10/12/2026 com o pacote 1.1.0-1. Revisão visual manual, integração real com o navegador/YouTube e paridade completa com Windows ainda estão pendentes.
 
 ## Desenvolvimento local
 
@@ -72,7 +72,7 @@ dotnet run --project src/CourseDownloader.Desktop -c Release --no-build
 ```powershell
 $env:COURSE_STUDIO_TEST_FFMPEG = (Resolve-Path ffmpeg.exe).Path
 dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
-node --test extensions/course-downloader-capture/worker.test.cjs extensions/course-downloader-capture/diagnostics.test.cjs extensions/course-downloader-capture/advanced-diagnostics.test.cjs
+node --test extensions/course-downloader-capture/worker.test.cjs extensions/course-downloader-capture/diagnostics.test.cjs extensions/course-downloader-capture/advanced-diagnostics.test.cjs extensions/course-downloader-capture/session-status.test.cjs
 ```
 
 Com o Studio fechado, execute `./scripts/publish-current.ps1` para validar e substituir os dois pacotes em `artifacts/`.
