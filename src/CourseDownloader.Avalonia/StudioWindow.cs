@@ -86,11 +86,15 @@ public sealed class StudioWindow : Window
     private readonly YouTubePanel youtube = new();
     private TabControl? mainTabs;
     private StudioUpdate? availableUpdate;
+    private StudioUpdate? downloadedUpdate;
+    private string? downloadedUpdatePath;
+    private PreparedUpdate? pendingInstall;
     private CancellationTokenSource? updateOperation;
     private readonly TextBlock updateStatus=new(){Text="Atualizações: consulta automática ao abrir.",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly ProgressBar updateProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button checkUpdate=new(){Content="Verificar atualizações"};
     private readonly Button downloadUpdate=new(){Content="Baixar atualização verificada",IsEnabled=false};
+    private readonly Button installUpdate=new(){Content="Instalar e fechar Studio",IsEnabled=false};
     private readonly Button cancelUpdate=new(){Content="Cancelar transferência",IsEnabled=false};
     private readonly Button updatesHeader=new(){Content="Atualizações"};
     private Version InstalledVersion=>typeof(StudioWindow).Assembly.GetName().Version??new Version(1,1,0);
@@ -98,13 +102,14 @@ public sealed class StudioWindow : Window
     {
         checkUpdate.Click+=async (_,_)=>await CheckUpdatesAsync();
         downloadUpdate.Click+=async (_,_)=>await DownloadUpdateAsync();
+        installUpdate.Click+=async (_,_)=>await InstallUpdateAsync();
         cancelUpdate.Click+=(_,_)=>updateOperation?.Cancel();
         var releases=new Button{Content="Abrir GitHub Releases"};
         releases.Click+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true});}catch{updateStatus.Text=ReleaseUpdater.ReleasesPage;}};
         return new ScrollViewer{Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={
             new TextBlock{Text="Atualizações e preferências",FontSize=22,FontWeight=Avalonia.Media.FontWeight.SemiBold},
-            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,cancelUpdate,releases}},
-            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. A instalação exige confirmação e deve ocorrer com o Studio fechado.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
+            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,installUpdate,cancelUpdate,releases}},
+            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. Ao clicar em Instalar e fechar Studio, guarde alterações da biblioteca: o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB pedem confirmação e senha pelo gerenciador do sistema. AppImage mantém backup. TAR.GZ exige instalação manual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
         }}};
     }
     private async Task CheckUpdatesAsync()
@@ -113,7 +118,8 @@ public sealed class StudioWindow : Window
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){updateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
-        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;
+        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=installUpdate.IsEnabled=false;
+        downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
             availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
@@ -127,18 +133,34 @@ public sealed class StudioWindow : Window
     {
         if(updateOperation!=null||availableUpdate==null)return;
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;updateProgress.Value=0;
+        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=installUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;updateProgress.Value=0;
+        downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
             var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Salvar pacote de atualização verificado",AllowMultiple=false});
             if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder)return;
             updateOperation.Token.ThrowIfCancellationRequested();
             var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
-            updateStatus.Text="Pacote validado por SHA-256: "+file+" . Feche o Studio e instale pelo gerenciador de pacotes ou substitua a edição portátil. A instalação atual não foi alterada.";
+            downloadedUpdate=availableUpdate;downloadedUpdatePath=file;
+            updateStatus.Text="Pacote validado por SHA-256: "+file+(UpdateInstaller.Supported(availableUpdate.AssetName)?" . Clique em Instalar e fechar Studio para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
         }
         catch(OperationCanceledException){updateStatus.Text="Transferência cancelada.";}
         catch{updateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
-        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;installUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);}
+    }
+    private async Task InstallUpdateAsync()
+    {
+        if(updateOperation!=null||downloadedUpdate==null||downloadedUpdatePath==null)return;
+        if(operation!=null||youtube.IsBusy){updateStatus.Text="Finalize os downloads e operações do YouTube antes de atualizar.";return;}
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        checkUpdate.IsEnabled=downloadUpdate.IsEnabled=installUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;
+        PreparedUpdate? prepared=null;
+        try{updateStatus.Text="Preparando e verificando novamente o pacote...";prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
+        catch(OperationCanceledException){updateStatus.Text="Preparação cancelada.";}
+        catch(Exception ex){updateStatus.Text="Não foi possível preparar a instalação: "+ex.Message;}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;installUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);cancelUpdate.IsEnabled=false;}
+        if(prepared==null)return;
+        using(prepared){pendingInstall=prepared;try{Close();}finally{pendingInstall=null;}}
     }
     private readonly ComboBox inbox = new(){MinWidth=300};
     private readonly TextBlock inboxStatus = new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
@@ -166,7 +188,16 @@ public sealed class StudioWindow : Window
         cancel.Click += (_, _) => operation?.Cancel();
         pause.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Pause();row.Update("Pausado");Refresh();}};
         resume.Click+=(_,_)=>{if(list.SelectedItem is LessonRow row&&gates.TryGetValue(row,out var gate)){gate.Resume();row.Update("Aguardando",0);Refresh();}};
-        Closing += (_, e) => { if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;} if (operation != null) { e.Cancel = true; operation.Cancel(); status.Text = "Cancelando. Feche após a conclusão."; } else if(!Program.VerifyUi&&!youtube.SaveForClose())e.Cancel=true; };
+        Closing += (_, e) => {
+            if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;}
+            if(operation!=null){e.Cancel=true;if(pendingInstall==null)operation.Cancel();status.Text="Finalize a operação antes de fechar.";return;}
+            if(!Program.VerifyUi&&!youtube.SaveForClose()){e.Cancel=true;return;}
+            if(pendingInstall!=null)
+            {
+                try{pendingInstall.Launch();}
+                catch(Exception ex){e.Cancel=true;updateStatus.Text="Não foi possível iniciar o instalador: "+ex.Message;}
+            }
+        };
         youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
         youtube.Course=CourseName;youtube.Ffmpeg=()=>ffmpeg.Text;
         if(!Program.VerifyUi)Opened+=(_,_)=>{youtube.InitializePersistence();_=CheckUpdatesAsync();};
