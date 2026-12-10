@@ -37,6 +37,18 @@ jobs:
         run: |
           $env:COURSE_STUDIO_TEST_FFMPEG = (Resolve-Path ffmpeg.exe).Path
           dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
+      - name: WPF interface regression on every branch
+        shell: pwsh
+        run: |
+          $env:COURSE_STUDIO_TEST_LOG = Join-Path $env:RUNNER_TEMP "studio-wpf-verify.txt"
+          $exe = Resolve-Path "src/CourseDownloader.Desktop/bin/Release/net10.0-windows/CourseDownloaderStudio.exe"
+          $p = Start-Process -FilePath $exe.Path -ArgumentList '--verify-import' -PassThru
+          if (!$p.WaitForExit(60000)) { $p.Kill($true); throw 'WPF regression timed out.' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path $env:COURSE_STUDIO_TEST_LOG) { Get-Content $env:COURSE_STUDIO_TEST_LOG }
+            throw "WPF regression failed: $($p.ExitCode)"
+          }
+          Write-Host 'PASS: WPF UI and protected OAuth configuration'
       - name: Publish and verify single executable
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh

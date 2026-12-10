@@ -916,6 +916,8 @@ public partial class YouTubePanel : UserControl
             writer.Deactivate();
             // Legacy file migration and separate encrypted channel sessions.
             local.Save("oauth.bin",saved);
+            ProtectedOAuthStore.ForgetClient(local);
+            if(ProtectedOAuthStore.ReadClient(local)?.ClientId!="synthetic-client")throw new InvalidOperationException("Legacy OAuth client migration failed.");
             if(ProtectedOAuthStore.Load(local)?.ChannelId!="channel-a")throw new InvalidOperationException("Legacy session not recovered.");
             var second=new ProtectedOAuthStore(local,secrets);
             second.Activate("channel-b",new TokenResponse{AccessToken="second-access",RefreshToken="second-refresh"},"Second channel");

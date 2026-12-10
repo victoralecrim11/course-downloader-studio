@@ -49,6 +49,9 @@ jobs:
           }
           verify_run "$WINDOWS_RUN" ".github/workflows/course-studio-ci.yml"
           verify_run "$LINUX_RUN" ".github/workflows/course-studio-linux.yml"
+          # Refuse reusing an existing tag or release with an unrelated commit.
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then echo "Tag already exists; review manually." >&2; exit 1; fi
+          if gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release already exists; review manually." >&2; exit 1; fi
           work="$(mktemp -d)"
           trap 'rm -rf -- "$work"' EXIT
           gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" -D "$work/win"
