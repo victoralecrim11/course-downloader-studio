@@ -1,5 +1,5 @@
 const $=id=>document.getElementById(id);
-let items=[],session=null,settings={};
+let items=[],session=null,settings={},statusRevision=0;
 function message(t){$("status").textContent=t;}
 async function refresh(){
  const data=await request("get");
@@ -17,19 +17,31 @@ function render(){
   for(const [label,delta] of [["↑",-1],["↓",1]]){const b=document.createElement("button");b.textContent=label;b.disabled=i+delta<0||i+delta>=items.length;b.onclick=()=>move(x.url,delta);a.append(b);}
   const b=document.createElement("button");b.textContent="Remover";b.onclick=()=>remove(x.url);a.append(b);root.append(a);
  });
- $("scope").textContent=session?.active ? "Origens permitidas nesta sessão: "+session.origins.join(", ") : "";
- $("captureState").textContent=(session?.active?"Monitoramento ativo":"Monitoramento pausado — clique em Iniciar nesta aba")+" · "+items.length+" playlists salvas.";
+
  updatePermissionStatus().catch(()=>{$("permissionState").textContent="Não foi possível verificar as permissões.";});
 }
-async function updatePermissionStatus(){
+async function updatePermissionStatus(restoreAuthorization=false){
+ const revision=++statusRevision;
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
  const origin=httpOrigin(tab?.url);
- if(!origin){$("permissionState").textContent="Abra uma página HTTP(S).";return;}
- const activeHere=session?.active&&session.tabId===tab.id&&session.pageOrigin===origin;
- const requested=[origin,...$("origin").value.split(/[;,\s]+/).filter(Boolean).map(httpOrigin).filter(Boolean)];
- const checks=await Promise.all([...new Set(requested)].map(async o=>({origin:o,granted:await chrome.permissions.contains({origins:[o+"/*"]})})));
- const pending=checks.filter(x=>!x.granted).map(x=>x.origin);
- $("permissionState").textContent=(activeHere?"Sessão ativa nesta aba. ":"Nenhuma sessão ativa nesta aba. ")+(pending.length?"Permissões pendentes: "+pending.join(", "):"Origens informadas com permissão.")+($("origin").value.trim()?"":" Nenhuma origem adicional selecionada.");
+ if(!origin){
+  if(revision!==statusRevision)return;
+  $("captureState").textContent="Nenhuma sessão nesta aba · "+items.length+" playlists salvas.";
+  $("permissionState").textContent="Abra uma página HTTP(S).";$("scope").textContent="";$("networkState").textContent="";
+  return;
+ }
+ const additional=$("origin").value.split(/[;,\s]+/).filter(Boolean).map(httpOrigin).filter(Boolean);
+ const requested=[...new Set([origin,...additional])];
+ const checks=await Promise.all(requested.map(async o=>({origin:o,granted:await chrome.permissions.contains({origins:[o+"/*"]})})));
+ const {session:current,networkRows=[]}=await chrome.storage.session.get(["session","networkRows"]);
+ if(revision!==statusRevision)return;
+ const state=sessionStatus(current,tab,origin,checks,networkRows);
+ if(restoreAuthorization||state.activeHere)$("authorized").checked=state.activeHere;
+ $("captureState").textContent=(state.activeHere?"Monitoramento ativo nesta aba":current?.active?"Monitoramento ativo em outra aba":"Monitoramento pausado")+" · "+items.length+" playlists salvas.";
+ $("scope").textContent="Página: "+origin+"\nOrigens adicionais informadas (player ou servidor de mídia): "+(additional.join(", ")||"nenhuma")+"\nEscopo da sessão nesta aba: "+(state.activeHere?current.origins.join(", "):"nenhum");
+ $("permissionState").textContent=state.pending.length?"Permissões pendentes nas origens informadas: "+state.pending.join(", "):"Permissões concedidas somente para as origens informadas; isso não confirma acesso a todos os servidores de mídia.";
+ if(state.activeHere&&state.outside.length)$("permissionState").textContent+=" Origens informadas fora do escopo atual: "+state.outside.join(", ")+". Revise e confirme a sessão novamente.";
+ $("networkState").textContent=state.activeHere?(state.count?state.count+" evento(s) M3U8 nas linhas de diagnóstico disponíveis.":"Nenhum evento M3U8 observável nesta sessão. Isso não significa ausência de vídeo; eventos anteriores, cache ou permissões insuficientes podem limitar a observação."):"A inspeção de origens não inicia o monitoramento.";
 }
 async function request(action,fields={}){const result=await chrome.runtime.sendMessage({action,...fields});if(!result?.ok)throw Error(result?.error||"Não foi possível alterar a lista.");return result;}
 async function mutate(action,fields={}){await request(action,fields);await refresh();}
@@ -44,9 +56,10 @@ async function start(){
  const granted=await chrome.permissions.request({origins:[...new Set(origins)].map(o=>o+"/*")});if(!granted)throw Error("Permissão não concedida.");
  await saveSettings();await mutate("session",{value:{active:true,tabId:tab.id,pageOrigin:page.origin,origins:[...new Set(origins)],module:settings.module,auto:settings.auto,moduleSelector:settings.moduleSelector}});render();message("Monitoramento iniciado nesta aba para as origens confirmadas.");
 }
-async function stop(){await refresh();if(session)await mutate("session",{value:{...session,active:false}});await refresh();render();}
+async function stop(){await refresh();if(session)await mutate("session",{value:{...session,active:false}});$("authorized").checked=false;await refresh();render();}
 async function manifest(){await saveSettings();return (await request("manifest")).manifest;}
 function bind(id,fn){$(id).onclick=()=>{try{Promise.resolve(fn()).catch(e=>message(e.message));}catch(e){message(e.message);}};}
+$("authorized").addEventListener("change",async()=>{if($("authorized").checked)return;try{const [tab]=await chrome.tabs.query({active:true,currentWindow:true});const {session:current}=await chrome.storage.session.get("session");if(current?.active&&current.tabId===tab?.id&&current.pageOrigin===httpOrigin(tab.url))await stop();}catch(e){message(e.message);}});
 bind("start",start);bind("stop",stop);bind("clear",async()=>{if(confirm("Limpar os registros salvos?")){await mutate("clear");render();}});
 async function exportList(format){
  await saveSettings();
@@ -55,7 +68,7 @@ async function exportList(format){
 }
 bind("txt",()=>exportList("txt"));bind("json",()=>exportList("json"));
 bind("send",async()=>{const result=await chrome.runtime.sendNativeMessage("com.coursestudio.capture",{type:"import",manifest:await manifest()});if(!result?.ok)throw Error(result?.error||"Host não aceitou a lista. Exporte JSON.");message("Lista enviada. Abra a aba Extensão do Studio e atualize a caixa de entrada.");});
-(async()=>{await refresh();for(const k of ["course","module","origin","moduleSelector"])$(k).value=settings[k]||"";$("auto").checked=settings.auto!==false;render();})().catch(e=>message(e.message));
+(async()=>{await refresh();for(const k of ["course","module","origin","moduleSelector"])$(k).value=settings[k]||"";$("auto").checked=settings.auto!==false;render();await updatePermissionStatus(true);})().catch(e=>message(e.message));
 for(const k of ["course","module","origin","moduleSelector","auto"])$(k).addEventListener("change",()=>saveSettings().then(updatePermissionStatus).catch(e=>message(e.message)));
 
 $("ping").onclick=async()=>{
@@ -67,6 +80,7 @@ $("ping").onclick=async()=>{
  }catch(e){status.textContent="Falha de conexão: "+e.message;}
 };
 chrome.storage.onChanged.addListener((changes,area)=>{
+ if(area==="session"&&changes.networkRows)updatePermissionStatus().catch(e=>message(e.message));
  if(!((area==="local"&&changes.captureCacheV2)||(area==="session"&&changes.session)))return;
  if(document.activeElement && $("items").contains(document.activeElement))return;
  refresh().then(render).catch(e=>message(e.message));

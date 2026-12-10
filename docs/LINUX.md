@@ -61,7 +61,7 @@ Instale a extensão Chrome/Chromium/Edge a partir do repositório autorizado; co
 bash register-native-host-linux.sh chromium ID_DA_EXTENSAO "$(realpath ./CourseDownloaderStudio.Avalonia)"
 ```
 
-Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível. Consulte o [guia atualizado da extensão 0.1.5](BROWSER-EXTENSION.md) para instalação, cache, atualização e diagnóstico.
+Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível. Consulte o [guia atualizado da extensão 0.1.6](BROWSER-EXTENSION.md) para instalação, cache, atualização e diagnóstico.
 
 ## Empacotamento
 
