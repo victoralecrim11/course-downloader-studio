@@ -227,7 +227,7 @@ try
     catch(IOException){Check(true,"Installer rejects modified package");}
     try{await UpdateInstaller.VerifyFileAsync(update! with{Size=updateBytes.Length+1},downloaded,CancellationToken.None);Check(false,"Installer rejects wrong size");}
     catch(IOException){Check(true,"Installer rejects wrong size");}
-    Check(!UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-multi.zip")&&!UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.tar.gz"),"Multi-file portable packages remain manual");
+    Check(!UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-multi.zip")&&!UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.tar.gz"),"Multi-file portable packages use a separate installer");
     Check(UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-single.exe")==OperatingSystem.IsWindows()&&
         UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.pkg.tar.zst")==OperatingSystem.IsLinux()&&
         UpdateInstaller.Supported("CourseDownloaderStudio-linux-amd64.deb")==OperatingSystem.IsLinux()&&
@@ -241,6 +241,7 @@ try
 }
 finally{Directory.Delete(updateDir,true);}
 await UpdateInstallerTests.RunAsync(Check);
+await PortableUpdateTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
 sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHandler
