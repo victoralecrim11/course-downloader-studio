@@ -94,7 +94,7 @@ public sealed class StudioWindow : Window
     private readonly ProgressBar updateProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button checkUpdate=new(){Content="Verificar atualizações"};
     private readonly Button downloadUpdate=new(){Content="Baixar atualização verificada",IsEnabled=false};
-    private readonly Button installUpdate=new(){Content="Instalar e fechar Studio",IsEnabled=false};
+    private readonly Button installUpdate=new(){Content="Instalar atualização",IsEnabled=false};
     private readonly Button cancelUpdate=new(){Content="Cancelar transferência",IsEnabled=false};
     private readonly Button updatesHeader=new(){Content="Atualizações"};
     private Version InstalledVersion=>typeof(StudioWindow).Assembly.GetName().Version??new Version(1,1,0);
@@ -109,7 +109,7 @@ public sealed class StudioWindow : Window
         return new ScrollViewer{Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={
             new TextBlock{Text="Atualizações e preferências",FontSize=22,FontWeight=Avalonia.Media.FontWeight.SemiBold},
             updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,installUpdate,cancelUpdate,releases}},
-            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. Ao clicar em Instalar e fechar Studio, guarde alterações da biblioteca: o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB pedem confirmação e senha pelo gerenciador do sistema. AppImage mantém backup. TAR.GZ exige instalação manual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
+            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. Ao clicar em Instalar atualização, guarde alterações da biblioteca: nos formatos não portáteis, o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB pedem confirmação e senha pelo gerenciador do sistema. AppImage mantém backup. TAR.GZ instala em uma nova pasta ao lado do pacote baixado, preservando a edição atual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
         }}};
     }
     private async Task CheckUpdatesAsync()
@@ -142,11 +142,11 @@ public sealed class StudioWindow : Window
             updateOperation.Token.ThrowIfCancellationRequested();
             var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
             downloadedUpdate=availableUpdate;downloadedUpdatePath=file;
-            updateStatus.Text="Pacote validado por SHA-256: "+file+(UpdateInstaller.Supported(availableUpdate.AssetName)?" . Clique em Instalar e fechar Studio para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
+            updateStatus.Text="Pacote validado por SHA-256: "+file+((UpdateInstaller.Supported(availableUpdate.AssetName)||PortableUpdateInstaller.Supported(availableUpdate.AssetName))?" . Clique em Instalar atualização para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
         }
         catch(OperationCanceledException){updateStatus.Text="Transferência cancelada.";}
         catch{updateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
-        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;installUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;cancelUpdate.IsEnabled=false;installUpdate.IsEnabled=downloadedUpdate!=null&&(UpdateInstaller.Supported(downloadedUpdate.AssetName)||PortableUpdateInstaller.Supported(downloadedUpdate.AssetName));}
     }
     private async Task InstallUpdateAsync()
     {
@@ -155,10 +155,16 @@ public sealed class StudioWindow : Window
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(5));
         checkUpdate.IsEnabled=downloadUpdate.IsEnabled=installUpdate.IsEnabled=false;cancelUpdate.IsEnabled=true;
         PreparedUpdate? prepared=null;
-        try{updateStatus.Text="Preparando e verificando novamente o pacote...";prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
+        try{updateStatus.Text="Preparando e verificando novamente o pacote...";if(PortableUpdateInstaller.Supported(downloadedUpdate.AssetName))
+            {
+                var executable=await PortableUpdateInstaller.InstallAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);
+                updateStatus.Text="Nova versão instalada em "+executable+" . Feche o Studio e abra o novo executável. A edição anterior permanece intacta.";
+                downloadedUpdate=null;downloadedUpdatePath=null;return;
+            }
+            prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
         catch(OperationCanceledException){updateStatus.Text="Preparação cancelada.";}
         catch(Exception ex){updateStatus.Text="Não foi possível preparar a instalação: "+ex.Message;}
-        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;installUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);cancelUpdate.IsEnabled=false;}
+        finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;installUpdate.IsEnabled=downloadedUpdate!=null&&(UpdateInstaller.Supported(downloadedUpdate.AssetName)||PortableUpdateInstaller.Supported(downloadedUpdate.AssetName));cancelUpdate.IsEnabled=false;}
         if(prepared==null)return;
         using(prepared){pendingInstall=prepared;try{Close();}finally{pendingInstall=null;}}
     }
