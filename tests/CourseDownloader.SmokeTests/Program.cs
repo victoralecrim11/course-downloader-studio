@@ -240,6 +240,7 @@ try
     try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
 }
 finally{Directory.Delete(updateDir,true);}
+await UpdateInstallerTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
 sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHandler
