@@ -81,7 +81,7 @@ public static class UpdateInstaller
     private static ProcessStartInfo WindowsCommand(string folder,string file,StudioUpdate update)
     {
         var target=Environment.ProcessPath??throw new IOException("Executável não identificado.");
-        if(!string.Equals(Path.GetFileName(target),"CourseDownloaderStudio.exe",StringComparison.OrdinalIgnoreCase)||
+        if(!new[]{"CourseDownloaderStudio.exe","CourseDownloaderStudio-win-x64-single.exe"}.Contains(Path.GetFileName(target),StringComparer.OrdinalIgnoreCase)||
             !File.Exists(target)||File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint))
             throw new IOException("Executável não reconhecido; instale manualmente.");
         var exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell","v1.0","powershell.exe");
