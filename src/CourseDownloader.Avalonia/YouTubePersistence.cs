@@ -58,9 +58,23 @@ internal sealed class ProtectedOAuthStore(ProtectedStudioStore disk,ClientSecret
     {
         var vault=Vault(disk);return vault.Accounts.SingleOrDefault(a=>a.ChannelId==vault.Active);
     }
+    private const string ClientFile="oauth-client.bin";
+    internal static DesktopOAuthConfig? ReadClient(ProtectedStudioStore disk)
+    {
+        var configured=disk.Read<DesktopOAuthConfig>(ClientFile);
+        if(configured!=null)return configured;
+        var saved=Load(disk)??Accounts(disk).FirstOrDefault();
+        if(saved==null)return null;
+        var migrated=new DesktopOAuthConfig(saved.ClientId,saved.ClientSecret);
+        SaveClient(disk,migrated);return migrated;
+    }
+    internal static void SaveClient(ProtectedStudioStore disk,DesktopOAuthConfig config)=>disk.Save(ClientFile,config);
+    internal static void ForgetClient(ProtectedStudioStore disk)=>disk.Delete(ClientFile);
     internal static void Forget(ProtectedStudioStore disk)
     {
         var vault=Vault(disk);
+        if(disk.Read<DesktopOAuthConfig>(ClientFile)==null&&vault.Accounts.FirstOrDefault(a=>a.ChannelId==vault.Active) is { } active)
+            SaveClient(disk,new(active.ClientId,active.ClientSecret));
         var remaining=vault.Accounts.Where(a=>a.ChannelId!=vault.Active).ToList();
         if(remaining.Count==0)disk.Delete(FileName);
         else disk.Save(FileName,new OAuthAccounts(null,remaining));

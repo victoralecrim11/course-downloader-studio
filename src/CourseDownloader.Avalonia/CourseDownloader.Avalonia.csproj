@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>0.1.0-preview3</Version>
+    <Version>1.1.0</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
@@ -15,5 +15,8 @@
     <PackageReference Include="Avalonia.Desktop" Version="11.3.12" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
     <ProjectReference Include="../CourseDownloader.Core/CourseDownloader.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(CourseStudioOAuthConfig)' != ''">
+    <EmbeddedResource Include="$(CourseStudioOAuthConfig)" LogicalName="CourseStudio.OAuth.Desktop.json"/>
   </ItemGroup>
 </Project>

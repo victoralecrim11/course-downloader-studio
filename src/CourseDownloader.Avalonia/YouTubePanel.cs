@@ -149,7 +149,7 @@ public partial class YouTubePanel : UserControl
     }
     private void BuildUi()
     {
-        Options.Children.Add(new WrapPanel{Children={Btn("Conectar Google (.json)",ConnectClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick)}});
+        Options.Children.Add(new WrapPanel{Children={Btn("Conectar com Google",ConnectClick),Btn("Configurar OAuth (.json)",ConfigureOAuthClick),Btn("Remover configuração OAuth",ForgetOAuthClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick)}});
         Channel.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
         Options.Children.Add(Channel);
         var accounts=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
@@ -351,28 +351,41 @@ public partial class YouTubePanel : UserControl
     }
     private async void ConnectClick(object sender,RoutedEventArgs e)
     {
-        if(IsBusy)return;
+        if(IsBusy||disk==null)return;
         try
         {
-            var paths=await PickFiles("Credenciais OAuth desktop","*.json",false);
-            if(paths.Count==0||IsBusy)return;
-            using var json=JsonDocument.Parse(File.ReadAllBytes(paths[0]));
-            var installed=json.RootElement.GetProperty("installed");
-            await AuthorizeNew(new ClientSecrets{ClientId=installed.GetProperty("client_id").GetString(),ClientSecret=installed.GetProperty("client_secret").GetString()});
+            var config=ProtectedOAuthStore.ReadClient(disk)??DesktopOAuthConfig.Bundled(typeof(YouTubePanel).Assembly);
+            if(config==null){Status.Text="Configure o cliente OAuth uma única vez em Configurar OAuth (.json).";return;}
+            await AuthorizeNew(new ClientSecrets{ClientId=config.ClientId,ClientSecret=config.ClientSecret});
         }
-        catch{Status.Text="Credenciais OAuth desktop inválidas ou inacessíveis.";}
+        catch{Status.Text="Não foi possível ler a configuração protegida. Confira o cofre ou configure o cliente OAuth.";}
     }
-    private async void AddAccountClick(object sender,RoutedEventArgs e)
+    private async void ConfigureOAuthClick(object sender,RoutedEventArgs e)
     {
         if(IsBusy||disk==null)return;
         try
         {
-            var saved=ProtectedOAuthStore.Load(disk)??ProtectedOAuthStore.Accounts(disk).FirstOrDefault();
-            if(saved==null){Status.Text="Conecte primeiro pelo JSON OAuth.";return;}
-            await AuthorizeNew(new ClientSecrets{ClientId=saved.ClientId,ClientSecret=saved.ClientSecret});
+            var paths=await PickFiles("Credenciais OAuth desktop","*.json",false);
+            if(paths.Count==0||IsBusy)return;
+            using var stream=File.OpenRead(paths[0]);
+            if(stream.Length>65536)throw new FormatException("Arquivo OAuth muito grande.");
+            var config=DesktopOAuthConfig.Parse(stream);
+            ProtectedOAuthStore.SaveClient(disk,config);
+            await AuthorizeNew(new ClientSecrets{ClientId=config.ClientId,ClientSecret=config.ClientSecret});
         }
-        catch{Status.Text="Não foi possível recuperar a configuração OAuth. Use Conectar Google (.json OAuth).";}
+        catch{Status.Text="Não foi possível salvar a configuração OAuth desktop. Confira o JSON e o armazenamento protegido.";}
     }
+    private void ForgetOAuthClick(object sender,RoutedEventArgs e)
+    {
+        if(IsBusy||disk==null)return;
+        try
+        {
+            if(ProtectedOAuthStore.Accounts(disk).Count!=0){Status.Text="Desconecte os canais salvos antes de remover o cliente OAuth local.";return;}
+            ProtectedOAuthStore.ForgetClient(disk);Status.Text="Configuração OAuth local removida. O cliente incorporado, se houver, continua disponível.";
+        }
+        catch{Status.Text="Não foi possível remover a configuração local.";}
+    }
+    private void AddAccountClick(object sender,RoutedEventArgs e)=>ConnectClick(sender,e);
     private async Task AuthorizeNew(ClientSecrets secrets)
     {
         operation=new CancellationTokenSource(TimeSpan.FromMinutes(5));Busy(true);
@@ -875,6 +888,8 @@ public partial class YouTubePanel : UserControl
         try
         {
             var local=new ProtectedStudioStore(folder);
+            ProtectedOAuthStore.SaveClient(local,new DesktopOAuthConfig("synthetic-client","synthetic-secret"));
+            if(ProtectedOAuthStore.ReadClient(local)?.ClientId!="synthetic-client")throw new InvalidOperationException("OAuth client persistence failed.");
             var secrets=new ClientSecrets{ClientId="synthetic-client",ClientSecret="synthetic-secret"};
             var issued=DateTime.UtcNow.AddMinutes(-2);
             var token=new TokenResponse{AccessToken="synthetic-access",RefreshToken="synthetic-refresh",ExpiresInSeconds=3600,IssuedUtc=issued};
@@ -911,6 +926,9 @@ public partial class YouTubePanel : UserControl
             if(ProtectedOAuthStore.Load(local)?.ChannelId!="channel-a")throw new InvalidOperationException("Account switch failed.");
             writer.Deactivate();ProtectedOAuthStore.Forget(local);
             if(ProtectedOAuthStore.Load(local)!=null||local.Read<SavedQueue>(ProtectedStudioStore.QueueName("channel-a"))==null)throw new InvalidOperationException("Disconnect did not preserve queue.");
+            if(ProtectedOAuthStore.ReadClient(local)?.ClientId!="synthetic-client")throw new InvalidOperationException("Client config lost on disconnect.");
+            ProtectedOAuthStore.ForgetClient(local);
+            if(ProtectedOAuthStore.ReadClient(local)!=null)throw new InvalidOperationException("Client config not removed.");
         }
         finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
     }
