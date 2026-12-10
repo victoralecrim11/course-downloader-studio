@@ -169,6 +169,12 @@ esac
 
     internal const string WindowsScript="""
 $ErrorActionPreference = 'Stop'
+function Get-StudioSha256([string]$path) {
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($path)
+    try { return [BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-','') }
+    finally { $stream.Dispose(); $sha.Dispose() }
+}
 $folder = $env:STUDIO_INSTALL_FOLDER
 $file = $env:STUDIO_INSTALL_FILE
 $target = $env:STUDIO_INSTALL_TARGET
@@ -178,11 +184,11 @@ try {
     $process = Get-Process -Id ([int]$env:STUDIO_INSTALL_PID) -ErrorAction SilentlyContinue
     if ($null -ne $process -and -not $process.WaitForExit(60000)) { throw 'Studio ainda está aberto.' }
     if ((Get-Item -LiteralPath $file).Length -ne [long]$env:STUDIO_INSTALL_SIZE) { throw 'Tamanho divergente.' }
-    if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ne $env:STUDIO_INSTALL_HASH) { throw 'SHA-256 divergente.' }
+    if ((Get-StudioSha256 $file) -ne $env:STUDIO_INSTALL_HASH) { throw 'SHA-256 divergente.' }
     if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw 'Executável original não encontrado.' }
     $stage = $target + '.update.' + [Guid]::NewGuid().ToString('N')
     [IO.File]::Copy($file,$stage,$false)
-    if ((Get-FileHash -LiteralPath $stage -Algorithm SHA256).Hash -ne $env:STUDIO_INSTALL_HASH) { throw 'SHA-256 divergente.' }
+    if ((Get-StudioSha256 $stage) -ne $env:STUDIO_INSTALL_HASH) { throw 'SHA-256 divergente.' }
     $backup = $target + '.backup.' + [Guid]::NewGuid().ToString('N')
     [IO.File]::Replace($stage,$target,$backup)
     Write-Host ('Atualização instalada. Cópia anterior: ' + $backup)
