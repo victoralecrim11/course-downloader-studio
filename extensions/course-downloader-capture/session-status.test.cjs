@@ -1,6 +1,6 @@
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const {sessionStatus}=require("./session-status.js");
+const {sessionStatus,summarizeOutcomes}=require("./session-status.js");
 const origin="https://example.test",tab={id:17};
 const session={active:true,tabId:17,pageOrigin:origin,origins:[origin,"https://player.example.test"]};
 test("restores authorization only for current active tab and origin",()=>{
@@ -17,4 +17,8 @@ test("counts only available diagnostic rows for current session",()=>{
  const rows=[{count:2},{count:5},{count:-1}];
  assert.equal(sessionStatus(session,tab,origin,[],rows).count,7);
  assert.equal(sessionStatus(session,{id:18},origin,[],rows).count,0);
+});
+
+test("outcome counters do not conflate legacy observations or storage failures with saved items",()=>{
+ assert.deepEqual(summarizeOutcomes([{outcome:"Registrada",count:3},{outcome:"Duplicada",count:2},{outcome:"Falha ao salvar",count:1},{outcome:"Observada",count:4}]),{total:10,saved:3,ignored:2,failed:1,legacy:4});
 });

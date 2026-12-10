@@ -131,7 +131,11 @@ async function renderNetwork(){
  if(!activeSession?.active||activeSession.tabId!==tab?.id||httpOrigin(tab.url)!==activeSession.pageOrigin){
   diagnosticLine(root,"Nenhuma sessão ativa nesta aba. A inspeção de origens não inicia o monitoramento.");return;
  }
- if(!networkRows.length)diagnosticLine(root,"Nenhum evento M3U8 observável registrado nesta sessão.");
+ if(!networkRows.length)diagnosticLine(root,"Nenhum evento M3U8 observável registrado nesta sessão. A inspeção de frames não equivale a um evento de rede.");
+ else {
+  const totals=summarizeOutcomes(networkRows);
+  diagnosticLine(root,"Eventos nas linhas disponíveis: "+totals.total+" | Registrados: "+totals.saved+" | Ignorados: "+totals.ignored+" | Falhas ao salvar: "+totals.failed+" | Anteriores: "+totals.legacy);
+ }
  for(const row of networkRows){
   diagnosticLine(root,"Frame "+(row.frameId??"não informado")+" | "+(row.initiator||"Iniciador não informado")+" → "+row.destination+" | "+row.outcome+" | "+row.count+" evento(s)"+(row.cached?" | cache informado":""));
  }
