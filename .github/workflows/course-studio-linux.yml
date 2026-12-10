@@ -100,7 +100,7 @@ jobs:
             -v "$RUNNER_TEMP/arch-input:/input:ro" \
             -v "$RUNNER_TEMP/arch-output:/output" \
             archlinux:base-devel bash -euc '
-              pacman -Syu --noconfirm --needed ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig ttf-dejavu libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
+              pacman -Syu --noconfirm --needed git ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig ttf-dejavu libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
               useradd -m builder
               install -d -o builder -g builder /home/builder/output
               runuser -u builder -- bash /repo/scripts/package-linux.sh arch /input/CourseDownloaderStudio-linux-x64-preview.tar.gz /home/builder/output
