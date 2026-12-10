@@ -96,24 +96,30 @@ public partial class MainWindow : Window
         {
             var file=await ReleaseUpdater.DownloadAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
             downloadedUpdate=availableUpdate;downloadedUpdatePath=file;
-            UpdateStatus.Text="Pacote validado por SHA-256: "+file+(UpdateInstaller.Supported(availableUpdate.AssetName)?" . Clique em Instalar e fechar Studio para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
+            UpdateStatus.Text="Pacote validado por SHA-256: "+file+((UpdateInstaller.Supported(availableUpdate.AssetName)||PortableUpdateInstaller.Supported(availableUpdate.AssetName))?" . Clique em Instalar atualização para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
         }
         catch(OperationCanceledException){UpdateStatus.Text="Transferência cancelada.";}
         catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
-        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;InstallUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;InstallUpdate.IsEnabled=downloadedUpdate!=null&&(UpdateInstaller.Supported(downloadedUpdate.AssetName)||PortableUpdateInstaller.Supported(downloadedUpdate.AssetName));}
     }
     private async void InstallUpdateClick(object sender,RoutedEventArgs e)
     {
         if(updateOperation!=null||downloadedUpdate==null||downloadedUpdatePath==null)return;
         if(cancellation!=null||PublicationPanel.IsBusy){UpdateStatus.Text="Finalize os downloads e operações do YouTube antes de atualizar.";return;}
-        if(MessageBox.Show("O Studio será fechado e a atualização instalada. Guarde alterações da biblioteca antes de continuar. A edição anterior será preservada como backup. Continuar?","Instalar atualização",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        if(MessageBox.Show("O Studio será fechado para a instalação do EXE único. No ZIP, a nova versão será extraída em outra pasta ao lado do pacote baixado, sem fechar ou alterar a edição atual. Guarde alterações da biblioteca antes de continuar. Continuar?","Instalar atualização",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(5));
         CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;
         PreparedUpdate? prepared=null;
-        try{UpdateStatus.Text="Preparando e verificando novamente o pacote...";prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
+        try{UpdateStatus.Text="Preparando e verificando novamente o pacote...";if(PortableUpdateInstaller.Supported(downloadedUpdate.AssetName))
+            {
+                var executable=await PortableUpdateInstaller.InstallAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);
+                UpdateStatus.Text="Nova versão instalada em "+executable+" . Feche o Studio e abra o novo executável. A edição anterior permanece intacta.";
+                downloadedUpdate=null;downloadedUpdatePath=null;return;
+            }
+            prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
         catch(OperationCanceledException){UpdateStatus.Text="Preparação cancelada.";}
         catch(Exception ex){UpdateStatus.Text="Não foi possível preparar a instalação: "+ex.Message;}
-        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;InstallUpdate.IsEnabled=downloadedUpdate!=null&&UpdateInstaller.Supported(downloadedUpdate.AssetName);CancelUpdate.IsEnabled=false;}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;InstallUpdate.IsEnabled=downloadedUpdate!=null&&(UpdateInstaller.Supported(downloadedUpdate.AssetName)||PortableUpdateInstaller.Supported(downloadedUpdate.AssetName));CancelUpdate.IsEnabled=false;}
         if(prepared==null)return;
         using(prepared){pendingInstall=prepared;try{Close();}finally{pendingInstall=null;}}
     }
