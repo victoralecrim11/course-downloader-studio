@@ -87,14 +87,15 @@ jobs:
             -v "$RUNNER_TEMP/arch-input:/input:ro" \
             -v "$RUNNER_TEMP/arch-output:/output" \
             archlinux:base-devel bash -euc '
-              pacman -Syu --noconfirm --needed ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
+              pacman -Syu --noconfirm --needed ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig ttf-dejavu libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
               useradd -m builder
               install -d -o builder -g builder /home/builder/output
               runuser -u builder -- bash /repo/scripts/package-linux.sh arch /input/CourseDownloaderStudio-linux-x64-preview.tar.gz /home/builder/output
               pkg=$(find /home/builder/output -maxdepth 1 -name "*.pkg.tar.zst" -print -quit)
               test -n "$pkg"
               pacman -U --noconfirm "$pkg"
-              # The installed package must pull in real fonts, not only fontconfig.
+              # makepkg requires dependencies installed at build time; also verify the package declares them.
+              bsdtar -xOf "$pkg" .PKGINFO | grep -Fx "depend = ttf-dejavu"
               pacman -Q ttf-dejavu
               test -n "$(runuser -u builder -- fc-list : family)"
               runuser -u builder -- fc-match sans-serif
