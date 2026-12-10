@@ -11,7 +11,7 @@ A publicação self-contained e single-file inclui o runtime .NET 10 para Window
 
 ## Atualizações e validação
 Cada push na main gera um novo artefato depois dos testes. A pipeline exige exatamente um arquivo de saída e executa o bundle em modo --verify-package, verificando os hashes dos motores incorporados e executando apenas seus comandos de versão, sem baixar vídeos. O SHA-256 do EXE fica no log da publicação. Os artefatos têm retenção de 30 dias.
-Não há publicação automática em Releases enquanto a conformidade de redistribuição dos motores herdados não estiver integralmente auditada. Consulte THIRD-PARTY.md.
+O atualizador interno consulta somente releases oficiais publicadas; veja [UPDATES.md](UPDATES.md). Não há publicação automática em Releases enquanto a conformidade de redistribuição dos motores herdados não estiver integralmente auditada. Consulte THIRD-PARTY.md.
 
 ## Compilar localmente (somente se autorizado e com SDK disponível)
 Na raiz:

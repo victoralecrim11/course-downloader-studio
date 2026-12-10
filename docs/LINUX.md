@@ -10,7 +10,7 @@ A migração mantém a aplicação WPF e seu pipeline Windows intactos. O novo p
 | Seleção de pasta e edição de metadados por aula | Implementado |
 | Biblioteca MP4, downloads simultâneos, progresso e cancelamento | Implementado |
 | Compilação por módulo/curso e temas claro/escuro | Implementado |
-| Extensão | Exportação e importação manual TXT/JSON |
+| Extensão | Cache local, exportação TXT/JSON e integração via Native Messaging |
 | Native Messaging e histórico protegido | Implementados; integração real no CachyOS a validar |
 | OAuth YouTube, contas, fila e playlists | Portados; autorização e publicação reais a validar |
 | Edição em lote e pausa individual | Implementadas |
@@ -23,7 +23,7 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 ## CachyOS / Arch Linux x86_64
 
 1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
-2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e motores e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
+2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e download > Motores e opções avançadas e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
 3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
 
 ```bash
@@ -51,7 +51,7 @@ Para teste de abertura com servidor X virtual: `VERIFY_LINUX_UI=1 bash scripts/p
 
 No KDE Plasma, habilite e desbloqueie o serviço de segredos (KWallet com suporte a org.freedesktop.secrets, ou um Secret Service compatível). O comando /usr/bin/secret-tool deve estar disponível na sessão gráfica. A aplicação não solicita senha do cofre diretamente. Sem o serviço, a persistência de URLs e credenciais fica indisponível; não apague o cofre para tentar reparar uma sessão. A edição WPF usa DPAPI; credenciais antigas do Windows não são transferidas ao Linux.
 
-Na aba YouTube Studio, clique em Conectar Google (.json) e selecione o mesmo JSON OAuth desktop utilizado no Windows (não transfira os arquivos DPAPI). Desbloqueie o cofre Linux se solicitado, confirme a conta no navegador e revise os vídeos, direitos, público infantil e playlist antes de enviar. A sessão e fila ficam separadas por canal; os limites oficiais permanecem aplicáveis. Nenhum upload ocorre automaticamente na abertura. O comportamento segue o [guia YouTube](YOUTUBE-INTEGRATION.md), porém o novo painel ainda necessita testes reais de autenticação e publicação. Os tokens de teste continuam sujeitos às políticas do Google.
+Na aba YouTube Studio, clique em Conectar com Google. Na primeira conexão sem cliente incorporado ou salvo, use Configurar OAuth (.json) uma vez; pode reutilizar o mesmo JSON OAuth desktop do Windows (não transfira arquivos DPAPI). Desbloqueie o cofre Linux se solicitado, confirme a conta no navegador e revise os vídeos, direitos, público infantil e playlist antes de enviar. A sessão e fila ficam separadas por canal; os limites oficiais permanecem aplicáveis. Nenhum upload ocorre automaticamente na abertura. O comportamento segue o [guia YouTube](YOUTUBE-INTEGRATION.md), porém o novo painel ainda necessita testes reais de autenticação e publicação. Os tokens de teste continuam sujeitos às políticas do Google.
 
 ## Extensão e Native Messaging
 
@@ -61,7 +61,7 @@ Instale a extensão Chrome/Chromium/Edge a partir do repositório autorizado; co
 bash register-native-host-linux.sh chromium ID_DA_EXTENSAO "$(realpath ./CourseDownloaderStudio.Avalonia)"
 ```
 
-Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível.
+Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível. Consulte o [guia atualizado da extensão 0.1.4](BROWSER-EXTENSION.md) para instalação, cache, atualização e diagnóstico.
 
 ## Empacotamento
 
@@ -78,7 +78,7 @@ Arch requer base-devel/makepkg, dependências instaladas e usuário não root. D
 ## Pendências e limitações
 
 - Validar KDE/XWayland no CachyOS, upload real, troca de contas Google e extensão real no navegador.
-- Revisar paridade com WPF: seleção múltipla de células, persistência da preferência de tema, gerenciamento da caixa de entrada e demais detalhes de UX.
+- Revisar paridade com WPF: seleção múltipla de células, gerenciamento da caixa de entrada e demais detalhes de UX.
 - Consolidar o código dos serviços YouTube atualmente portado para as duas interfaces, e revisar a redistribuição de dependências.
 - RPM e Flatpak não estão implementados.
 
@@ -86,6 +86,6 @@ Use apenas vídeos autorizados. A autorização para baixar não implica autoriz
 
 ## Interface da biblioteca
 
-A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. A versão do pacote Arch foi incrementada para 0.1.0-3; feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
+A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. Feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
 
 A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). O pacote Arch desta revisão tem versão 1.1.0-1.
