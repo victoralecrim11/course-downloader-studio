@@ -59,7 +59,7 @@ public sealed class StudioWindow : Window
     private readonly ComboBox concurrency = new() { ItemsSource = new[] { "1", "2", "4", "8" }, SelectedIndex = 1 };
     private readonly ComboBox compilation = new() { ItemsSource = new[] { "Aulas separadas", "Por módulo", "Curso completo" }, SelectedIndex = 0 };
     private readonly TextBlock status = new() { Text = "Importe uma lista autorizada ou carregue seus MP4 locais.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private readonly TextBlock counters = new();
+    private readonly WrapPanel counters = new();
     private readonly ProgressBar totalProgress = new() { Minimum = 0, Maximum = 100, Height = 8 };
     private readonly DataGrid list = new()
     {
@@ -72,9 +72,8 @@ public sealed class StudioWindow : Window
     private readonly TextBlock emptyLibrary=new(){Text="Nenhuma aula na biblioteca. Importe uma lista ou carregue vídeos da pasta.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private Grid? libraryGrid;
     private Grid? libraryTableArea;
-    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly TextBlock hiddenLibrary=new(){Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12),IsVisible=false};
+    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
+    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
     private ScrollViewer? settingsScroll;
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
     private DataGridColumn? urlColumn;
@@ -236,6 +235,8 @@ public sealed class StudioWindow : Window
         }},false);
         settingsScroll=new ScrollViewer{MaxHeight=260,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content=new StackPanel{Spacing=5,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
+        focusLibrary.Classes.Add("blue");hideLibrary.Classes.Add("purple");pause.Classes.Add("amber");resume.Classes.Add("green");cancel.Classes.Add("red");
+        checkUpdate.Classes.Add("blue");downloadUpdate.Classes.Add("blue");installUpdate.Classes.Add("green");cancelUpdate.Classes.Add("red");
         focusLibrary.Click+=(_,_)=>SetLibraryView(settingsScroll.IsVisible?"expanded":"normal");
         hideLibrary.Click+=(_,_)=>SetLibraryView(libraryTableArea?.IsVisible==false?"normal":"hidden");
         var tools = new WrapPanel { Children = {
@@ -258,9 +259,8 @@ public sealed class StudioWindow : Window
         library.Children.Add(settingsScroll);Grid.SetRow(tools,1);library.Children.Add(tools);
         var tableArea=new Grid{Margin=new Thickness(0,6,0,6),Children={list,emptyLibrary}};
         libraryTableArea=tableArea;Grid.SetRow(tableArea,2);library.Children.Add(tableArea);
-        Grid.SetRow(hiddenLibrary,2);library.Children.Add(hiddenLibrary);
         Grid.SetRow(bottom,3);library.Children.Add(bottom);
-        library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.34,76,300);
+        library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=libraryTableArea?.IsVisible==false?double.PositiveInfinity:Math.Clamp(e.NewSize.Height*0.34,76,300);
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
@@ -292,7 +292,12 @@ public sealed class StudioWindow : Window
         if(settingsScroll==null||libraryTableArea==null)return;
         settingsScroll.IsVisible=mode!="expanded";
         libraryTableArea.IsVisible=mode!="hidden";
-        hiddenLibrary.IsVisible=mode=="hidden";
+        if(libraryGrid!=null)
+        {
+            libraryGrid.RowDefinitions[0].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            libraryGrid.RowDefinitions[2].Height=mode=="hidden"?new GridLength(0):new GridLength(1,GridUnitType.Star);
+            settingsScroll.MaxHeight=mode=="hidden"?double.PositiveInfinity:Math.Clamp(libraryGrid.Bounds.Height*0.34,76,300);
+        }
         focusLibrary.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
         hideLibrary.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
     }
@@ -353,7 +358,8 @@ public sealed class StudioWindow : Window
     private static StackPanel Labeled(string label, Control c) { c.HorizontalAlignment=HorizontalAlignment.Stretch;return new(){Spacing=3,Children={new TextBlock{Text=label,FontWeight=Avalonia.Media.FontWeight.SemiBold},c}}; }
     private Button ActionButton(string label, Func<Task> action)
     {
-        var b = new Button { Content = label, Margin = new Thickness(0,0,6,4) };
+        var b = new Button { Content = label, Margin = new Thickness(0,0,8,6) };
+        b.Classes.Add(label.StartsWith("Baixar")?"green":label.StartsWith("Unir")?"purple":"blue");
         b.Click += async (_, _) =>
         {
             if (operation != null) return;
@@ -366,7 +372,7 @@ public sealed class StudioWindow : Window
     private static Task RunSync(Action action) { action(); return Task.CompletedTask; }
     private void Refresh()
     {
-        counters.Text = $"Aulas: {rows.Count} | Selecionadas: {list.SelectedItems.Count} | Ativas: {rows.Count(r=>r.State=="Baixando")} | Concluídas/locais: {rows.Count(r => r.Percent == 100)} | Falhas: {rows.Count(r => r.State == "Falhou")} | Pausadas: {rows.Count(r=>r.State=="Pausado")}";
+        StudioCounters.Render(counters,$"Aulas: {rows.Count} | Selecionadas: {list.SelectedItems.Count} | Ativas: {rows.Count(r=>r.State=="Baixando")} | Concluídas/locais: {rows.Count(r => r.Percent == 100)} | Falhas: {rows.Count(r => r.State == "Falhou")} | Pausadas: {rows.Count(r=>r.State=="Pausado")}");
         totalProgress.Value = rows.Count == 0 ? 0 : rows.Average(r => r.Percent);
     }
     private string Root() => ExistingVideos.NormalizeRoot(root.Text ?? "");
@@ -550,9 +556,9 @@ public sealed class StudioWindow : Window
         SetLibraryView("expanded");UpdateLayout();
         if(settingsScroll?.IsVisible!=false||libraryTableArea?.IsVisible!=true)throw new InvalidOperationException("Library expand regression.");
         SetLibraryView("hidden");UpdateLayout();
-        if(libraryTableArea?.IsVisible!=false||!hiddenLibrary.IsVisible||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
+        if(libraryTableArea?.IsVisible!=false||libraryGrid?.RowDefinitions[2].Height.Value!=0||libraryGrid?.RowDefinitions[0].Height.IsStar!=true||!double.IsPositiveInfinity(settingsScroll!.MaxHeight)||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
         SetLibraryView("expanded");UpdateLayout();
-        if(libraryTableArea?.IsVisible!=true||hiddenLibrary.IsVisible)throw new InvalidOperationException("Library expand from hidden regression.");
+        if(libraryTableArea?.IsVisible!=true||libraryGrid?.RowDefinitions[2].Height.IsStar!=true)throw new InvalidOperationException("Library expand from hidden regression.");
         SetLibraryView("normal");UpdateLayout();
         if(list.SelectedItems.Count!=2||rows.Count!=2)throw new InvalidOperationException("Library view lost selection.");
         rows[0].Update("Concluído",100);Refresh();

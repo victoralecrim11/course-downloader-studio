@@ -50,5 +50,10 @@ internal static class ThemePreferences
         Brush("StudioHeader", dark ? "#0B1220" : "#192337");
         Brush("StudioPrimary", dark ? "#284B8C" : "#D8E4FF");
         Brush("StudioPrimaryText", dark ? "#FFFFFF" : "#172554");
+        Brush("StudioActionBlue", "#1D4ED8");
+        Brush("StudioActionGreen", "#047857");
+        Brush("StudioActionRed", "#B91C1C");
+        Brush("StudioActionPurple", "#6D28D9");
+        Brush("StudioActionAmber", "#92400E");
     }
 }

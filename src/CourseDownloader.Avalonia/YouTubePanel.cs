@@ -123,9 +123,9 @@ public partial class YouTubePanel : UserControl
     private StackPanel? ToolbarHost;
     private ScrollViewer? queueSettings;
     private Grid? queueTableArea;
-    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly TextBlock hiddenQueue=new(){Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12),IsVisible=false};
+    private Grid? queueLayout;
+    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
+    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
     private readonly TextBlock EmptyQueue=new(){Text="Nenhum vídeo na fila. Conecte sua conta e carregue a biblioteca ou adicione MP4.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private readonly ComboBox LoginBrowser=new(){ItemsSource=GoogleLogin.Browsers,SelectedIndex=0,MinWidth=200};
     private readonly ComboBox SavedAccounts=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(AccountChoice.Id))};
@@ -138,7 +138,7 @@ public partial class YouTubePanel : UserControl
     private readonly WrapPanel PlaylistPicker=new(){Orientation=Orientation.Horizontal};
     private readonly TextBlock PlaylistNotice=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBlock Channel=new(){Text="Nenhuma conta conectada"};
-    private readonly TextBlock Counters=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
+    private readonly WrapPanel Counters=new();
     private readonly TextBlock LimitNotice=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBlock Status=new(){Text="Conecte o Google para iniciar.",TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly CheckBox LongVideos=new(){Content="Canal autorizado para vídeos acima de 15 minutos",IsChecked=false};
@@ -148,7 +148,7 @@ public partial class YouTubePanel : UserControl
     private readonly ProgressBar OverallProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button Upload=new(){Content="Enviar / retomar selecionados",IsEnabled=false};
     private readonly Button Cancel=new(){Content="Cancelar operação",IsEnabled=false};
-    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,5,4)};b.Click+=handler;return b;}
+    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,8,6)};b.Classes.Add(label.StartsWith("Conectar")?"green":label.StartsWith("Remover")||label.StartsWith("Desconectar")?"red":label.StartsWith("Renovar")||label.StartsWith("Configurar")||label.StartsWith("Organizar")?"purple":label.StartsWith("Regularizar")?"amber":"blue");b.Click+=handler;return b;}
     private static StackPanel Labelled(string title,Control control)
     {
         control.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -199,6 +199,7 @@ public partial class YouTubePanel : UserControl
         TextColumn("Duração",nameof(UploadRow.DurationText),88);
         TextColumn("Playlist",nameof(UploadRow.PlaylistStatus),105);
         TextColumn("Detalhes",nameof(UploadRow.Detail),2,true);
+        Upload.Classes.Add("green");Cancel.Classes.Add("red");focusQueue.Classes.Add("blue");hideQueue.Classes.Add("purple");
         Upload.Click+=UploadClick;Cancel.Click+=CancelClick;
         var bottom=new StackPanel{Spacing=6,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};
         var tools=new WrapPanel{Children={Btn("Carregar vídeos da biblioteca",LoadClick),Btn("Adicionar MP4",FilesClick),Btn("Atualizar situação no YouTube",RefreshClick),Btn("Verificar canal",VerifyChannelClick)}};
@@ -208,7 +209,8 @@ public partial class YouTubePanel : UserControl
         var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,Auto,*,Auto")};
         SettingsExpander=new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
         var scroll=new ScrollViewer{Content=SettingsExpander,MaxHeight=300,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        grid.SizeChanged+=(_,e)=>scroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.37,90,330);
+        queueLayout=grid;
+        grid.SizeChanged+=(_,e)=>scroll.MaxHeight=queueTableArea?.IsVisible==false?double.PositiveInfinity:Math.Clamp(e.NewSize.Height*0.37,90,330);
         queueSettings=scroll;
         focusQueue.Click+=(_,_)=>SetQueueView(scroll.IsVisible?"expanded":"normal");
         hideQueue.Click+=(_,_)=>SetQueueView(queueTableArea?.IsVisible==false?"normal":"hidden");
@@ -216,7 +218,6 @@ public partial class YouTubePanel : UserControl
         Grid.SetRow(scroll,1);grid.Children.Add(scroll);Grid.SetRow(toolbarHost,2);grid.Children.Add(toolbarHost);
         var queueArea=new Grid{Children={Queue,EmptyQueue},Margin=new Thickness(0,6,0,6)};
         queueTableArea=queueArea;Grid.SetRow(queueArea,3);grid.Children.Add(queueArea);
-        Grid.SetRow(hiddenQueue,3);grid.Children.Add(hiddenQueue);
         Grid.SetRow(bottom,4);grid.Children.Add(bottom);Content=grid;
         rows.CollectionChanged+=(_,_)=>EmptyQueue.IsVisible=rows.Count==0;
     }
@@ -225,7 +226,12 @@ public partial class YouTubePanel : UserControl
         if(queueSettings==null||queueTableArea==null)return;
         queueSettings.IsVisible=mode!="expanded";
         queueTableArea.IsVisible=mode!="hidden";
-        hiddenQueue.IsVisible=mode=="hidden";
+        if(queueLayout!=null)
+        {
+            queueLayout.RowDefinitions[1].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            queueLayout.RowDefinitions[3].Height=mode=="hidden"?new GridLength(0):new GridLength(1,GridUnitType.Star);
+            queueSettings.MaxHeight=mode=="hidden"?double.PositiveInfinity:Math.Clamp(queueLayout.Bounds.Height*0.37,90,330);
+        }
         focusQueue.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
         hideQueue.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
     }
@@ -485,6 +491,7 @@ public partial class YouTubePanel : UserControl
         if(!IsBusy&&service!=null)
             foreach (var path in paths) Add(new(rows.Count + 1, System.IO.Path.GetFileNameWithoutExtension(path), "", path));
     }
+    private string counterSnapshot="";
     private void RefreshCounters()
     {
         var selected=rows.Where(r=>r.Selected).ToList();
@@ -496,7 +503,8 @@ public partial class YouTubePanel : UserControl
         int waiting=selected.Count(r=>r.State==UploadState.Waiting);
         int limited=selected.Count(r=>r.State==UploadState.WaitingLimit);
         int active=selected.Count(r=>r.State==UploadState.Sending);
-        Counters.Text=$"Selecionados: {selected.Count} | Recebidos (total): {received} | Processados: {processed} | Processando: {pending} | Falhas/rejeições: {failed} | Não confirmados/cancelados: {uncertain} | Aguardando: {waiting} | Aguardando limite: {limited} | Enviando: {active} | Playlists pendentes: {selected.Count(r=>r.PlaylistPending&&r.VideoId!=null)}";
+        counterSnapshot=$"Selecionados: {selected.Count} | Recebidos (total): {received} | Processados: {processed} | Processando: {pending} | Falhas/rejeições: {failed} | Não confirmados/cancelados: {uncertain} | Aguardando: {waiting} | Aguardando limite: {limited} | Enviando: {active} | Playlists pendentes: {selected.Count(r=>r.PlaylistPending&&r.VideoId!=null)}";
+        StudioCounters.Render(Counters,counterSnapshot);
         OverallProgress.Value=selected.Count==0?0:selected.Average(r=>r.Percent);
         LimitNotice.Text=blockedUntil is DateTimeOffset until?$"Limite do canal: nova tentativa manual sugerida após {until.ToLocalTime():dd/MM HH:mm}. O horário é estimado, não confirmado pelo YouTube.":limited>0?"Há vídeos aguardando liberação de limite. Retome manualmente quando resolvido.":"";
     }
@@ -1027,20 +1035,20 @@ public partial class YouTubePanel : UserControl
             SetQueueView("expanded");UpdateLayout();
             if(queueSettings?.IsVisible!=false||queueTableArea?.IsVisible!=true||!focusQueue.IsEnabled)throw new InvalidOperationException("Upload expand regression.");
             SetQueueView("hidden");UpdateLayout();
-            if(queueTableArea?.IsVisible!=false||!hiddenQueue.IsVisible||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
+            if(queueTableArea?.IsVisible!=false||queueLayout?.RowDefinitions[3].Height.Value!=0||queueLayout?.RowDefinitions[1].Height.IsStar!=true||!double.IsPositiveInfinity(queueSettings!.MaxHeight)||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
             SetQueueView("expanded");UpdateLayout();
-            if(queueTableArea?.IsVisible!=true||hiddenQueue.IsVisible)throw new InvalidOperationException("Upload expand from hidden regression.");
+            if(queueTableArea?.IsVisible!=true||queueLayout?.RowDefinitions[3].Height.IsStar!=true)throw new InvalidOperationException("Upload expand from hidden regression.");
             SetQueueView("normal");UpdateLayout();
             if(!rows.Contains(sample)||queueSettings?.IsVisible!=true)throw new InvalidOperationException("Upload view lost queue.");
             sample.SetState(UploadState.Sending);
             sample.SetProgress(50,100,2);
-            if (sample.Percent != 50 || OverallProgress.Value != 50 || !Counters.Text.Contains("Enviando: 1"))
+            if (sample.Percent != 50 || OverallProgress.Value != 50 || !counterSnapshot.Contains("Enviando: 1"))
                 throw new InvalidOperationException("Upload progress regression.");
             sample.VideoId="synthetic";sample.SetState(UploadState.Received);
-            if (!Counters.Text.Contains("Recebidos (total): 1") || !Counters.Text.Contains("Processando: 1") || sample.Percent != 100)
+            if (!counterSnapshot.Contains("Recebidos (total): 1") || !counterSnapshot.Contains("Processando: 1") || sample.Percent != 100)
                 throw new InvalidOperationException("Upload receipt regression.");
             sample.SetState(UploadState.Rejected,UploadOutcome.Explain("length"));
-            if (!Counters.Text.Contains("Falhas/rejeições: 1") || !Counters.Text.Contains("Processados: 0"))
+            if (!counterSnapshot.Contains("Falhas/rejeições: 1") || !counterSnapshot.Contains("Processados: 0"))
                 throw new InvalidOperationException("Remote rejection counter regression.");
         }
         finally { SetQueueView("normal");rows.Remove(sample); Busy(false); RefreshCounters(); }

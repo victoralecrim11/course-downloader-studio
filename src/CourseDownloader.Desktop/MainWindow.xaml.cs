@@ -132,6 +132,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        LibraryLayout.SizeChanged+=(_,_)=>{if(LessonGrid.Visibility!=Visibility.Collapsed)LibrarySettingsScroll.MaxHeight=Math.Max(76,LibraryLayout.ActualHeight*0.34);};
         Destination.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Cursos");
         LessonGrid.ItemsSource = rows;
         ThemeToggle.IsChecked = ThemePreferences.Load();
@@ -558,9 +559,9 @@ public partial class MainWindow : Window
             ShowDetails.IsChecked = false;
             FocusTable.IsChecked = false;
             HideTableClick(HideTable,new RoutedEventArgs());
-            if(LessonGrid.Visibility!=Visibility.Collapsed||TableHiddenNotice.Visibility!=Visibility.Visible||rows.Count!=2)throw new InvalidOperationException("Library hide regression.");
+            if(LessonGrid.Visibility!=Visibility.Collapsed||LibraryTableRow.Height.Value!=0||!LibrarySettingsRow.Height.IsStar||rows.Count!=2)throw new InvalidOperationException("Library hide regression.");
             FocusTable.IsChecked=true;
-            if(LessonGrid.Visibility!=Visibility.Visible||TableHiddenNotice.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Library expand from hidden regression.");
+            if(LessonGrid.Visibility!=Visibility.Visible||!LibraryTableRow.Height.IsStar)throw new InvalidOperationException("Library expand from hidden regression.");
             FocusTable.IsChecked=false;
             UpdateLayout();
             if (!SettingsExpander.IsExpanded || UrlColumn.Visibility != Visibility.Collapsed)
@@ -661,13 +662,16 @@ public partial class MainWindow : Window
         if(expanded)SetTableHidden(false);
         SettingsExpander.IsExpanded = !expanded;
         SettingsPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
+        LibrarySettingsScroll.Visibility=SettingsPanel.Visibility;
         FocusTable.Content = expanded ? "Restaurar configurações" : "Expandir tabela";
     }
     private void SetTableHidden(bool hidden)
     {
-        if(LessonGrid==null||HideTable==null||TableHiddenNotice==null)return;
+        if(LessonGrid==null||HideTable==null||LibraryTableRow==null||LibrarySettingsRow==null)return;
         LessonGrid.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
-        TableHiddenNotice.Visibility=hidden?Visibility.Visible:Visibility.Collapsed;
+        LibraryTableRow.Height=hidden?new GridLength(0):new GridLength(1,GridUnitType.Star);
+        LibrarySettingsRow.Height=hidden?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+        LibrarySettingsScroll.MaxHeight=hidden?double.PositiveInfinity:Math.Max(76,LibraryLayout.ActualHeight*0.34);
         HideTable.Content=hidden?"Mostrar tabela":"Ocultar tabela";
     }
     private void HideTableClick(object sender,RoutedEventArgs e)
@@ -954,7 +958,9 @@ public partial class MainWindow : Window
         var eta = active.Length > 0 && active.All(r => r.Eta.HasValue) ? active.Max(r => r.Eta) : null;
         Progress.Value = done + skipped + failed + canceled;
         Metrics.Text = $"Ativos: {active.Length} | Velocidade medida: {LessonRow.FormatSpeed(speed)} | Restante dos ativos: {(eta.HasValue ? eta.Value.ToString(@"hh\:mm\:ss") : "—")}";
+        StudioCounters.RenderText(Metrics,Metrics.Text);
         Summary.Text = $"Concluídas: {done} | Existentes: {skipped} | Falhas: {failed} | Pausadas: {paused} | Canceladas: {canceled}";
+        StudioCounters.RenderText(Summary,Summary.Text);
     }
     private void PauseClick(object sender, RoutedEventArgs e)
     {
