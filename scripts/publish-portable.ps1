@@ -32,6 +32,10 @@ foreach ($name in $required) {
         throw "Missing package component: $name"
     }
 }
+[xml]$studioProject = Get-Content -LiteralPath $project -Raw
+$expectedVersion = @($studioProject.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+$actualVersion = (Get-Item -LiteralPath (Join-Path $out 'CourseDownloaderStudio.exe')).VersionInfo.FileVersion
+if ($actualVersion -ne "$expectedVersion.0") { throw "Executable version mismatch: $actualVersion expected $expectedVersion.0" }
 $packageCheck = Start-Process -FilePath (Join-Path $out 'CourseDownloaderStudio.exe') -ArgumentList '--verify-package' -PassThru
 if (!$packageCheck.WaitForExit(60000)) { $packageCheck.Kill($true); throw 'Package verification timed out.' }
 if ($packageCheck.ExitCode -ne 0) { throw "Package verification failed: $($packageCheck.ExitCode)" }
