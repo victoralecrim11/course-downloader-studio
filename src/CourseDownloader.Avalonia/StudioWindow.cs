@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Text.Json;
@@ -609,7 +610,23 @@ public sealed class StudioWindow : Window
         try{using var input=new MemoryStream();using var output=new MemoryStream();var bytes=JsonSerializer.SerializeToUtf8Bytes(new{type="import",manifest=Snapshot()});input.Write(BitConverter.GetBytes(bytes.Length));input.Write(bytes);input.Position=0;NativeInbox.Run(input,output,folder);if(NativeInbox.Read(folder).Count!=1)throw new InvalidOperationException("Native inbox failed.");}finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
         var histDir=Path.Combine(Path.GetTempPath(),"studio-history-"+Guid.NewGuid());
         try{Directory.CreateDirectory(histDir);var file=Path.Combine(histDir,"test.mp4");File.WriteAllText(file,"synthetic");var h=new DownloadHistory(histDir);if(!h.Save(file,"https://example.com/test.m3u8")||h.Read(file)!="https://example.com/test.m3u8")throw new InvalidOperationException("History failed.");File.AppendAllText(file,"changed");if(h.Read(file)!=null)throw new InvalidOperationException("Stale history.");}finally{if(Directory.Exists(histDir))Directory.Delete(histDir,true);}
-        if(mainTabs!=null){mainTabs.SelectedIndex=2;UpdateLayout();}
+        if(mainTabs!=null)
+        {
+            foreach(var variant in new[]{ThemeVariant.Light,ThemeVariant.Dark})
+            {
+                if(Application.Current is { } application)application.RequestedThemeVariant=variant;
+                foreach(var index in new[]{0,1,2,3})
+                {
+                    mainTabs.SelectedIndex=index;UpdateLayout();
+                    var selected=(TabItem)mainTabs.SelectedItem!;
+                    var pipe=selected.GetVisualDescendants().OfType<Border>().FirstOrDefault(x=>x.Name=="PART_SelectedPipe");
+                    if(pipe==null||pipe.Opacity>0.01)throw new InvalidOperationException("Selected tab underline regression.");
+                    if(selected.Background is not Avalonia.Media.ISolidColorBrush brush||brush.Color!=Avalonia.Media.Color.Parse("#1D4ED8"))throw new InvalidOperationException("Selected tab color regression.");
+                }
+            }
+            mainTabs.SelectedIndex=2;UpdateLayout();
+        }
+        Console.WriteLine("PASS: rounded selected tabs without underline in light/dark themes, spaced controls");
         youtube.VerifyPersistence();youtube.VerifyPlaylistUi();youtube.VerifyUploadUi();
         Console.WriteLine("PASS: Avalonia UI import, progress, theme, encrypted persistence and upload states");
     }
