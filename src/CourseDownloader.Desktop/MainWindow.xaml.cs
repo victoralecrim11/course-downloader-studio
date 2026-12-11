@@ -55,7 +55,9 @@ public partial class MainWindow : Window
 {
     private readonly ObservableCollection<LessonRow> rows = [];
     private CancellationTokenSource? cancellation;
-    private bool themeReady;
+    private bool themeReady,scanningDestination,localLibraryLoaded;
+    private string? localFolderLoaded;
+    private readonly bool verifyImport=Environment.GetCommandLineArgs().Contains("--verify-import",StringComparer.Ordinal);
     private DownloadHistory history = new();
     private int historyFailures;
     private readonly Dictionary<int, DownloadJobGate> gates = new();
@@ -154,7 +156,10 @@ public partial class MainWindow : Window
         LibraryLayout.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         LibraryTools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         LibraryFooter.SizeChanged+=(_,_)=>ResizeLibrarySettings();
-        Destination.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Cursos");
+        var saved=verifyImport?null:LibraryPreferences.Load();
+        Destination.Text=saved?.Path??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"Cursos");
+        DirectDestination.IsChecked=saved?.Direct??false;
+        CourseName.Text=saved?.Course??"";
         LessonGrid.ItemsSource = rows;
         ThemeToggle.IsChecked = ThemePreferences.Load();
         ApplyTheme(ThemeToggle.IsChecked == true);
@@ -167,7 +172,7 @@ public partial class MainWindow : Window
         PublicationPanel.Course = () => CourseName.Text;
         PublicationPanel.Library = GetUploadRows;
         themeReady = true;
-        ScanExisting();
+        ScanExisting(loadWhenEmpty: saved!=null);
     }
     private void ThemeChanged(object sender, RoutedEventArgs e)
     {
@@ -186,6 +191,7 @@ public partial class MainWindow : Window
     }
     private void LoadManifest(CourseManifest manifest)
     {
+        localLibraryLoaded=false;localFolderLoaded=null;
         rows.Clear();
         CourseName.Text = manifest.Curso;
         ModuleName.Text = manifest.Modulo ?? "";
@@ -236,7 +242,7 @@ public partial class MainWindow : Window
             if (dialog.ShowDialog(this) == true)
             {
                 Destination.Text = dialog.FolderName;
-                ScanExisting();
+                ScanExisting(loadWhenEmpty:true);
             }
         });
     }
@@ -259,11 +265,17 @@ public partial class MainWindow : Window
 
     private void ScanExisting(bool loadWhenEmpty = false)
     {
-        if (!themeReady || cancellation != null) return;
+        if (!themeReady || cancellation != null || scanningDestination) return;
+        scanningDestination=true;
         try
         {
             var root = Root();
-            if (loadWhenEmpty && rows.Count == 0) LoadLocalRows(root);
+            SaveDestination();
+            if(loadWhenEmpty&&(rows.Count==0||localLibraryLoaded&&localFolderLoaded!=root))
+            {
+                if(localLibraryLoaded&&localFolderLoaded!=root&&Directory.Exists(root))rows.Clear();
+                if(rows.Count==0)LoadLocalRows(root);
+            }
             var manifest = Snapshot();
             var folders = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { root };
             if (!string.IsNullOrWhiteSpace(manifest.Curso))
@@ -305,24 +317,24 @@ public partial class MainWindow : Window
             ExistingSummary.Text = $"MP4 encontrados: {files} | Correspondências exatas: {exact} | Por ordem (confirmar): {possible}";
             if (rows.Count > 0) { Progress.Maximum = rows.Count; RefreshMetrics(); }
             UpdateSelectionLabel();
+            SaveDestination();
         }
         catch (Exception ex) when (ex is FormatException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         { ExistingSummary.Text = "Não foi possível verificar a pasta: " + ex.Message; }
+        finally{scanningDestination=false;}
     }
 
+    private void SaveDestination()
+    {
+        if(!themeReady||verifyImport)return;
+        try{LibraryPreferences.Save(new(Root(),Direct,CourseName.Text));}catch(FormatException){}
+    }
     private void LoadLocalRows(string root)
     {
-        var manifest = Snapshot();
-        var folder = Direct || string.IsNullOrWhiteSpace(manifest.Curso) ? root : manifest.CourseDirectory(root);
-        var videos = LocalLibrary.Read(folder, includeModules: Direct || !string.Equals(folder, root, StringComparison.OrdinalIgnoreCase));
-        bool rootFallback = false;
-        if (videos.Count == 0 && !Direct)
-        {
-            videos = LocalLibrary.Read(root, includeModules: false);
-            rootFallback = videos.Count > 0;
-        }
-        if (videos.Count == 0) return;
-        rows.Clear();
+        var discovery=LocalLibrary.Discover(root,CourseName.Text,Direct);
+        var folder=discovery.Folder;var videos=discovery.Videos;
+        if(videos.Count==0)return;
+        rows.Clear();localLibraryLoaded=true;localFolderLoaded=root;
         foreach (var video in videos)
         {
             var row = new LessonRow(video.Lesson with { Url = history.Read(video.Path) ?? "" }) { LocalPath = video.Path, Status = "Já existe (local)" };
@@ -331,7 +343,7 @@ public partial class MainWindow : Window
         }
         if (string.IsNullOrWhiteSpace(CourseName.Text))
             CourseName.Text = Path.GetFileName(Path.TrimEndingDirectorySeparator(folder)) is { Length: > 0 } name ? name : "Curso";
-        if (rootFallback || string.Equals(folder, root, StringComparison.OrdinalIgnoreCase))
+        if (discovery.Direct)
             DirectDestination.IsChecked = true;
         Progress.Maximum = rows.Count;
         LessonGrid.Items.Refresh();
@@ -1049,6 +1061,7 @@ public partial class MainWindow : Window
         if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
         if (cancellation != null) { e.Cancel = true; if(pendingInstall==null)cancellation.Cancel(); Summary.Text = "Finalize a operação antes de fechar."; return; }
         if(!PublicationPanel.SaveForClose()){e.Cancel=true;return;}
+        SaveDestination();
         if(pendingInstall!=null)
         {
             try{pendingInstall.Launch();}

@@ -46,6 +46,8 @@ internal sealed class LessonRow(Lesson lesson, string? path = null) : INotifyPro
 public sealed class StudioWindow : Window
 {
     private readonly ObservableCollection<LessonRow> rows = [];
+    private bool destinationReady,scanningDestination,localLibraryLoaded;
+    private string? lastLocalFolder;
     private readonly TextBox course = new() { Watermark = "Nome do curso" };
     private readonly TextBox module = new() { Watermark = "Módulo padrão (opcional)" };
     private readonly TextBox root = new() { Watermark = "Pasta de destino (absoluta)" };
@@ -212,7 +214,11 @@ public sealed class StudioWindow : Window
         Title = "Video Downloader Studio — Avalonia (prévia)";
         Width = 1280; Height = 850; MinWidth = 760; MinHeight = 560;
         var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        root.Text = Path.Combine(home, "Videos");
+        var saved=Program.VerifyUi?null:LibraryPreferences.Load();
+        var defaultVideos=Environment.GetFolderPath(Environment.SpecialFolder.MyVideos);
+        root.Text=saved?.Path??(string.IsNullOrWhiteSpace(defaultVideos)?Path.Combine(home,"Videos"):defaultVideos);
+        direct.IsChecked=saved?.Direct??false;
+        course.Text=saved?.Course??"";
         list.ItemsSource = rows;
         BuildLibraryColumns();
         rows.CollectionChanged+=(_,_)=>emptyLibrary.IsVisible=rows.Count==0;
@@ -228,13 +234,14 @@ public sealed class StudioWindow : Window
             if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;}
             if(operation!=null){e.Cancel=true;if(pendingInstall==null)operation.Cancel();status.Text="Finalize a operação antes de fechar.";return;}
             if(!Program.VerifyUi&&!youtube.SaveForClose()){e.Cancel=true;return;}
+            if(!Program.VerifyUi)SaveDestination();
             if(pendingInstall!=null)
             {
                 try{pendingInstall.Launch();}
                 catch(Exception ex){e.Cancel=true;updateStatus.Text="Não foi possível iniciar o instalador: "+ex.Message;}
             }
         };
-        youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
+        youtube.Library=()=>rows.Where(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath)&&LocalLibrary.IsInside(Root(),r.LocalPath)).Select(r=>new UploadRow(r.Lesson.Ordem,r.Lesson.Titulo,r.Lesson.Modulo??"",r.LocalPath!));
         youtube.Course=CourseName;youtube.Ffmpeg=()=>ffmpeg.Text;
         if(!Program.VerifyUi)Opened+=(_,_)=>{youtube.InitializePersistence();_=CheckUpdatesAsync();};
         var folderRow=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
@@ -327,6 +334,13 @@ public sealed class StudioWindow : Window
         header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "VIDEO DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+Program.AppVersion.ToString(3)+" • Prévia multiplataforma",FontSize=12}}});
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
+        destinationReady=true;
+        root.LostFocus+=(_,_)=>ScanDestination();
+        root.KeyDown+=(_,e)=>{if(e.Key==Avalonia.Input.Key.Enter){ScanDestination();e.Handled=true;}};
+        direct.IsCheckedChanged+=(_,_)=>ScanDestination(refreshLocal:true);
+        course.LostFocus+=(_,_)=>ScanDestination();
+        module.LostFocus+=(_,_)=>ScanDestination();
+        if(saved!=null)ScanDestination();
         if(!Program.VerifyUi)CheckMotors();
         if(!Program.VerifyUi&&OperatingSystem.IsLinux())try{var f=Path.Combine(LinuxSecrets.StateDirectory,"theme.txt");if(File.Exists(f)&&Application.Current is { } app)app.RequestedThemeVariant=File.ReadAllText(f)=="light"?ThemeVariant.Light:ThemeVariant.Dark;}catch{}
     }
@@ -451,14 +465,17 @@ public sealed class StudioWindow : Window
     private CourseManifest Snapshot(bool organize = false) => CourseManifest.Validate(new(CourseName(),module.Text,rows.Select(r=>r.Lesson).ToList()),organizeOnly:organize);
     private void SetManifest(CourseManifest manifest)
     {
+        localLibraryLoaded=false;lastLocalFolder=null;
         course.Text=manifest.Curso;module.Text=manifest.Modulo;rows.Clear();
         foreach(var lesson in manifest.Aulas)rows.Add(new(lesson));
-        Refresh();status.Text=$"{rows.Count} aulas importadas.";
+        Refresh();status.Text=$"{rows.Count} aulas importadas.";if(!Program.VerifyUi)ScanDestination();
     }
     private async Task PickFolder()
     {
-        var selected=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title="Escolher destino", AllowMultiple=false });
-        if(selected.FirstOrDefault()?.TryGetLocalPath() is string path)root.Text=path;
+        IStorageFolder? start=null;
+        try{var current=Root();if(Directory.Exists(current))start=await StorageProvider.TryGetFolderFromPathAsync(current);}catch(Exception ex) when(ex is IOException or FormatException or ArgumentException or UnauthorizedAccessException){}
+        var selected=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions { Title="Escolher destino", AllowMultiple=false,SuggestedStartLocation=start });
+        if(selected.FirstOrDefault()?.TryGetLocalPath() is string path){root.Text=path;ScanDestination(refreshLocal:true);}
     }
     private async Task ImportFile()
     {
@@ -487,14 +504,61 @@ public sealed class StudioWindow : Window
         await JsonSerializer.SerializeAsync(stream,manifest,new JsonSerializerOptions{WriteIndented=true});
         status.Text="JSON exportado. Pode conter URLs privadas; guarde com cuidado.";
     }
-    private void LoadLocal()
+    private void SaveDestination()
     {
-        var folder=direct.IsChecked==true?Root():Path.Combine(Root(),CourseManifest.SafeName(CourseName()));
-        var found=LocalLibrary.Read(folder,true);
-        if(found.Count==0){status.Text="Nenhum MP4 encontrado na pasta do curso.";return;}
-        rows.Clear();foreach(var item in found)rows.Add(new(item.Lesson with {Url=history.Read(item.Path)??""},item.Path));Refresh();
-        status.Text="Biblioteca local carregada. Links anteriores só são recuperados quando constam no histórico protegido.";
+        if(Program.VerifyUi)return;
+        try
+        {
+            if(!LibraryPreferences.Save(new(Root(),direct.IsChecked==true,course.Text)))
+                status.Text="Não foi possível salvar a pasta de destino.";
+        }
+        catch(FormatException){}
     }
+    private void ScanDestination(bool force=false,bool refreshLocal=false)
+    {
+        if(!destinationReady||scanningDestination||operation!=null)return;
+        scanningDestination=true;
+        try
+        {
+            var selected=Root();
+            SaveDestination();
+            var discovery=LocalLibrary.Discover(selected,course.Text,direct.IsChecked==true);
+            if(rows.Count==0||force||(localLibraryLoaded&&(refreshLocal||lastLocalFolder!=discovery.Folder)))
+            {
+                if(discovery.Videos.Count>0)
+                {
+                    rows.Clear();
+                    foreach(var item in discovery.Videos)rows.Add(new(item.Lesson with {Url=history.Read(item.Path)??""},item.Path));
+                    localLibraryLoaded=true;lastLocalFolder=discovery.Folder;
+                    direct.IsChecked=discovery.Direct;
+                    if(string.IsNullOrWhiteSpace(course.Text)||discovery.Direct)
+                        course.Text=Path.GetFileName(Path.TrimEndingDirectorySeparator(discovery.Folder)) is {Length:>0} name?name:"Curso";
+                    status.Text=$"{rows.Count} vídeos MP4 locais encontrados. Nenhum arquivo foi alterado.";
+                }
+                else
+                {
+                    if(localLibraryLoaded&&Directory.Exists(selected)){rows.Clear();lastLocalFolder=discovery.Folder;}
+                    status.Text=Directory.Exists(selected)?"Nenhum MP4 encontrado na pasta do curso.":"Pasta indisponível. O caminho escolhido foi mantido.";
+                }
+            }
+            else if(!localLibraryLoaded&&rows.Count>0)
+            {
+                var manifest=Snapshot(true);
+                foreach(var row in rows)
+                {
+                    var match=ExistingVideos.Find(selected,manifest,row.Lesson,direct.IsChecked==true);
+                    row.LocalPath=match?.Exact==true?match.Path:null;
+                    row.Update(row.LocalPath!=null?"Local":"Aguardando",row.LocalPath!=null?100:0);
+                }
+                status.Text=$"{rows.Count} aulas na lista; {rows.Count(r=>r.LocalPath!=null)} MP4 correspondentes. Lista importada preservada.";
+            }
+            Refresh();SaveDestination();
+        }
+        catch(Exception ex) when(ex is IOException or FormatException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {status.Text="Não foi possível verificar a pasta: "+ex.Message;}
+        finally{scanningDestination=false;}
+    }
+    private void LoadLocal()=>ScanDestination(force:true);
     private void RefreshInbox()
     {
         if(!OperatingSystem.IsLinux()){inboxStatus.Text="Disponível no Linux.";return;}
@@ -558,6 +622,7 @@ public sealed class StudioWindow : Window
     private async Task StartDownloads()
     {
         if(authorized.IsChecked!=true){status.Text="Confirme a autorização antes de baixar.";return;}
+        if(rows.Count>0&&rows.All(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath))){status.Text="Todos os vídeos já estão disponíveis localmente.";return;}
         if(rows.Any(r=>string.IsNullOrWhiteSpace(r.Lesson.Url))){status.Text="Use uma lista de links para baixar; MP4 locais podem ser compilados separadamente.";return;}
         var manifest=Snapshot();var destination=Root();var isDirect=direct.IsChecked==true;
         var engine=new DownloadEngine(ToolPaths.Resolve(downloader.Text,"N_m3u8DL-RE"),ToolPaths.Resolve(ffmpeg.Text,"ffmpeg"));
@@ -628,6 +693,20 @@ public sealed class StudioWindow : Window
     internal void VerifyUi()
     {
         ToolPaths.Verify();
+        var localTest=Directory.CreateTempSubdirectory("studio-local-detect-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(localTest,"001 - Introdução.MP4"),"synthetic");
+            File.WriteAllBytes(Path.Combine(localTest,"002 - Vazio.mp4"),[]);
+            root.Text=localTest;course.Text="";direct.IsChecked=false;
+            ScanDestination();
+            if(rows.Count!=1||rows[0].Percent!=100||direct.IsChecked!=true||course.Text!=Path.GetFileName(localTest))
+                throw new InvalidOperationException("Automatic local library discovery failed.");
+            rows.Clear();localLibraryLoaded=false;lastLocalFolder=null;course.Text="";
+            root.Text=Path.Combine(localTest,"missing");direct.IsChecked=false;
+        }
+        finally{Directory.Delete(localTest,true);}
+        Console.WriteLine("PASS: automatic MP4 discovery and local progress");
         if(libraryTools is not StackPanel toolStack||toolStack.Children.Count!=2||toolStack.Margin.Top<10||showUrl.Margin.Right<12||showTelemetry.Margin.Right<12||focusLibrary.MinHeight<36||focusLibrary.CornerRadius.TopLeft<6)throw new InvalidOperationException("Library toolbar spacing/style regression.");
         if(paste.Height<180||list.VerticalScrollBarVisibility!=Avalonia.Controls.Primitives.ScrollBarVisibility.Visible)throw new InvalidOperationException("Import editor or scroll regression.");
         if(list.Columns.Count!=8||urlColumn?.IsVisible!=false||batchSettings?.IsExpanded!=false||courseSettings?.HorizontalContentAlignment!=HorizontalAlignment.Stretch)throw new InvalidOperationException("Library layout regression.");

@@ -54,10 +54,12 @@ Com o fingerprint aprovado, a automação cria o rascunho, verifica os digests d
 
 O modo manual continua disponível: `prepare_only=true` gera apenas um artefato de revisão; `prepare_only=false` exige `licenses_reviewed=true` e cria somente um rascunho. AppImage fica fora por padrão, inclusive no modo automático, até a revisão separada do runtime. A distribuição inclui Windows EXE/ZIP, Linux single-file/TAR.GZ/Arch/DEB, extensão, avisos e SHA256SUMS.txt. Não existe token GitHub distribuído ao cliente.
 
-A primeira revisão com atualizador é 1.1.0; versões anteriores podem exigir a primeira instalação manual devido à mudança de nome do repositório. Os identificadores de dados e pacotes continuam iguais. Até a primeira release estável, o atualizador informa que não há release oficial disponível.
+A primeira revisão com atualizador é 1.1.0; versões anteriores podem exigir a primeira instalação manual devido à mudança de nome do repositório. Os identificadores de dados e pacotes continuam iguais. As releases estáveis já estão disponíveis. A v1.1.3 foi publicada automaticamente após aprovação dos dois pipelines.
 
 No Linux portátil, a distribuição single-file usa o asset `CourseDownloaderStudio-linux-x64-single` (ELF x64). A instalação automática substitui o executável reconhecido após encerrar o Studio e mantém backup, sem sudo. Builds multifile antigas continuam consultando `CourseDownloaderStudio-linux-x64.tar.gz`, que agora contém o executável único e documentação; Arch/DEB e AppImage mantêm seus próprios formatos.
 
 ## Interface da biblioteca
+
+A preferência da pasta de destino é independente da instalação e do cache de atualizações; o arquivo library-destination.json fica no diretório de dados por usuário.
 
 Em Colar links e títulos, use Importar TXT para abrir o arquivo no editor, revise o conteúdo e confirme a importação. Listas sem URLs devem ser usadas em edição de títulos em lote. A tabela tem rolagem própria; Acompanhar aula ativa leva à próxima aula iniciada e pode ser desligado. Passe o mouse sobre as abas e opções para consultar a ajuda contextual.

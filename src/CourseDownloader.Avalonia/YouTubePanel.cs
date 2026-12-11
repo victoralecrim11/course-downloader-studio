@@ -134,7 +134,7 @@ public partial class YouTubePanel : UserControl
     private readonly ComboBox PlaylistMode=new(){ItemsSource=new[]{"Sem playlist","Nova por curso","Nova por módulo","Selecionar existente"},SelectedIndex=0};
     private readonly ComboBox Audience=new(){ItemsSource=new[]{"Selecione público infantil","Sim","Não"},SelectedIndex=0};
     private readonly TextBox PlaylistName=new(){Watermark="Nome da nova playlist"};
-    private readonly TextBox ExistingVideoId=new(){Watermark="ID de vídeo já enviado",Width=165};
+    private readonly TextBox ExistingVideoId=new(){Watermark="Ex.: identificador de 11 caracteres",MinWidth=180};
     private readonly WrapPanel PlaylistPicker=new(){Orientation=Orientation.Horizontal};
     private readonly TextBlock PlaylistNotice=new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBlock Channel=new(){Text="Nenhuma conta conectada"};
@@ -174,7 +174,13 @@ public partial class YouTubePanel : UserControl
         Options.Children.Add(PlaylistName);
         PlaylistPicker.Children.Add(ExistingPlaylists);PlaylistPicker.Children.Add(Btn("Atualizar playlists",RefreshPlaylistsClick));
         Options.Children.Add(PlaylistPicker);Options.Children.Add(PlaylistNotice);
-        Options.Children.Add(new WrapPanel{Children={Btn("Organizar playlist",OrderPlaylistClick),Btn("Regularizar pendências",RepairPlaylistClick),ExistingVideoId,Btn("Vincular ID",LinkExistingClick)}});
+        Options.Children.Add(new WrapPanel{Children={Btn("Organizar playlist",OrderPlaylistClick),Btn("Regularizar pendências",RepairPlaylistClick)}});
+        var linkRow=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto"),ColumnSpacing=12};
+        linkRow.Children.Add(ExistingVideoId);
+        var linkButton=Btn("Vincular vídeo",LinkExistingClick);linkButton.Margin=new Thickness(0);linkButton.VerticalAlignment=VerticalAlignment.Stretch;
+        Grid.SetColumn(linkButton,1);linkRow.Children.Add(linkButton);
+        Options.Children.Add(new StackPanel{Spacing=6,Children={new TextBlock{Text="Vincular vídeo já publicado (ID)",FontWeight=Avalonia.Media.FontWeight.SemiBold},linkRow,
+            new TextBlock{Text="Selecione uma linha da fila e informe o ID de 11 caracteres do vídeo existente no canal.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,FontSize=12}}});
         Options.Children.Add(new WrapPanel{Children={LongVideos,AutoOrder}});
         Queue.Columns.Add(new DataGridTemplateColumn{Header="Enviar",Width=new DataGridLength(72),CellTemplate=new FuncDataTemplate<UploadRow>((_,_)=>{
             var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};check.Classes.Add("table-check");

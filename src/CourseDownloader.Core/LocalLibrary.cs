@@ -14,8 +14,8 @@ public static class LocalLibrary
         if (includeModules)
             directories.AddRange(Directory.EnumerateDirectories(folder).Where(p =>
                 !Path.GetFileName(p).StartsWith('.') && (File.GetAttributes(p) & (FileAttributes.ReparsePoint | FileAttributes.Hidden)) == 0));
-        var items = directories.SelectMany(dir => Directory.EnumerateFiles(dir, "*.mp4", SearchOption.TopDirectoryOnly)
-            .Where(p => ExistingVideos.IsUsable(p) && (File.GetAttributes(p) & FileAttributes.ReparsePoint) == 0)
+        var items = directories.SelectMany(dir => Directory.EnumerateFiles(dir, "*", SearchOption.TopDirectoryOnly)
+            .Where(p => string.Equals(Path.GetExtension(p),".mp4",StringComparison.OrdinalIgnoreCase) && ExistingVideos.IsUsable(p) && !Path.GetFileName(p).StartsWith('.') && (File.GetAttributes(p) & (FileAttributes.ReparsePoint | FileAttributes.Hidden)) == 0)
             .Select(p =>
             {
                 var stem = Path.GetFileNameWithoutExtension(p);
@@ -27,6 +27,21 @@ public static class LocalLibrary
             .ThenBy(x => x.Path, StringComparer.OrdinalIgnoreCase).ToList();
         bool preserve = items.All(x => x.Number > 0) && items.Select(x => x.Number).Distinct().Count() == items.Count;
         return items.Select((x, i) => new LocalVideo(new Lesson(preserve ? x.Number : i + 1, x.Title, "", Modulo: x.Module), x.Path)).ToList();
+    }
+
+    public static (string Folder,bool Direct,List<LocalVideo> Videos) Discover(string root,string? course,bool direct)
+    {
+        root=ExistingVideos.NormalizeRoot(root);
+        if(direct||string.IsNullOrWhiteSpace(course))
+        {
+            var found=Read(root,direct);
+            return (root,direct||found.Count>0,found);
+        }
+        var child=new CourseManifest(course,null,[]).CourseDirectory(root);
+        var videos=Read(child,true);
+        if(videos.Count>0)return (child,false,videos);
+        var fallback=Read(root,false);
+        return fallback.Count>0?(root,true,fallback):(child,false,videos);
     }
 
     public static bool IsInside(string root, string path)

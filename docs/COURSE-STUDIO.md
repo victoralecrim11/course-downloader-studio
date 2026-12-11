@@ -1,6 +1,6 @@
 # Video Downloader Studio — guia da biblioteca (Windows)
 Adaptação local do N_m3u8DL_RE_GUI (MIT; LICENSE original preservada).
-Este guia descreve principalmente o WPF. Para a interface Avalonia, consulte [LINUX.md](LINUX.md); alguns botões e modos de seleção diferem. A solução Windows usa C# / .NET 10 / WPF e os motores N_m3u8DL-RE e FFmpeg já presentes no clone. Não utiliza Python, funcionalidades de bypass, cookies ou chaves DRM. Use somente links autorizados e em dispositivos nos quais a execução é permitida.
+Este guia descreve principalmente o WPF. Para a interface Avalonia, consulte [LINUX.md](LINUX.md); alguns botões e modos de seleção diferem. A solução Windows usa C# / .NET 10 / WPF e os motores externos N_m3u8DL-RE e FFmpeg, instalados separadamente conforme [PORTABLE.md](PORTABLE.md). Não utiliza Python, funcionalidades de bypass, cookies ou chaves DRM. Use somente links autorizados e em dispositivos nos quais a execução é permitida.
 
 ## Compilar e abrir
 Na raiz do repositório:
@@ -9,7 +9,7 @@ dotnet build CourseDownloader.sln
 dotnet run --project src/CourseDownloader.Desktop
 dotnet run --project tests/CourseDownloader.SmokeTests
 ```
-O executável fica em src/CourseDownloader.Desktop/bin/Debug/net10.0-windows/CourseDownloaderStudio.exe. Mantenha os motores na mesma pasta.
+O executável fica em src/CourseDownloader.Desktop/bin/Debug/net10.0-windows/CourseDownloaderStudio.exe. Configure os motores externos conforme [PORTABLE.md](PORTABLE.md).
 
 ## Importar
 TXT UTF-8 (um link por linha, nomes opcionais):
@@ -58,13 +58,13 @@ Distribuir módulos permite definir prefixo, número inicial e quantidade de aul
 
 
 ## Organizar vídeos locais sem importar links
-Ao selecionar ou colar uma pasta com MP4 e sair do campo (ou pressionar Enter), se a tabela estiver vazia os vídeos são carregados automaticamente. Verificar vídeos existentes também carrega uma tabela vazia. Para trocar a lista atual, use Carregar vídeos da pasta e confirme. Nenhum arquivo é excluído. A leitura considera a pasta do curso e até um nível de módulos quando identificável, ignora arquivos vazios e pastas ocultas/de incompletos. Se os nomes têm prefixos numéricos únicos, a ordem original é preservada; caso contrário, usa a ordem numérica disponível e desempata por caminho/nome, atribuindo números únicos. Confira a ordem antes de aplicar títulos.
+A pasta de destino e o modo direto são restaurados do arquivo library-destination.json em %LOCALAPPDATA%/CourseDownloaderStudio, fora da instalação. Ao selecionar ou colar uma pasta com MP4 e sair do campo (ou pressionar Enter), se a tabela estiver vazia os vídeos são carregados automaticamente. Verificar vídeos existentes também carrega uma tabela vazia. Para trocar a lista atual, use Carregar vídeos da pasta e confirme. Nenhum arquivo é excluído. A leitura considera a pasta do curso e até um nível de módulos quando identificável, ignora arquivos vazios e pastas ocultas/de incompletos. Se os nomes têm prefixos numéricos únicos, a ordem original é preservada; caso contrário, usa a ordem numérica disponível e desempata por caminho/nome, atribuindo números únicos. Confira a ordem antes de aplicar títulos.
 As linhas locais sem histórico correspondente têm URL vazia, situação Já existe (local) e progresso 100% se o arquivo permanece acessível. Aplicar títulos em lote e Distribuir módulos funcionam sem URL. Marque a opção de renomear/mover arquivos e confirme para efetivar as alterações; sem marcar, apenas a tabela muda. O caminho real de origem permanece associado à linha mesmo quando o título ou módulo muda. Não há novo download em listas exclusivamente locais. A exportação de lista de downloads JSON continua exigindo as URLs originais. Para mudar de pasta, recarregue a lista; arquivos fora do destino escolhido não são movimentados.
 
 
 ## Colagem com prévia e interface compacta
-Colar links e títulos abre uma janela de edição e validação; a área de transferência é carregada se disponível. Uma aula por linha: Título | URL, URL | Título ou apenas URL. O TXT usa os mesmos formatos. Use o separador | e não altere parâmetros da URL. Os títulos entram na prévia e no nome numerado do MP4. Aplicar títulos em lote recebe somente os títulos, um por linha, na ordem das aulas; para arquivos locais, marque a renomeação e confirme.
-A janela principal inicia maximizada, com configurações compactas e opções avançadas recolhidas. Expandir tabela recolhe as configurações, deixando mais altura para a biblioteca; Restaurar configurações reabre o painel. Mostrar URL e telemetria alterna as colunas de URL, velocidade e tempo restante, que também aparecem ao começar um download. A tabela prioriza título e módulo, tem linhas compactas e virtualização. Para listas maiores que a altura disponível, a rolagem continua necessária.
+Colar links e títulos abre uma janela de edição e validação; a área de transferência é carregada se disponível. Uma aula por linha: Título | URL, URL | Título ou apenas URL. O botão Importar TXT carrega um arquivo no editor, antes de confirmar a lista. O TXT usa os mesmos formatos. Use o separador | e não altere parâmetros da URL. Os títulos entram na prévia e no nome numerado do MP4. Aplicar títulos em lote recebe somente os títulos, um por linha, na ordem das aulas; para arquivos locais, marque a renomeação e confirme.
+A janela principal inicia maximizada, com configurações compactas e opções avançadas recolhidas. Expandir tabela recolhe as configurações, deixando mais altura para a biblioteca; Restaurar configurações reabre o painel. Mostrar URL e telemetria alterna as colunas de URL, velocidade e tempo restante, que também aparecem ao começar um download. A tabela prioriza título e módulo, tem linhas compactas e virtualização. A tabela possui rolagem própria e a opção Acompanhar aula ativa, que rola até a próxima aula iniciada e pode ser desativada.
 
 
 ## Seleção múltipla e histórico de URLs
