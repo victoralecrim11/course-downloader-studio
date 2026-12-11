@@ -13,9 +13,16 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Resolve synchronized CI release version
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: python scripts/ci-release-version.py --apply
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Test release version calculation
+        run: python tests/release/test_ci_release_version.py
       - name: Validate PowerShell packaging scripts
         shell: pwsh
         run: |
