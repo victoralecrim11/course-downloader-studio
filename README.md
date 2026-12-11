@@ -36,7 +36,7 @@ Para Windows, o Studio é portátil x64 e não exige Python nem instalação sep
 | `CourseDownloaderStudio-multi-file-win-x64` | Executável e dependências em uma pasta; mantenha os arquivos juntos. |
 | `CourseDownloaderCapture-Chrome-Edge` | Extensão para instalação local autorizada. |
 
-Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Quando houver release oficial publicada, utilize [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases) ou o atualizador interno; os artefatos do Actions expiram.
+No Windows, instale os motores externos FFmpeg e N_m3u8DL-RE conforme [PORTABLE.md](docs/PORTABLE.md). O Studio não inclui mais os binários herdados. Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Quando houver release oficial publicada, utilize [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases) ou o atualizador interno; os artefatos do Actions expiram.
 
 Consulte o [guia de publicação portátil](docs/PORTABLE.md) para requisitos, atualização e limitações de redistribuição.
 
@@ -76,7 +76,7 @@ dotnet run --project src/CourseDownloader.Desktop -c Release --no-build
 ### Validação e publicação
 
 ```powershell
-$env:COURSE_STUDIO_TEST_FFMPEG = (Resolve-Path ffmpeg.exe).Path
+$env:COURSE_STUDIO_TEST_FFMPEG = (Get-Command ffmpeg.exe -CommandType Application).Source
 dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
 node --test extensions/course-downloader-capture/worker.test.cjs extensions/course-downloader-capture/diagnostics.test.cjs extensions/course-downloader-capture/advanced-diagnostics.test.cjs extensions/course-downloader-capture/session-status.test.cjs
 ```
