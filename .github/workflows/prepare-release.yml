@@ -206,6 +206,8 @@ jobs:
                 hash="$(sha256sum "$asset")"; hash="${hash%% *}"
                 jq -e --arg name "$name" --arg hash "sha256:$hash" 'any(.[]; .name == $name and .state == "uploaded" and .digest == $hash)' "$work/uploaded.json" >/dev/null
               done
+              current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+              [[ "$current" == "$RELEASE_SHA" ]] || { echo "Newer main arrived during upload; draft retained for review."; exit 0; }
               gh release edit "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
               echo "Published stable release v$RELEASE_VERSION."
             fi
