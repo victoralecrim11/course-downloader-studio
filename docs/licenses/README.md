@@ -18,3 +18,7 @@ Os textos foram preservados integralmente. O inventário ainda pode indicar aus�
 - AppImage: o runtime type2-runtime 20251108 é vinculado estaticamente e contém libfuse. Verificar fontes, scripts, patches, avisos de todas as bibliotecas incorporadas e possibilidade de recompilar/relinkar o runtime, conforme suas licenças. Referências: https://github.com/AppImage/type2-runtime/releases/tag/20251108 e https://github.com/AppImage/type2-runtime.
 - Confirmar a configuração OAuth desktop apropriada para distribuição e revisar o rascunho antes de publicar.
 - Os binários de motores antigos não são parte da nova árvore nem dos novos pacotes; o histórico Git anterior não foi reescrito.
+
+## Escopo da primeira release candidata
+
+Os pacotes Windows EXE/ZIP, Linux TAR.GZ/Arch/DEB e extensão são preparados sem os motores herdados. O AppImage continua em CI, mas fica excluído por padrão dos assets oficiais enquanto a revisão estática do runtime estiver pendente. O modo prepare_only gera um pacote de revisão no Actions, sem criar tag ou release; a criação de rascunho exige confirmação de licenças. Inventários e textos complementares não são certificação jurídica.
