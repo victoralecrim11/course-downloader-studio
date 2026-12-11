@@ -7,6 +7,22 @@ using System.Runtime.InteropServices;
 namespace CourseDownloader.Core;
 
 public sealed record StudioUpdate(Version Version,string AssetName,Uri DownloadUrl,string Sha256,long Size);
+public enum ReleaseCheckState { NoPublishedRelease, NoCompatibleUpdate, Available, RateLimited, AccessDenied, ServiceUnavailable, NetworkError, TimedOut, InvalidResponse }
+public sealed record ReleaseCheckResult(ReleaseCheckState State,StudioUpdate? Update=null,DateTimeOffset? RetryAt=null)
+{
+    public string Message(Version installed)=>State switch
+    {
+        ReleaseCheckState.NoPublishedRelease=>$"Versão {installed.ToString(3)}. Nenhuma release oficial disponível no GitHub.",
+        ReleaseCheckState.NoCompatibleUpdate=>$"Versão {installed.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.",
+        ReleaseCheckState.Available when Update!=null=>$"Nova versão {Update.Version} disponível ({Update.Size/1048576d:0.#} MiB).",
+        ReleaseCheckState.RateLimited=>RetryAt is { } retry?$"Limite de consultas do GitHub atingido. Tente novamente após {retry.ToLocalTime():dd/MM HH:mm}.":"Limite de consultas do GitHub atingido. Tente novamente mais tarde.",
+        ReleaseCheckState.AccessDenied=>"A API do GitHub recusou o acesso. Confira permissões ou restrições da rede.",
+        ReleaseCheckState.ServiceUnavailable=>"O serviço de atualizações do GitHub está temporariamente indisponível.",
+        ReleaseCheckState.NetworkError=>"Não foi possível conectar à API do GitHub. Confira a conexão.",
+        ReleaseCheckState.TimedOut=>"O GitHub não respondeu no prazo. Tente novamente mais tarde.",
+        _=>"A resposta de atualização não pôde ser validada. Nenhum pacote será baixado."
+    };
+}
 public static class ReleaseUpdater
 {
     public const string Repository="victoralecrim11/video-downloader-studio";
@@ -62,13 +78,54 @@ public static class ReleaseUpdater
         }
         return null;
     }
-    public static async Task<StudioUpdate?> CheckAsync(Version current,string assetName,CancellationToken token)
+    // Do not retry a quota failure on startup or on repeated button clicks.
+    private static long retryAfterUnix;
+    public static async Task<ReleaseCheckResult> CheckAsync(Version current,string assetName,CancellationToken token)
     {
+        var now=DateTimeOffset.UtcNow;
+        var until=Interlocked.Read(ref retryAfterUnix);
+        if(until>now.ToUnixTimeSeconds())return new(ReleaseCheckState.RateLimited,RetryAt:DateTimeOffset.FromUnixTimeSeconds(until));
         using var client=Client();
-        using var response=await client.GetAsync(ReleaseApi,token);
-        if(response.StatusCode==HttpStatusCode.NotFound)return null;
-        response.EnsureSuccessStatusCode();
-        return ParseRelease(await response.Content.ReadAsStringAsync(token),new Version(current.Major,current.Minor,Math.Max(0,current.Build)),assetName);
+        var result=await CheckAsync(current,assetName,token,client);
+        if(result.State==ReleaseCheckState.RateLimited&&result.RetryAt is { } retry)
+            Interlocked.Exchange(ref retryAfterUnix,retry.ToUnixTimeSeconds());
+        return result;
+    }
+    internal static async Task<ReleaseCheckResult> CheckAsync(Version current,string assetName,CancellationToken token,HttpClient client)
+    {
+        try
+        {
+            using var response=await client.GetAsync(ReleaseApi,token);
+            if(response.StatusCode==HttpStatusCode.NotFound)return new(ReleaseCheckState.NoPublishedRelease);
+            if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                bool exhausted=response.Headers.TryGetValues("X-RateLimit-Remaining",out var remaining)&&remaining.Contains("0");
+                var retry=response.Headers.RetryAfter;
+                if(response.StatusCode==HttpStatusCode.TooManyRequests||exhausted||retry!=null)
+                {
+                    var now=DateTimeOffset.UtcNow;
+                    var until=retry?.Date??(retry?.Delta is { } delta?now+delta:now.AddMinutes(1));
+                    if(exhausted&&response.Headers.TryGetValues("X-RateLimit-Reset",out var resets)&&
+                        long.TryParse(resets.FirstOrDefault(),out var epoch)&&epoch>0&&epoch<=253402300799)
+                    {
+                        var reset=DateTimeOffset.FromUnixTimeSeconds(epoch);
+                        if(reset>until)until=reset;
+                    }
+                    if(until<=now)until=now.AddMinutes(1);
+                    return new(ReleaseCheckState.RateLimited,RetryAt:until);
+                }
+                return new(ReleaseCheckState.AccessDenied);
+            }
+            if(response.StatusCode==HttpStatusCode.Unauthorized)return new(ReleaseCheckState.AccessDenied);
+            if(!response.IsSuccessStatusCode)return new(ReleaseCheckState.ServiceUnavailable);
+            var update=ParseRelease(await response.Content.ReadAsStringAsync(token),
+                new Version(current.Major,current.Minor,Math.Max(0,current.Build)),assetName);
+            return update==null?new(ReleaseCheckState.NoCompatibleUpdate):new(ReleaseCheckState.Available,update);
+        }
+        catch(OperationCanceledException){return new(ReleaseCheckState.TimedOut);}
+        catch(HttpRequestException){return new(ReleaseCheckState.NetworkError);}
+        catch(Exception ex) when(ex is JsonException or IOException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
+        {return new(ReleaseCheckState.InvalidResponse);}
     }
     public static async Task<string> DownloadAsync(StudioUpdate update,string directory,IProgress<double>? progress,CancellationToken token)
     {
