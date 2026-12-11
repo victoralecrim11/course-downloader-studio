@@ -218,6 +218,21 @@ Check(ReleaseUpdater.ParseRelease(releaseJson.Replace("\"prerelease\":false","\"
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),"another-package")==null,"Incompatible package ignored");
 try{ReleaseUpdater.ParseRelease(releaseJson.Replace("github.com","example.com"),new Version(1,1,0),assetName);Check(false,"External release rejected");}catch(IOException){Check(true,"External release rejected");}
 try{ReleaseUpdater.ParseRelease(releaseJson.Replace("sha256:","md5:"),new Version(1,1,0),assetName);Check(false,"Missing digest rejected");}catch(IOException){Check(true,"Missing digest rejected");}
+var checkVersion=new Version(1,1,1);
+async Task<ReleaseCheckResult> CheckReleaseResponse(System.Net.HttpStatusCode status,string body="",bool exhausted=false)
+{
+    using var client=new System.Net.Http.HttpClient(new SyntheticReleaseHandler(status,body,exhausted));
+    return await ReleaseUpdater.CheckAsync(checkVersion,assetName,CancellationToken.None,client);
+}
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.NotFound)).State==ReleaseCheckState.NoPublishedRelease,"Release absence is not network failure");
+var limited=await CheckReleaseResponse(System.Net.HttpStatusCode.Forbidden,exhausted:true);
+Check(limited.State==ReleaseCheckState.RateLimited&&limited.RetryAt>DateTimeOffset.UtcNow,"GitHub rate limit and reset distinguished");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.TooManyRequests)).State==ReleaseCheckState.RateLimited,"HTTP 429 rate limit recognized");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.Forbidden)).State==ReleaseCheckState.AccessDenied,"Other forbidden response distinguished");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.ServiceUnavailable)).State==ReleaseCheckState.ServiceUnavailable,"GitHub service outage distinguished");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.OK,"invalid-json")).State==ReleaseCheckState.InvalidResponse,"Invalid release metadata rejected");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.OK,releaseJson)).State==ReleaseCheckState.Available,"Official compatible update discovered");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.OK,releaseJson.Replace("v2.0.0","v1.1.1"))).State==ReleaseCheckState.NoCompatibleUpdate,"Same version not offered");
 var updateDir=Path.Combine(Path.GetTempPath(),"studio-update-test-"+Guid.NewGuid());
 Directory.CreateDirectory(updateDir);
 try
@@ -255,4 +270,18 @@ sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHand
 {
     protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
         =>Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.ByteArrayContent(data)});
+}
+
+sealed class SyntheticReleaseHandler(System.Net.HttpStatusCode status,string body,bool exhausted):System.Net.Http.HttpMessageHandler
+{
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
+    {
+        var result=new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(body)};
+        if(exhausted)
+        {
+            result.Headers.TryAddWithoutValidation("X-RateLimit-Remaining","0");
+            result.Headers.TryAddWithoutValidation("X-RateLimit-Reset",DateTimeOffset.UtcNow.AddMinutes(15).ToUnixTimeSeconds().ToString());
+        }
+        return Task.FromResult(result);
+    }
 }
