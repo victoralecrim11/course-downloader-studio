@@ -8,6 +8,14 @@ Para permitir login direto desde a primeira instalação, o mantenedor configura
 
 Para publicação local, defina a variável de ambiente CourseStudioOAuthConfig com caminho absoluto de um JSON desktop autorizado antes de chamar o script de publish. Sem configuração incorporada, o botão continua funcional para clientes locais existentes.
 
+### Se o Google pedir confirmação de identidade
+
+- **Conectar com Google** tenta primeiro restaurar a sessão salva; se já estiver conectado, não inicia outro login. **Adicionar conta Google** abre a seleção de conta sem forçar a tela de consentimento. O Google ainda pode solicitar consentimento quando necessário.
+- **Renovar permissões** solicita explicitamente novo consentimento para recuperar um refresh token perdido ou expirado; se houver canal salvo selecionado, o canal retornado deve corresponder ao escolhido.
+- Em **Navegador para login**, escolha o navegador padrão do sistema, Chrome, Edge ou Firefox (instalações convencionais detectadas). Use seu perfil normal; não é necessário mudar o navegador padrão. O aplicativo usa o receptor local e PKCE do SDK, com até 15 minutos e cancelamento.
+- O código de segurança Android, a chave de acesso e os demais métodos de confirmação são gerenciados exclusivamente pelo Google. O Studio não recebe nem valida esses códigos. Se a confirmação falhar também em https://myaccount.google.com/security, siga a ajuda oficial: https://support.google.com/accounts/answer/6046815?hl=pt-BR e https://support.google.com/accounts/answer/185834?hl=pt-BR. Não remova suas sessões locais para tentar resolver esse erro.
+- Projetos OAuth externos com status **Em teste** podem emitir tokens de renovação de sete dias para os escopos do YouTube. Alterar o status de publicação é uma decisão do mantenedor e pode exigir verificação do Google; não é uma forma de desativar a confirmação de identidade.
+
 ## Atualizador
 
 A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Baixar não instala nem executa o pacote. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
