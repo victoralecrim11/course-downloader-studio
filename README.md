@@ -40,6 +40,10 @@ Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Quando houver releas
 
 Consulte o [guia de publicação portátil](docs/PORTABLE.md) para requisitos, atualização e limitações de redistribuição.
 
+## Visualização das tabelas
+
+Nas abas Biblioteca e Downloads e YouTube Studio, em Windows e Linux, use **Expandir tabela** para ocultar as configurações, **Restaurar configurações** para voltar ao modo normal e **Ocultar tabela / Mostrar tabela** para controlar a visibilidade dos vídeos. Essas ações não removem itens nem interrompem operações.
+
 ## Como utilizar
 
 1. Na aba **Biblioteca e Downloads**, importe uma lista de links autorizados ou carregue MP4 existentes.
