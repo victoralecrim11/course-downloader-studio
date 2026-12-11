@@ -8,6 +8,8 @@ import argparse
 import json
 import re
 import shutil
+import zipfile
+import tempfile
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -89,5 +91,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("assets", type=Path)
     parser.add_argument("destination", type=Path)
+    parser.add_argument("--bundle", action="store_true",
+                        help="Create a ZIP including project and upstream notices")
     args = parser.parse_args()
-    collect(args.assets, args.destination)
+    if not args.bundle:
+        collect(args.assets, args.destination)
+    else:
+        repo = Path(__file__).resolve().parent.parent
+        if args.destination.exists():
+            raise FileExistsError(args.destination)
+        with tempfile.TemporaryDirectory(prefix="studio-licenses-") as tmp:
+            root = Path(tmp)
+            collect(args.assets, root / "nuget")
+            shutil.copyfile(repo / "LICENSE", root / "LICENSE")
+            shutil.copyfile(repo / "docs" / "THIRD-PARTY.md", root / "THIRD-PARTY.md")
+            shutil.copytree(repo / "docs" / "licenses", root / "upstream-licenses")
+            with zipfile.ZipFile(args.destination, "x", compression=zipfile.ZIP_DEFLATED) as archive:
+                for path in sorted(root.rglob("*")):
+                    if path.is_file():
+                        archive.write(path, path.relative_to(root).as_posix())
+        print("Packaged dependency notices:", args.destination)

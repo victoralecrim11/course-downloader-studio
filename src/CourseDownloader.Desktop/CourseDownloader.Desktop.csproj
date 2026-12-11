@@ -22,6 +22,9 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="CourseStudio.Notices.LICENSE.txt"/>
     <EmbeddedResource Include="..\..\docs\THIRD-PARTY.md" LogicalName="CourseStudio.Notices.THIRD-PARTY.md"/>
   </ItemGroup>
+  <ItemGroup Condition="'$(CourseStudioLicenseArchive)' != ''">
+    <EmbeddedResource Include="$(CourseStudioLicenseArchive)" LogicalName="CourseStudio.Notices.THIRD-PARTY-NOTICES.zip"/>
+  </ItemGroup>
   <ItemGroup Condition="'$(CourseStudioOAuthConfig)' != ''">
     <EmbeddedResource Include="$(CourseStudioOAuthConfig)" LogicalName="CourseStudio.OAuth.Desktop.json"/>
   </ItemGroup>

@@ -15,6 +15,7 @@ public partial class App : Application
             try
             {
                 EnginePaths.VerifyExternalPackage();
+                LicenseNotices.Verify();
                 Shutdown(0);
             }
             catch (Exception ex)

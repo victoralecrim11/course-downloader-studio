@@ -36,3 +36,5 @@ O workflow também disponibiliza CourseDownloaderStudio-multi-file-win-x64 como 
 Para atualizar ambas as versões locais, feche o aplicativo e execute, na raiz:
     .\scripts\publish-current.ps1
 O script compila e valida os dois pacotes em uma pasta temporária antes de substituir as versões atuais em artifacts/CourseDownloaderStudio-single-file e artifacts/CourseDownloaderStudio-multi-file. Remove somente as pastas de publicação antigas conhecidas; não apaga o código-fonte, as pastas de download ou diretórios desconhecidos. Se detectar mídia, links de sistema de arquivos ou um executável em uso, interrompe a substituição para revisão. Se a nova compilação falhar, mantém os pacotes atuais. Não criar novas pastas permanentes com sufixos de correção a cada atualização.
+
+Os scripts de publicação local exigem Python 3 (somente no ambiente de build) para coletar as licenças NuGet. O EXE incorpora o arquivo THIRD-PARTY-NOTICES.zip; em Configurações, use **Salvar avisos de licenças**. O pacote multifile também contém o ZIP ao lado do aplicativo. O usuário final não precisa instalar Python.

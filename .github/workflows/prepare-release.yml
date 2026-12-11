@@ -19,12 +19,22 @@ on:
         required: true
         type: boolean
         default: false
+      include_appimage:
+        description: 'Include AppImage only after separate runtime and corresponding-source review'
+        required: true
+        type: boolean
+        default: false
+      prepare_only:
+        description: 'Build an Actions review artifact only (no tag or GitHub Release)'
+        required: true
+        type: boolean
+        default: true
 permissions:
   contents: write
   actions: read
 jobs:
   draft:
-    if: github.ref == 'refs/heads/main' && inputs.licenses_reviewed
+    if: github.ref == 'refs/heads/main' && (inputs.prepare_only || inputs.licenses_reviewed)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -35,6 +45,9 @@ jobs:
           RELEASE_VERSION: ${{ inputs.version }}
           WINDOWS_RUN: ${{ inputs.windows_run }}
           LINUX_RUN: ${{ inputs.linux_run }}
+          INCLUDE_APPIMAGE: ${{ inputs.include_appimage }}
+          PREPARE_ONLY: ${{ inputs.prepare_only }}
+          LICENSES_REVIEWED: ${{ inputs.licenses_reviewed }}
         run: |
           set -euo pipefail
           [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
@@ -65,6 +78,10 @@ jobs:
           tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/BUILD-INFO.txt > "$work/linux-info"
           grep -Fx "Version: $RELEASE_VERSION" "$work/linux-info"
           grep -Fx "Commit: $GITHUB_SHA" "$work/linux-info"
+          test -s "$work/win/CourseDownloaderStudio-multi-file-win-x64/THIRD-PARTY-NOTICES.zip"
+          tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/THIRD-PARTY-NOTICES.zip > "$work/linux-notices.zip"
+          unzip -tq "$work/win/CourseDownloaderStudio-multi-file-win-x64/THIRD-PARTY-NOTICES.zip"
+          unzip -tq "$work/linux-notices.zip"
           if find "$work/win" "$work/linux" -type f \( -iname ffmpeg.exe -o -iname N_m3u8DL-RE.exe -o -iname ffprobe.exe \) -print -quit | grep -q .; then
             echo "Unexpected third-party engine in release assets." >&2; exit 1
           fi
@@ -73,7 +90,10 @@ jobs:
           cp "$work/linux/CourseDownloaderStudio-linux-x64-preview/"*.tar.gz "$work/release/CourseDownloaderStudio-linux-x64.tar.gz"
           cp "$work/linux/CourseDownloaderStudio-arch-x86_64-preview/"*.pkg.tar.zst "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst"
           cp "$work/linux/CourseDownloaderStudio-linux-amd64-deb-preview/"*.deb "$work/release/CourseDownloaderStudio-linux-amd64.deb"
-          cp "$work/linux/CourseDownloaderStudio-AppImage-x86_64-preview/"*.AppImage "$work/release/CourseDownloaderStudio-linux-x64.AppImage"
+          if [[ "$INCLUDE_APPIMAGE" == true ]]; then
+            [[ "$LICENSES_REVIEWED" == true ]] || { echo "AppImage requires completed runtime review." >&2; exit 1; }
+            cp "$work/linux/CourseDownloaderStudio-AppImage-x86_64-preview/"*.AppImage "$work/release/CourseDownloaderStudio-linux-x64.AppImage"
+          fi
           [[ "$(dpkg-deb -f "$work/release/CourseDownloaderStudio-linux-amd64.deb" Version)" == "$RELEASE_VERSION-1" ]]
           [[ "$(dpkg-deb -f "$work/release/CourseDownloaderStudio-linux-amd64.deb" Architecture)" == "amd64" ]]
           tar --zstd -xOf "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst" .PKGINFO > "$work/arch-info"
@@ -84,7 +104,27 @@ jobs:
           test -s "$work/linux/Studio-license-evidence-linux/inventory.json"
           mkdir "$work/notices"
           cp LICENSE docs/THIRD-PARTY.md "$work/notices/"
+          cp -r docs/licenses "$work/notices/upstream-licenses"
           cp -r "$work/win/Studio-license-evidence-windows" "$work/linux/Studio-license-evidence-linux" "$work/notices/"
           (cd "$work/notices"; zip -qr "$work/release/THIRD-PARTY-NOTICES.zip" .)
           (cd "$work/release"; sha256sum CourseDownloaderStudio-* CourseDownloaderCapture-Chrome-Edge.zip THIRD-PARTY-NOTICES.zip > SHA256SUMS.txt)
-          gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."
+          (cd "$work/release"; sha256sum -c SHA256SUMS.txt)
+          if [[ "$PREPARE_ONLY" == true ]]; then
+            mkdir "$RUNNER_TEMP/studio-release-review"
+            cp "$work/release/"* "$RUNNER_TEMP/studio-release-review/"
+            printf 'Version: %s\nCommit: %s\nWindows run: %s\nLinux run: %s\nAppImage included: %s\nLicense review confirmed: %s\n' "$RELEASE_VERSION" "$GITHUB_SHA" "$WINDOWS_RUN" "$LINUX_RUN" "$INCLUDE_APPIMAGE" "$LICENSES_REVIEWED" > "$RUNNER_TEMP/studio-release-review/REVIEW-INFO.txt"
+            echo "Review files prepared. No tag or release created."
+          else
+            [[ "$LICENSES_REVIEWED" == true ]]
+            notes="Validated Windows and Linux artifacts. Read THIRD-PARTY-NOTICES.zip and installation documentation before use. Windows requires separately installed FFmpeg and N_m3u8DL-RE."
+            if [[ "$INCLUDE_APPIMAGE" != true ]]; then notes="$notes AppImage is not included pending its separate runtime-license review. Use the Linux tar.gz, Arch or DEB package."; fi
+            gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "$notes"
+          fi
+      - name: Upload review bundle (not an official release)
+        if: inputs.prepare_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: Studio-release-review
+          path: ${{ runner.temp }}/studio-release-review/
+          if-no-files-found: error
+          retention-days: 7
