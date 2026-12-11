@@ -22,3 +22,7 @@ Os textos foram preservados integralmente. O inventário ainda pode indicar aus�
 ## Escopo da primeira release candidata
 
 Os pacotes Windows EXE/ZIP, Linux TAR.GZ/Arch/DEB e extensão são preparados sem os motores herdados. O AppImage continua em CI, mas fica excluído por padrão dos assets oficiais enquanto a revisão estática do runtime estiver pendente. O modo prepare_only gera um pacote de revisão no Actions, sem criar tag ou release; a criação de rascunho exige confirmação de licenças. Inventários e textos complementares não são certificação jurídica.
+
+## Fontes e atribuições nativas
+
+Consulte [NATIVE-SOURCES.md](NATIVE-SOURCES.md), com a procedência do libgifcodec, eleição MPL 1.1 para os arquivos cobertos, fontes exatas arquivadas e atribuição FreeType. O texto integral MPL está em MPL-1.1.txt. O inventário e o arquivo de fontes são incluídos nos avisos incorporados aos executáveis e nos pacotes. A revisão dos componentes restantes e do inventário final permanece necessária antes de configurar a aprovação.
