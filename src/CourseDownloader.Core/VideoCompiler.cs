@@ -49,15 +49,26 @@ public static class VideoCompiler
                 progress?.Report($"Preparando aula {i + 1}/{job.Inputs.Count} — {job.Inputs[i].Lesson.Titulo}");
                 var source = Path.GetFullPath(job.Inputs[i].Path);
                 var dest = Path.Combine(work, $"{i:D6}.mp4");
-                var audioProbe = await Run(ffmpeg, ["-v","error","-i",source,"-map","0:a:0","-t","0","-f","null","-"], token, false);
-                var args = new List<string> { "-v","error","-nostdin","-n","-i",source };
-                if (audioProbe != 0) args.AddRange(["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]);
-                args.AddRange(["-map","0:v:0","-map",audioProbe == 0 ? "0:a:0" : "1:a:0",
+                // Encode video first, without an audio stream. Its actual normalized
+                // duration is the authority, even if the original audio is shorter/longer.
+                var video=Path.Combine(work,$"{i:D6}-video.mp4");
+                await Run(ffmpeg, ["-v","error","-nostdin","-n","-i",source,"-map","0:v:0","-an",
                     "-vf",$"scale={width}:{height}:force_original_aspect_ratio=decrease:force_divisible_by=2,pad={width}:{height}:(ow-iw)/2:(oh-ih)/2,setsar=1,fps=30",
-                    "-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p",
-                    "-af","apad","-c:a","aac","-ar","48000","-ac","2","-b:a","160k","-shortest",
+                    "-c:v","libx264","-preset","veryfast","-crf","20","-pix_fmt","yuv420p",video],token,true);
+                var duration=await UploadPreflight.ProbeAsync(ffmpeg,video,token);
+                // The video is 30 fps; round the metadata duration to its frame grid.
+                var seconds=(Math.Round(duration.TotalSeconds*30)/30).ToString("0.######",System.Globalization.CultureInfo.InvariantCulture);
+                var audioProbe = await Run(ffmpeg, ["-v","error","-nostdin","-i",source,"-map","0:a:0","-t","0","-f","null","-"], token, false);
+                var args = new List<string> { "-v","error","-nostdin","-n","-i",video };
+                if (audioProbe == 0) args.AddRange(["-i",source]);
+                else args.AddRange(["-f","lavfi","-i","anullsrc=r=48000:cl=stereo"]);
+                // Explicitly bound padding/trim; do not rely on -shortest to stop an
+                // infinite audio stream (different FFmpeg versions may overrun).
+                args.AddRange(["-map","0:v:0","-map","1:a:0","-c:v","copy",
+                    "-af",$"apad,atrim=duration={seconds}","-c:a","aac","-ar","48000","-ac","2","-b:a","160k",
                     "-movflags","+faststart",dest]);
-                await Run(ffmpeg, args, token, true);
+                await Run(ffmpeg,args,token,true);
+                File.Delete(video);
             }
             progress?.Report("Unindo aulas na ordem definida...");
             var list = Path.Combine(work,"concat.txt");
