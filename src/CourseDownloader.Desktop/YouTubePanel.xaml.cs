@@ -422,6 +422,7 @@ public partial class YouTubePanel : UserControl
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
             foreach (var path in dialog.FileNames) Add(new(rows.Count + 1, System.IO.Path.GetFileNameWithoutExtension(path), "", path));
     }
+    private string counterSnapshot="";
     private void RefreshCounters()
     {
         var selected=rows.Where(r=>r.Selected).ToList();
@@ -433,7 +434,8 @@ public partial class YouTubePanel : UserControl
         int waiting=selected.Count(r=>r.State==UploadState.Waiting);
         int limited=selected.Count(r=>r.State==UploadState.WaitingLimit);
         int active=selected.Count(r=>r.State==UploadState.Sending);
-        Counters.Text=$"Selecionados: {selected.Count} | Recebidos (total): {received} | Processados: {processed} | Processando: {pending} | Falhas/rejeições: {failed} | Não confirmados/cancelados: {uncertain} | Aguardando: {waiting} | Aguardando limite: {limited} | Enviando: {active} | Playlists pendentes: {selected.Count(r=>r.PlaylistPending&&r.VideoId!=null)}";
+        counterSnapshot=$"Selecionados: {selected.Count} | Recebidos (total): {received} | Processados: {processed} | Processando: {pending} | Falhas/rejeições: {failed} | Não confirmados/cancelados: {uncertain} | Aguardando: {waiting} | Aguardando limite: {limited} | Enviando: {active} | Playlists pendentes: {selected.Count(r=>r.PlaylistPending&&r.VideoId!=null)}";
+        StudioCounters.Render(Counters,counterSnapshot);
         OverallProgress.Value=selected.Count==0?0:selected.Average(r=>r.Percent);
         LimitNotice.Text=blockedUntil is DateTimeOffset until?$"Limite do canal: nova tentativa manual sugerida após {until.ToLocalTime():dd/MM HH:mm}. O horário é estimado, não confirmado pelo YouTube.":limited>0?"Há vídeos aguardando liberação de limite. Retome manualmente quando resolvido.":"";
     }
@@ -962,13 +964,13 @@ public partial class YouTubePanel : UserControl
             if (!Queue.IsEnabled || !Queue.IsReadOnly) throw new InvalidOperationException("Upload grid must remain enabled and read-only during transfer.");
             sample.SetState(UploadState.Sending);
             sample.SetProgress(50,100,2);
-            if (sample.Percent != 50 || OverallProgress.Value != 50 || !Counters.Text.Contains("Enviando: 1"))
+            if (sample.Percent != 50 || OverallProgress.Value != 50 || !counterSnapshot.Contains("Enviando: 1"))
                 throw new InvalidOperationException("Upload progress regression.");
             sample.VideoId="synthetic";sample.SetState(UploadState.Received);
-            if (!Counters.Text.Contains("Recebidos (total): 1") || !Counters.Text.Contains("Processando: 1") || sample.Percent != 100)
+            if (!counterSnapshot.Contains("Recebidos (total): 1") || !counterSnapshot.Contains("Processando: 1") || sample.Percent != 100)
                 throw new InvalidOperationException("Upload receipt regression.");
             sample.SetState(UploadState.Rejected,UploadOutcome.Explain("length"));
-            if (!Counters.Text.Contains("Falhas/rejeições: 1") || !Counters.Text.Contains("Processados: 0"))
+            if (!counterSnapshot.Contains("Falhas/rejeições: 1") || !counterSnapshot.Contains("Processados: 0"))
                 throw new InvalidOperationException("Remote rejection counter regression.");
         }
         finally { rows.Remove(sample); Busy(false); RefreshCounters(); }
