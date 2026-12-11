@@ -23,6 +23,7 @@ test -x "$exe"
 [[ "$(find "$stage/$package" -mindepth 1 -maxdepth 1 | wc -l)" == 1 ]] || { echo "Expected exactly one Linux executable before documentation" >&2; ls -la "$stage/$package"; exit 1; }
 mkdir "$stage/isolated"
 install -m 755 "$exe" "$stage/isolated/CourseDownloaderStudio-linux-x64-single"
+[[ "$("$stage/isolated/CourseDownloaderStudio-linux-x64-single" --version)" == "$version" ]] || { echo "Executable version mismatch" >&2; exit 1; }
 "$stage/isolated/CourseDownloaderStudio-linux-x64-single" --verify-package
 if [[ "${VERIFY_LINUX_UI:-0}" == 1 ]]; then
     xvfb-run -a "$stage/isolated/CourseDownloaderStudio-linux-x64-single" --verify-ui
