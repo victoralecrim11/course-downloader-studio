@@ -119,3 +119,5 @@ O Video Downloader Studio possui uma solução própria, desenvolvida a partir d
 ### Atualizações e login Google
 
 O login reutiliza a configuração OAuth protegida; o atualizador consulta as versões oficiais e baixa o pacote compatível após confirmação. Consulte [Atualizações e OAuth](docs/UPDATES.md) para configuração inicial e publicação de releases.
+
+Para Linux portátil, prefira o artefato `CourseDownloaderStudio-single-file-linux-x64` (um binário ELF x64). Consulte [LINUX.md](docs/LINUX.md) para permissões de execução, motores externos e integração do navegador.
