@@ -953,6 +953,21 @@ public partial class YouTubePanel : UserControl
             if(ProtectedOAuthStore.ReadClient(local)?.ClientId!="synthetic-client")throw new InvalidOperationException("Client config lost on disconnect.");
             ProtectedOAuthStore.ForgetClient(local);
             if(ProtectedOAuthStore.ReadClient(local)!=null)throw new InvalidOperationException("Client config not removed.");
+            var priorStore=new ProtectedOAuthStore(local,secrets);
+            priorStore.Activate("channel-a",new TokenResponse{AccessToken="prior",RefreshToken="keep-this"});
+            priorStore.Deactivate();
+            var same=new TokenResponse{AccessToken="new"};
+            var nextStore=new ProtectedOAuthStore(local,secrets);
+            nextStore.Activate("channel-a",same);
+            if(same.RefreshToken!="keep-this")throw new InvalidOperationException("Prior refresh token lost.");
+            nextStore.Deactivate();
+            var otherChannel=new TokenResponse{AccessToken="other"};
+            new ProtectedOAuthStore(local,secrets).Activate("channel-b",otherChannel);
+            if(!string.IsNullOrEmpty(otherChannel.RefreshToken))throw new InvalidOperationException("Cross-channel refresh token reuse.");
+            var otherClient=new TokenResponse{AccessToken="other-client"};
+            new ProtectedOAuthStore(local,new ClientSecrets{ClientId="different",ClientSecret="different"}).Activate("channel-a",otherClient);
+            if(!string.IsNullOrEmpty(otherClient.RefreshToken))throw new InvalidOperationException("Cross-client refresh token reuse.");
+
         }
         finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
     }
