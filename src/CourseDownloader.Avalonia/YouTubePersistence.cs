@@ -83,6 +83,18 @@ internal sealed class ProtectedOAuthStore(ProtectedStudioStore disk,ClientSecret
     {
         lock(gate)
         {
+            // Google may omit refresh_token on a previously granted authorization.
+            // Reuse only a verified channel's own token issued to the same OAuth client.
+            if(string.IsNullOrEmpty(token.RefreshToken))
+            {
+                var prior=Vault(disk).Accounts.SingleOrDefault(a=>a.ChannelId==channelId&&
+                    a.ClientId==secrets.ClientId&&a.ClientSecret==secrets.ClientSecret);
+                if(prior!=null)
+                {
+                    try{token.RefreshToken=Newtonsoft.Json.JsonConvert.DeserializeObject<TokenResponse>(prior.TokenJson)?.RefreshToken;}
+                    catch(Newtonsoft.Json.JsonException){/* A malformed prior token must not be copied. */}
+                }
+            }
             json=Newtonsoft.Json.JsonConvert.SerializeObject(token);
             channel=channelId;title=channelTitle;
             Persist(true);
