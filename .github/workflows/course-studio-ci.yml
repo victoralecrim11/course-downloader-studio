@@ -113,6 +113,15 @@ jobs:
             Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
             Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
           }
+      - name: Collect Windows dependency license evidence
+        shell: pwsh
+        run: python scripts/collect-license-evidence.py src/CourseDownloader.Desktop/obj/project.assets.json "${{ runner.temp }}/studio-license-windows"
+      - name: Upload Windows license evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Studio-license-evidence-windows
+          path: ${{ runner.temp }}/studio-license-windows/
+          if-no-files-found: error
       - name: Upload multi-file fallback
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
