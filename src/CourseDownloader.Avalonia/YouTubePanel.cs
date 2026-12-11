@@ -118,14 +118,14 @@ public partial class YouTubePanel : UserControl
     internal Func<string>? Course { get; set; }
     internal bool IsBusy => operation != null;
     internal Func<string?>? Ffmpeg { get; set; }
-    private readonly StackPanel Options=new(){Spacing=8,HorizontalAlignment=HorizontalAlignment.Stretch};
+    private readonly StackPanel Options=new(){Spacing=12,HorizontalAlignment=HorizontalAlignment.Stretch};
     private Expander? SettingsExpander;
     private StackPanel? ToolbarHost;
     private ScrollViewer? queueSettings;
     private Grid? queueTableArea;
     private Grid? queueLayout;
-    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
-    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
+    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,10,8)};
+    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,10,8)};
     private readonly TextBlock EmptyQueue=new(){Text="Nenhum vídeo na fila. Conecte sua conta e carregue a biblioteca ou adicione MP4.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private readonly ComboBox LoginBrowser=new(){ItemsSource=GoogleLogin.Browsers,SelectedIndex=0,MinWidth=200};
     private readonly ComboBox SavedAccounts=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(AccountChoice.Id))};
@@ -148,21 +148,22 @@ public partial class YouTubePanel : UserControl
     private readonly ProgressBar OverallProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button Upload=new(){Content="Enviar / retomar selecionados",IsEnabled=false};
     private readonly Button Cancel=new(){Content="Cancelar operação",IsEnabled=false};
-    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,8,6)};b.Classes.Add(label.StartsWith("Conectar")?"green":label.StartsWith("Remover")||label.StartsWith("Desconectar")?"red":label.StartsWith("Renovar")||label.StartsWith("Configurar")||label.StartsWith("Organizar")?"purple":label.StartsWith("Regularizar")?"amber":"blue");b.Click+=handler;return b;}
+    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,10,8)};b.Classes.Add(label.StartsWith("Conectar")?"green":label.StartsWith("Remover")||label.StartsWith("Desconectar")?"red":label.StartsWith("Renovar")||label.StartsWith("Configurar")||label.StartsWith("Organizar")?"purple":label.StartsWith("Regularizar")?"amber":"blue");b.Click+=handler;return b;}
     private static StackPanel Labelled(string title,Control control)
     {
         control.HorizontalAlignment=HorizontalAlignment.Stretch;
-        return new StackPanel{Spacing=3,Margin=new Thickness(0,0,8,0),Children={new TextBlock{Text=title,FontWeight=Avalonia.Media.FontWeight.SemiBold},control}};
+        return new StackPanel{Spacing=5,Margin=new Thickness(0,0,10,0),Children={new TextBlock{Text=title,FontWeight=Avalonia.Media.FontWeight.SemiBold},control}};
     }
     private void BuildUi()
     {
         Options.Children.Add(new WrapPanel{Children={Btn("Conectar com Google",ConnectClick),Btn("Configurar OAuth (.json)",ConfigureOAuthClick),Btn("Remover configuração OAuth",ForgetOAuthClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick)}});
         Channel.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
-        Options.Children.Add(new WrapPanel{Children={Labelled("Navegador para login",LoginBrowser),Btn("Renovar permissões",RenewPermissionsClick)}});
+        var renew=Btn("Renovar permissões",RenewPermissionsClick);renew.VerticalAlignment=VerticalAlignment.Bottom;renew.Margin=new Thickness(0,0,10,0);
+        Options.Children.Add(new WrapPanel{Children={Labelled("Navegador para login",LoginBrowser),renew}});
         Options.Children.Add(Channel);
         var accounts=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
         accounts.Children.Add(Labelled("Canal salvo",SavedAccounts));
-        var switchButton=Btn("Trocar canal",SwitchAccountClick);switchButton.VerticalAlignment=VerticalAlignment.Bottom;
+        var switchButton=Btn("Trocar canal",SwitchAccountClick);switchButton.VerticalAlignment=VerticalAlignment.Bottom;switchButton.Margin=new Thickness(0,0,0,0);
         Grid.SetColumn(switchButton,1);accounts.Children.Add(switchButton);Options.Children.Add(accounts);
         var fields=new Grid{ColumnDefinitions=new ColumnDefinitions("*,*,*")};
         int index=0;
@@ -175,7 +176,7 @@ public partial class YouTubePanel : UserControl
         Options.Children.Add(new WrapPanel{Children={Btn("Organizar playlist",OrderPlaylistClick),Btn("Regularizar pendências",RepairPlaylistClick),ExistingVideoId,Btn("Vincular ID",LinkExistingClick)}});
         Options.Children.Add(new WrapPanel{Children={LongVideos,AutoOrder}});
         Queue.Columns.Add(new DataGridTemplateColumn{Header="Enviar",Width=new DataGridLength(72),CellTemplate=new FuncDataTemplate<UploadRow>((_,_)=>{
-            var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+            var check=new CheckBox{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};check.Classes.Add("table-check");
             check.Bind(ToggleButton.IsCheckedProperty,new Binding(nameof(UploadRow.Selected)){Mode=BindingMode.TwoWay});
             check.Bind(IsEnabledProperty,new Binding(nameof(UploadRow.CanSelect)));return check;
         })});
@@ -201,25 +202,34 @@ public partial class YouTubePanel : UserControl
         TextColumn("Detalhes",nameof(UploadRow.Detail),2,true);
         Upload.Classes.Add("green");Cancel.Classes.Add("red");focusQueue.Classes.Add("blue");hideQueue.Classes.Add("purple");
         Upload.Click+=UploadClick;Cancel.Click+=CancelClick;
-        var bottom=new StackPanel{Spacing=6,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};
+        var bottom=new StackPanel{Spacing=8,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};
         var tools=new WrapPanel{Children={Btn("Carregar vídeos da biblioteca",LoadClick),Btn("Adicionar MP4",FilesClick),Btn("Atualizar situação no YouTube",RefreshClick),Btn("Verificar canal",VerifyChannelClick)}};
         // Keep all actions disabled while an operation is active, including the toolbar.
-        var toolbarHost=new StackPanel{Children={tools}};
+        var toolbarHost=new StackPanel{Margin=new Thickness(0,12,0,6),Children={tools}};
         ToolbarHost=toolbarHost;
-        var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,Auto,*,Auto")};
+        var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,Auto,*,Auto,0")};
         SettingsExpander=new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
-        var scroll=new ScrollViewer{Content=SettingsExpander,MaxHeight=300,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
+        var scroll=new ScrollViewer{Content=SettingsExpander,VerticalAlignment=VerticalAlignment.Top,MaxHeight=300,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         queueLayout=grid;
-        grid.SizeChanged+=(_,e)=>scroll.MaxHeight=queueTableArea?.IsVisible==false?double.PositiveInfinity:Math.Clamp(e.NewSize.Height*0.37,90,330);
+        grid.SizeChanged+=(_,_)=>ResizeQueueSettings();
+        toolbarHost.SizeChanged+=(_,_)=>ResizeQueueSettings();
+        bottom.SizeChanged+=(_,_)=>ResizeQueueSettings();
         queueSettings=scroll;
         focusQueue.Click+=(_,_)=>SetQueueView(scroll.IsVisible?"expanded":"normal");
         hideQueue.Click+=(_,_)=>SetQueueView(queueTableArea?.IsVisible==false?"normal":"hidden");
-        grid.Children.Add(new WrapPanel{Children={focusQueue,hideQueue}});
+        grid.Children.Add(new WrapPanel{Margin=new Thickness(0,0,0,6),Children={focusQueue,hideQueue}});
         Grid.SetRow(scroll,1);grid.Children.Add(scroll);Grid.SetRow(toolbarHost,2);grid.Children.Add(toolbarHost);
         var queueArea=new Grid{Children={Queue,EmptyQueue},Margin=new Thickness(0,6,0,6)};
         queueTableArea=queueArea;Grid.SetRow(queueArea,3);grid.Children.Add(queueArea);
         Grid.SetRow(bottom,4);grid.Children.Add(bottom);Content=grid;
         rows.CollectionChanged+=(_,_)=>EmptyQueue.IsVisible=rows.Count==0;
+    }
+    private void ResizeQueueSettings()
+    {
+        if(queueLayout==null||queueSettings==null||queueTableArea==null)return;
+        var height=queueLayout.Bounds.Height;if(height<=0)return;
+        var limit=queueTableArea.IsVisible?Math.Clamp(height*0.37,90,330):Math.Max(48,height-queueLayout.RowDefinitions[0].ActualHeight-queueLayout.RowDefinitions[2].ActualHeight-queueLayout.RowDefinitions[4].ActualHeight);
+        if(Math.Abs(queueSettings.MaxHeight-limit)>0.5)queueSettings.MaxHeight=limit;
     }
     private void SetQueueView(string mode)
     {
@@ -228,9 +238,10 @@ public partial class YouTubePanel : UserControl
         queueTableArea.IsVisible=mode!="hidden";
         if(queueLayout!=null)
         {
-            queueLayout.RowDefinitions[1].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            queueLayout.RowDefinitions[1].Height=GridLength.Auto;
+            queueLayout.RowDefinitions[5].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):new GridLength(0);
             queueLayout.RowDefinitions[3].Height=mode=="hidden"?new GridLength(0):new GridLength(1,GridUnitType.Star);
-            queueSettings.MaxHeight=mode=="hidden"?double.PositiveInfinity:Math.Clamp(queueLayout.Bounds.Height*0.37,90,330);
+            ResizeQueueSettings();
         }
         focusQueue.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
         hideQueue.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
@@ -1025,6 +1036,7 @@ public partial class YouTubePanel : UserControl
     internal void VerifyUploadUi()
     {
         if(Queue.Columns.Count!=11||SettingsExpander?.HorizontalContentAlignment!=HorizontalAlignment.Stretch||!EmptyQueue.IsVisible)throw new InvalidOperationException("Upload layout regression.");
+        if(ToolbarHost?.Margin.Top<10||Options.Spacing<10||Authorized.Margin.Right<12||focusQueue.MinHeight<36)throw new InvalidOperationException("YouTube toolbar spacing/style regression.");
         var sample = new UploadRow(1,"Teste sintético","Módulo","");
         Add(sample);
         try
@@ -1035,7 +1047,10 @@ public partial class YouTubePanel : UserControl
             SetQueueView("expanded");UpdateLayout();
             if(queueSettings?.IsVisible!=false||queueTableArea?.IsVisible!=true||!focusQueue.IsEnabled)throw new InvalidOperationException("Upload expand regression.");
             SetQueueView("hidden");UpdateLayout();
-            if(queueTableArea?.IsVisible!=false||queueLayout?.RowDefinitions[3].Height.Value!=0||queueLayout?.RowDefinitions[1].Height.IsStar!=true||!double.IsPositiveInfinity(queueSettings!.MaxHeight)||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
+            if(queueTableArea?.IsVisible!=false||queueLayout?.RowDefinitions[3].Height.Value!=0||queueLayout?.RowDefinitions[1].Height.IsAuto!=true||queueLayout?.RowDefinitions[5].Height.IsStar!=true||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
+            SettingsExpander!.IsExpanded=false;UpdateLayout();
+            if(SettingsExpander.Bounds.Height>90||queueLayout!.RowDefinitions[1].ActualHeight>90)throw new InvalidOperationException("YouTube collapsed settings reserve unused height.");
+            SettingsExpander.IsExpanded=true;UpdateLayout();
             SetQueueView("expanded");UpdateLayout();
             if(queueTableArea?.IsVisible!=true||queueLayout?.RowDefinitions[3].Height.IsStar!=true)throw new InvalidOperationException("Upload expand from hidden regression.");
             SetQueueView("normal");UpdateLayout();
