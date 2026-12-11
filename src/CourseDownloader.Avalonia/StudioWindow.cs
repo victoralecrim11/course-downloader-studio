@@ -74,7 +74,6 @@ public sealed class StudioWindow : Window
     private Grid? libraryTableArea;
     private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
     private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly TextBlock hiddenLibrary=new(){Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12),IsVisible=false};
     private ScrollViewer? settingsScroll;
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
     private DataGridColumn? urlColumn;
@@ -258,9 +257,8 @@ public sealed class StudioWindow : Window
         library.Children.Add(settingsScroll);Grid.SetRow(tools,1);library.Children.Add(tools);
         var tableArea=new Grid{Margin=new Thickness(0,6,0,6),Children={list,emptyLibrary}};
         libraryTableArea=tableArea;Grid.SetRow(tableArea,2);library.Children.Add(tableArea);
-        Grid.SetRow(hiddenLibrary,2);library.Children.Add(hiddenLibrary);
         Grid.SetRow(bottom,3);library.Children.Add(bottom);
-        library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.34,76,300);
+        library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=libraryTableArea?.IsVisible==false?double.PositiveInfinity:Math.Clamp(e.NewSize.Height*0.34,76,300);
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
@@ -292,7 +290,12 @@ public sealed class StudioWindow : Window
         if(settingsScroll==null||libraryTableArea==null)return;
         settingsScroll.IsVisible=mode!="expanded";
         libraryTableArea.IsVisible=mode!="hidden";
-        hiddenLibrary.IsVisible=mode=="hidden";
+        if(libraryGrid!=null)
+        {
+            libraryGrid.RowDefinitions[0].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            libraryGrid.RowDefinitions[2].Height=mode=="hidden"?new GridLength(0):new GridLength(1,GridUnitType.Star);
+            settingsScroll.MaxHeight=mode=="hidden"?double.PositiveInfinity:Math.Clamp(libraryGrid.Bounds.Height*0.34,76,300);
+        }
         focusLibrary.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
         hideLibrary.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
     }
@@ -550,9 +553,9 @@ public sealed class StudioWindow : Window
         SetLibraryView("expanded");UpdateLayout();
         if(settingsScroll?.IsVisible!=false||libraryTableArea?.IsVisible!=true)throw new InvalidOperationException("Library expand regression.");
         SetLibraryView("hidden");UpdateLayout();
-        if(libraryTableArea?.IsVisible!=false||!hiddenLibrary.IsVisible||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
+        if(libraryTableArea?.IsVisible!=false||libraryGrid?.RowDefinitions[2].Height.Value!=0||libraryGrid?.RowDefinitions[0].Height.IsStar!=true||!double.IsPositiveInfinity(settingsScroll!.MaxHeight)||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
         SetLibraryView("expanded");UpdateLayout();
-        if(libraryTableArea?.IsVisible!=true||hiddenLibrary.IsVisible)throw new InvalidOperationException("Library expand from hidden regression.");
+        if(libraryTableArea?.IsVisible!=true||libraryGrid?.RowDefinitions[2].Height.IsStar!=true)throw new InvalidOperationException("Library expand from hidden regression.");
         SetLibraryView("normal");UpdateLayout();
         if(list.SelectedItems.Count!=2||rows.Count!=2)throw new InvalidOperationException("Library view lost selection.");
         rows[0].Update("Concluído",100);Refresh();
