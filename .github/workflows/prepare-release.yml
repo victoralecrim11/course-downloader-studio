@@ -43,7 +43,7 @@ jobs:
   draft:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.prepare_only || inputs.licenses_reviewed)) ||
-      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
+      (github.event_name == 'workflow_run' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -71,7 +71,7 @@ jobs:
               exit 0
             fi
             find_run() {
-              gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs" -f head_sha="$sha" -f branch=main -f event=push -f status=success -f per_page=100 --jq '.workflow_runs[0].id // empty'
+              gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs" -f head_sha="$sha" -f branch=main -f status=success -f per_page=100 --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | .[0].id // empty'
             }
             windows="$(find_run course-studio-ci.yml)"
             linux="$(find_run course-studio-linux.yml)"
