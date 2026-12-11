@@ -14,15 +14,29 @@ public partial class App : Application
             // Headless packaging check: no downloads or UI interaction.
             try
             {
-                var paths = EnginePaths.Resolve(requireEmbedded: true);
-                EnginePaths.VerifyExecutable(paths.Downloader, "--version");
-                EnginePaths.VerifyExecutable(paths.FFmpeg, "-version");
+                EnginePaths.VerifyExternalPackage();
                 Shutdown(0);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Trace.WriteLine(ex);
                 if (Environment.GetEnvironmentVariable("COURSE_STUDIO_TEST_LOG") is { Length: > 0 } log) File.WriteAllText(log, ex.ToString());
+                Shutdown(1);
+            }
+            return;
+        }
+        if (e.Args.Contains("--verify-engines", StringComparer.Ordinal))
+        {
+            try
+            {
+                var paths=EnginePaths.Resolve();
+                EnginePaths.VerifyExecutable(paths.Downloader,"--version");
+                EnginePaths.VerifyExecutable(paths.FFmpeg,"-version");
+                Shutdown(0);
+            }
+            catch(Exception ex)
+            {
+                if(Environment.GetEnvironmentVariable("COURSE_STUDIO_TEST_LOG") is { Length: > 0 } log)File.WriteAllText(log,ex.Message);
                 Shutdown(1);
             }
             return;
