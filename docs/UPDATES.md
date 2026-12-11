@@ -57,3 +57,7 @@ O modo manual continua disponível: `prepare_only=true` gera apenas um artefato 
 A primeira revisão com atualizador é 1.1.0; versões anteriores podem exigir a primeira instalação manual devido à mudança de nome do repositório. Os identificadores de dados e pacotes continuam iguais. Até a primeira release estável, o atualizador informa que não há release oficial disponível.
 
 No Linux portátil, a distribuição single-file usa o asset `CourseDownloaderStudio-linux-x64-single` (ELF x64). A instalação automática substitui o executável reconhecido após encerrar o Studio e mantém backup, sem sudo. Builds multifile antigas continuam consultando `CourseDownloaderStudio-linux-x64.tar.gz`, que agora contém o executável único e documentação; Arch/DEB e AppImage mantêm seus próprios formatos.
+
+## Interface da biblioteca
+
+Em Colar links e títulos, use Importar TXT para abrir o arquivo no editor, revise o conteúdo e confirme a importação. Listas sem URLs devem ser usadas em edição de títulos em lote. A tabela tem rolagem própria; Acompanhar aula ativa leva à próxima aula iniciada e pode ser desligado. Passe o mouse sobre as abas e opções para consultar a ajuda contextual.

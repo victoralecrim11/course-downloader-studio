@@ -144,18 +144,19 @@ public partial class YouTubePanel : UserControl
     private readonly CheckBox LongVideos=new(){Content="Canal autorizado para vídeos acima de 15 minutos",IsChecked=false};
     private readonly CheckBox AutoOrder=new(){Content="Organizar por ordem da fila após envio",IsChecked=true};
     private readonly CheckBox Authorized=new(){Content="Tenho os direitos necessários para publicar os vídeos selecionados."};
-    private readonly DataGrid Queue=new(){AutoGenerateColumns=false,IsReadOnly=true,CanUserSortColumns=false,CanUserReorderColumns=false,CanUserResizeColumns=true,RowHeight=38,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,HeadersVisibility=DataGridHeadersVisibility.Column,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal};
+    private readonly DataGrid Queue=new(){AutoGenerateColumns=false,IsReadOnly=true,CanUserSortColumns=false,CanUserReorderColumns=false,CanUserResizeColumns=true,RowHeight=38,HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch,HeadersVisibility=DataGridHeadersVisibility.Column,GridLinesVisibility=DataGridGridLinesVisibility.Horizontal,VerticalScrollBarVisibility=ScrollBarVisibility.Visible,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto};
     private readonly ProgressBar OverallProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button Upload=new(){Content="Enviar / retomar selecionados",IsEnabled=false};
     private readonly Button Cancel=new(){Content="Cancelar operação",IsEnabled=false};
-    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,10,8)};b.Classes.Add(label.StartsWith("Conectar")?"green":label.StartsWith("Remover")||label.StartsWith("Desconectar")?"red":label.StartsWith("Renovar")||label.StartsWith("Configurar")||label.StartsWith("Organizar")?"purple":label.StartsWith("Regularizar")?"amber":"blue");b.Click+=handler;return b;}
+    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,10,8)};ToolTip.SetTip(b,CourseDownloader.Core.StudioHelp.Describe(label));b.Classes.Add(label.StartsWith("Conectar")?"green":label.StartsWith("Remover")||label.StartsWith("Desconectar")?"red":label.StartsWith("Renovar")||label.StartsWith("Configurar")||label.StartsWith("Organizar")?"purple":label.StartsWith("Regularizar")?"amber":"blue");b.Click+=handler;return b;}
     private static StackPanel Labelled(string title,Control control)
     {
-        control.HorizontalAlignment=HorizontalAlignment.Stretch;
+        control.HorizontalAlignment=HorizontalAlignment.Stretch;ToolTip.SetTip(control,CourseDownloader.Core.StudioHelp.Describe(title));
         return new StackPanel{Spacing=5,Margin=new Thickness(0,0,10,0),Children={new TextBlock{Text=title,FontWeight=Avalonia.Media.FontWeight.SemiBold},control}};
     }
     private void BuildUi()
     {
+        Options.Children.Add(new TextBlock{Text="Publique vídeos próprios ou licenciados. Configure o canal, a visibilidade e a playlist, depois selecione os vídeos na fila. Passe o mouse nas opções para ver a ajuda.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,FontSize=12});
         Options.Children.Add(new WrapPanel{Children={Btn("Conectar com Google",ConnectClick),Btn("Configurar OAuth (.json)",ConfigureOAuthClick),Btn("Remover configuração OAuth",ForgetOAuthClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick)}});
         Channel.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
         var renew=Btn("Renovar permissões",RenewPermissionsClick);renew.VerticalAlignment=VerticalAlignment.Bottom;renew.Margin=new Thickness(0,0,10,0);
@@ -200,6 +201,16 @@ public partial class YouTubePanel : UserControl
         TextColumn("Duração",nameof(UploadRow.DurationText),88);
         TextColumn("Playlist",nameof(UploadRow.PlaylistStatus),105);
         TextColumn("Detalhes",nameof(UploadRow.Detail),2,true);
+        ToolTip.SetTip(Upload,StudioHelp.Describe("Enviar / retomar selecionados"));
+        ToolTip.SetTip(Cancel,StudioHelp.Describe("Cancelar operação"));
+        ToolTip.SetTip(focusQueue,StudioHelp.Describe("Expandir tabela"));
+        ToolTip.SetTip(hideQueue,StudioHelp.Describe("Ocultar tabela"));
+        ToolTip.SetTip(PlaylistName,"Nome da playlist a criar.");
+        ToolTip.SetTip(ExistingVideoId,"Identificador de um vídeo já publicado no canal.");
+        ToolTip.SetTip(ExistingPlaylists,"Escolha a playlist existente que receberá os vídeos.");
+        ToolTip.SetTip(LongVideos,"Confirme se o canal pode publicar vídeos acima de 15 minutos.");
+        ToolTip.SetTip(AutoOrder,"Organiza a playlist conforme a ordem da fila.");
+        ToolTip.SetTip(Authorized,"Confirme que você possui direitos de publicação.");
         Upload.Classes.Add("green");Cancel.Classes.Add("red");focusQueue.Classes.Add("blue");hideQueue.Classes.Add("purple");
         Upload.Click+=UploadClick;Cancel.Click+=CancelClick;
         var bottom=new StackPanel{Spacing=8,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};

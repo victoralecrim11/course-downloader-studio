@@ -931,6 +931,7 @@ public partial class MainWindow : Window
                             var currentGeneration = ++generation;
                             row.ResetTelemetry();
                             row.Status = "Baixando..."; RefreshMetrics();
+                            if(FollowDownload.IsChecked==true&&LessonGrid.IsVisible)LessonGrid.ScrollIntoView(row);
                             var progress = new Progress<DownloadTelemetry>(sample =>
                             {
                                 if (currentGeneration == generation && !attempt.IsCancellationRequested && row.Status == "Baixando...")

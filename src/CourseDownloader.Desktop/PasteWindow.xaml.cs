@@ -32,6 +32,14 @@ public partial class PasteWindow : Window
             Message.Text = string.IsNullOrWhiteSpace(Input.Text) ? "Cole ou digite sua lista acima." : ex.Message;
         }
     }
+    private void OpenTextClick(object sender, RoutedEventArgs e)
+    {
+        var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Texto (*.txt)|*.txt",Multiselect=false};
+        if(dialog.ShowDialog(this)!=true)return;
+        try{Input.Text=StudioHelp.ReadTextList(dialog.FileName);}
+        catch(Exception ex) when(ex is FormatException || ex is System.IO.IOException || ex is UnauthorizedAccessException)
+        {Message.Text="Não foi possível abrir o TXT: "+ex.Message;}
+    }
     private void ImportClick(object sender, RoutedEventArgs e)
     {
         if (Result != null) DialogResult = true;

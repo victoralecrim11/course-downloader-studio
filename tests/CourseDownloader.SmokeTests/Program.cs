@@ -291,6 +291,18 @@ try
 
 }
 finally{Directory.Delete(updateDir,true);}
+var textListRoot=Directory.CreateTempSubdirectory("studio-text-list-").FullName;
+try
+{
+    var path=Path.Combine(textListRoot,"aulas.TXT");
+    var text="Introdução | https://example.com/a.m3u8\nConclusão | https://example.com/b.m3u8";
+    File.WriteAllText(path,text,new System.Text.UTF8Encoding(true));
+    var loaded=StudioHelp.ReadTextList(path);
+    Check(loaded==text&&CourseManifest.FromText(loaded,"Curso").Aulas.Count==2,"TXT editor preserves UTF-8 titles and imports valid lessons");
+    try{StudioHelp.ReadTextList(Path.Combine(textListRoot,"aulas.csv"));Check(false,"TXT loader rejects other extensions");}
+    catch(FormatException){Check(true,"TXT loader rejects other extensions");}
+}
+finally{Directory.Delete(textListRoot,true);}
 await UpdateInstallerTests.RunAsync(Check);
 await PortableUpdateTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
