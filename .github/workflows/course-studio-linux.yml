@@ -9,6 +9,8 @@ on:
       - 'src/CourseDownloader.Core/**'
       - 'src/Shared/**'
       - 'scripts/release-version.sh'
+      - 'scripts/collect-license-evidence.py'
+      - 'docs/THIRD-PARTY.md'
       - 'tests/release/**'
       - 'src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj'
       - '.github/workflows/prepare-release.yml'
@@ -59,6 +61,14 @@ jobs:
             unset COURSE_STUDIO_OAUTH_DESKTOP_JSON
           fi
           bash scripts/publish-linux.sh "$RUNNER_TEMP/course-studio-linux"
+      - name: Collect Linux dependency license evidence
+        run: python3 scripts/collect-license-evidence.py src/CourseDownloader.Avalonia/obj/project.assets.json "$RUNNER_TEMP/studio-license-linux"
+      - name: Upload Linux license evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Studio-license-evidence-linux
+          path: ${{ runner.temp }}/studio-license-linux/
+          if-no-files-found: error
       - name: Verify Secret Service and Native Messaging across processes
         run: bash scripts/verify-linux-secret-service.sh "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz"
       - name: Build Debian package from verified portable
