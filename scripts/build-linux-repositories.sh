@@ -25,7 +25,7 @@ grep -Fx "pkgver = $version-1" <<< "$info"
 grep -Fx 'arch = x86_64' <<< "$info"
 sign "$archpkg"
 # repo-add reads the package's detached signature; the signing key never enters Docker.
-docker run --rm -v "$arch:/repo" archlinux:base-devel bash -euc 'cd /repo; repo-add video-downloader-studio.db.tar.gz *.pkg.tar.zst; for f in video-downloader-studio.db video-downloader-studio.files; do cp -L "$f" "$f.copy"; mv -Tf "$f.copy" "$f"; done; chmod a+r *'
+docker run --pull=never --rm -v "$arch:/repo" archlinux:base-devel bash -euc 'cd /repo; repo-add video-downloader-studio.db.tar.gz *.pkg.tar.zst; for f in video-downloader-studio.db video-downloader-studio.files; do cp -L "$f" "$f.copy"; mv -Tf "$f.copy" "$f"; done; chmod a+r *'
 sign "$arch/video-downloader-studio.db"; sign "$arch/video-downloader-studio.files"
 gpgv --keyring "$site/studio.gpg" "$archpkg.sig" "$archpkg"
 gpgv --keyring "$site/studio.gpg" "$arch/video-downloader-studio.db.sig" "$arch/video-downloader-studio.db"

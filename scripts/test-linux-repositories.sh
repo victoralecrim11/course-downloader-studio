@@ -4,7 +4,7 @@ set -euo pipefail
 site=$(realpath "$1"); version=$2
 [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 # No insecure signature exceptions: each isolated client trusts only the test repository key.
-docker run --rm -v "$site:/repo:ro" -e VERSION="$version" archlinux:base-devel bash -euc '
+docker run --pull=never --rm -v "$site:/repo:ro" -e VERSION="$version" archlinux:base-devel bash -euc '
   pacman-key --init
   pacman-key --populate archlinux
   pacman-key --add /repo/studio.asc
@@ -16,7 +16,7 @@ docker run --rm -v "$site:/repo:ro" -e VERSION="$version" archlinux:base-devel b
   course-downloader-studio --verify-package
 '
 for image in debian:13 ubuntu:24.04; do
-  docker run --rm -v "$site:/repo:ro" -e VERSION="$version" -e DEBIAN_FRONTEND=noninteractive "$image" bash -euc '
+  docker run --pull=never --rm -v "$site:/repo:ro" -e VERSION="$version" -e DEBIAN_FRONTEND=noninteractive "$image" bash -euc '
     install -m644 /repo/studio.gpg /usr/share/keyrings/studio.gpg
     printf "deb [arch=amd64 signed-by=/usr/share/keyrings/studio.gpg] file:/repo/apt ./\n" > /etc/apt/sources.list.d/studio.list
     apt-get update
@@ -26,7 +26,7 @@ for image in debian:13 ubuntu:24.04; do
     course-downloader-studio --verify-package
   '
 done
-docker run --rm -v "$site:/repo:ro" -e VERSION="$version" fedora:44 bash -euc '
+docker run --pull=never --rm -v "$site:/repo:ro" -e VERSION="$version" fedora:44 bash -euc '
   cat > /etc/yum.repos.d/studio.repo <<CONF
 [video-downloader-studio]
 name=Video Downloader Studio
