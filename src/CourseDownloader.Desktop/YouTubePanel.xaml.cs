@@ -123,8 +123,8 @@ public partial class YouTubePanel : UserControl
         // Auto-sized panels must not consume the entire star-sized queue.
         if(OptionsScroll==null||StatusScroll==null)return;
         var height=e.NewSize.Height;
-        OptionsScroll.MaxHeight=Math.Clamp(height*0.28,72,240);
-        StatusScroll.MaxHeight=Math.Clamp(height*0.23,65,155);
+        OptionsScroll.MaxHeight=Queue?.Visibility==Visibility.Collapsed?double.PositiveInfinity:Math.Clamp(height*0.25,72,240);
+        StatusScroll.MaxHeight=Math.Clamp(height*0.19,60,155);
     }
     private void FocusQueueChanged(object sender,RoutedEventArgs e)
     {
@@ -136,9 +136,11 @@ public partial class YouTubePanel : UserControl
     }
     private void SetTableHidden(bool hidden)
     {
-        if(Queue==null||HideQueue==null||QueueHiddenNotice==null)return;
+        if(Queue==null||HideQueue==null||QueueSettingsRow==null||QueueTableRow==null)return;
         Queue.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
-        QueueHiddenNotice.Visibility=hidden?Visibility.Visible:Visibility.Collapsed;
+        QueueTableRow.Height=hidden?new GridLength(0):new GridLength(1,GridUnitType.Star);
+        QueueSettingsRow.Height=hidden?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+        OptionsScroll.MaxHeight=hidden?double.PositiveInfinity:Math.Clamp(LayoutRoot.ActualHeight*0.25,72,240);
         HideQueue.Content=hidden?"Mostrar tabela":"Ocultar tabela";
     }
     private void HideQueueClick(object sender,RoutedEventArgs e)
@@ -163,6 +165,7 @@ public partial class YouTubePanel : UserControl
             FocusQueue.IsChecked=false;
             UpdateLayout();
             var initialHeight=Queue.ActualHeight;
+            var initialOptionsHeight=OptionsScroll.ActualHeight;
             if(initialHeight<64||OptionsScroll.ActualHeight>OptionsScroll.MaxHeight+1)
                 throw new InvalidOperationException($"Upload queue clipped at {ActualWidth:0}x{ActualHeight:0}: {initialHeight:0}.");
             FocusQueue.IsChecked=true;
@@ -179,10 +182,10 @@ public partial class YouTubePanel : UserControl
             UpdateLayout();
             HideQueueClick(HideQueue,new RoutedEventArgs());
             UpdateLayout();
-            if(Queue.Visibility!=Visibility.Collapsed||QueueHiddenNotice.Visibility!=Visibility.Visible||!Cancel.IsVisible||!HideQueue.IsEnabled)throw new InvalidOperationException("Upload queue hide regression.");
+            if(Queue.Visibility!=Visibility.Collapsed||QueueTableRow.ActualHeight>0.5||!QueueSettingsRow.Height.IsStar||!double.IsPositiveInfinity(OptionsScroll.MaxHeight)||OptionsScroll.ActualHeight<=initialOptionsHeight+10||!Cancel.IsVisible||!HideQueue.IsEnabled)throw new InvalidOperationException("Upload queue hide regression.");
             FocusQueue.IsChecked=true;
             UpdateLayout();
-            if(Queue.Visibility!=Visibility.Visible||QueueHiddenNotice.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Upload queue expand from hidden regression.");
+            if(Queue.Visibility!=Visibility.Visible||!QueueTableRow.Height.IsStar)throw new InvalidOperationException("Upload queue expand from hidden regression.");
             HideQueueClick(HideQueue,new RoutedEventArgs());
             HideQueueClick(HideQueue,new RoutedEventArgs());
             if(Queue.Visibility!=Visibility.Visible)throw new InvalidOperationException("Upload queue restore regression.");
@@ -420,6 +423,7 @@ public partial class YouTubePanel : UserControl
         if (dialog.ShowDialog(Window.GetWindow(this)) == true)
             foreach (var path in dialog.FileNames) Add(new(rows.Count + 1, System.IO.Path.GetFileNameWithoutExtension(path), "", path));
     }
+    private string counterSnapshot="";
     private void RefreshCounters()
     {
         var selected=rows.Where(r=>r.Selected).ToList();
@@ -431,7 +435,8 @@ public partial class YouTubePanel : UserControl
         int waiting=selected.Count(r=>r.State==UploadState.Waiting);
         int limited=selected.Count(r=>r.State==UploadState.WaitingLimit);
         int active=selected.Count(r=>r.State==UploadState.Sending);
-        Counters.Text=$"Selecionados: {selected.Count} | Recebidos (total): {received} | Processados: {processed} | Processando: {pending} | Falhas/rejeições: {failed} | Não confirmados/cancelados: {uncertain} | Aguardando: {waiting} | Aguardando limite: {limited} | Enviando: {active} | Playlists pendentes: {selected.Count(r=>r.PlaylistPending&&r.VideoId!=null)}";
+        counterSnapshot=$"Selecionados: {selected.Count} | Recebidos (total): {received} | Processados: {processed} | Processando: {pending} | Falhas/rejeições: {failed} | Não confirmados/cancelados: {uncertain} | Aguardando: {waiting} | Aguardando limite: {limited} | Enviando: {active} | Playlists pendentes: {selected.Count(r=>r.PlaylistPending&&r.VideoId!=null)}";
+        StudioCounters.Render(Counters,counterSnapshot);
         OverallProgress.Value=selected.Count==0?0:selected.Average(r=>r.Percent);
         LimitNotice.Text=blockedUntil is DateTimeOffset until?$"Limite do canal: nova tentativa manual sugerida após {until.ToLocalTime():dd/MM HH:mm}. O horário é estimado, não confirmado pelo YouTube.":limited>0?"Há vídeos aguardando liberação de limite. Retome manualmente quando resolvido.":"";
     }
@@ -960,13 +965,13 @@ public partial class YouTubePanel : UserControl
             if (!Queue.IsEnabled || !Queue.IsReadOnly) throw new InvalidOperationException("Upload grid must remain enabled and read-only during transfer.");
             sample.SetState(UploadState.Sending);
             sample.SetProgress(50,100,2);
-            if (sample.Percent != 50 || OverallProgress.Value != 50 || !Counters.Text.Contains("Enviando: 1"))
+            if (sample.Percent != 50 || OverallProgress.Value != 50 || !counterSnapshot.Contains("Enviando: 1"))
                 throw new InvalidOperationException("Upload progress regression.");
             sample.VideoId="synthetic";sample.SetState(UploadState.Received);
-            if (!Counters.Text.Contains("Recebidos (total): 1") || !Counters.Text.Contains("Processando: 1") || sample.Percent != 100)
+            if (!counterSnapshot.Contains("Recebidos (total): 1") || !counterSnapshot.Contains("Processando: 1") || sample.Percent != 100)
                 throw new InvalidOperationException("Upload receipt regression.");
             sample.SetState(UploadState.Rejected,UploadOutcome.Explain("length"));
-            if (!Counters.Text.Contains("Falhas/rejeições: 1") || !Counters.Text.Contains("Processados: 0"))
+            if (!counterSnapshot.Contains("Falhas/rejeições: 1") || !counterSnapshot.Contains("Processados: 0"))
                 throw new InvalidOperationException("Remote rejection counter regression.");
         }
         finally { rows.Remove(sample); Busy(false); RefreshCounters(); }

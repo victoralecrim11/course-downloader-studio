@@ -18,7 +18,7 @@ Aplicação desktop em **C# / .NET 10 / WPF (Windows) e Avalonia (Linux)** para 
 | Biblioteca | Importação TXT, CSV e JSON; edição em lote de títulos e módulos; organização e renomeação de MP4 locais. |
 | Downloads | Fila simultânea configurável, progresso, velocidade, tempo restante, pausa, cancelamento e limpeza de temporários concluídos. |
 | Compilação | MP4 por aula, um MP4 por módulo ou um MP4 do curso; junção de arquivos existentes com FFmpeg, preservando os originais. |
-| Extensão | Video Downloader Capture para Chrome/Edge; identificação de playlists autorizadas, diagnóstico de frames, cache local de 24h de inatividade, exportação TXT/JSON e envio ao Studio via Native Messaging. |
+| Extensão | Video Downloader Capture 0.1.8 para Chrome/Edge; identificação de playlists autorizadas, diagnóstico de frames, cache local de 24h de inatividade, exportação TXT/JSON e envio ao Studio via Native Messaging. |
 | YouTube | OAuth 2.0, upload em lote, progresso e estados de processamento, playlists, fila persistente, validação de duração e retomada manual após limites. |
 | Persistência | Sessão Google, histórico de URLs e fila de uploads protegidos por DPAPI no Windows ou Secret Service/AES-GCM no Linux; preferência de tema salva localmente. |
 
@@ -42,7 +42,7 @@ Consulte o [guia de publicação portátil](docs/PORTABLE.md) para requisitos, a
 
 ## Visualização das tabelas
 
-Nas abas Biblioteca e Downloads e YouTube Studio, em Windows e Linux, use **Expandir tabela** para ocultar as configurações, **Restaurar configurações** para voltar ao modo normal e **Ocultar tabela / Mostrar tabela** para controlar a visibilidade dos vídeos. Essas ações não removem itens nem interrompem operações.
+Nas abas Biblioteca e Downloads e YouTube Studio, em Windows e Linux, use **Expandir tabela** para ocultar as configurações, **Restaurar configurações** para voltar ao modo normal e **Ocultar tabela / Mostrar tabela** para recolher completamente a área de vídeos, liberando espaço para as configurações. Os botões têm espaçamento e cores por finalidade; os contadores usam indicadores coloridos com rótulos. Essas ações não removem itens nem interrompem operações.
 
 ## Como utilizar
 

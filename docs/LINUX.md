@@ -18,7 +18,7 @@ A migração mantém a aplicação WPF e seu pipeline Windows intactos. O novo p
 | DEB, Arch, AppImage | Scripts de empacotamento disponíveis; consulte o CI |
 | RPM, Flatpak | Não implementados |
 
-A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Ainda não validada em hardware CachyOS.
+A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Validação automatizada em hardware CachyOS realizada em 10/12/2026: pacote 1.1.0-1, KDE Wayland/XWayland a 1920 × 1080 e escala 100%; pacman -Qk encontrou 248 arquivos, nenhum ausente. O comando `course-downloader-studio --verify-ui` retornou 0, com importação, progresso, tema, detecção de motores, persistência cifrada e estados de upload sintéticos. A confirmação de integração Google/YouTube e paridade visual foi fornecida posteriormente pelo mantenedor.
 
 ## CachyOS / Arch Linux x86_64
 
@@ -36,7 +36,7 @@ O pacote é self-contained para o runtime .NET, mas depende das bibliotecas grá
 
 ## Desenvolvimento
 
-Na branch feature/linux-avalonia, com SDK .NET 10 instalado:
+Na branch `main`, com SDK .NET 10 instalado:
 
 ```bash
 dotnet build src/CourseDownloader.Avalonia -c Release
@@ -61,7 +61,7 @@ Instale a extensão Chrome/Chromium/Edge a partir do repositório autorizado; co
 bash register-native-host-linux.sh chromium ID_DA_EXTENSAO "$(realpath ./CourseDownloaderStudio.Avalonia)"
 ```
 
-Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível. Consulte o [guia atualizado da extensão 0.1.7](BROWSER-EXTENSION.md) para instalação, cache, atualização e diagnóstico.
+Troque chromium por chrome ou edge conforme o navegador. O script registra somente a origem informada, na configuração local do usuário. Não contorna políticas de navegador ou sandbox. Para DEB/Arch, o executável fica em /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia e o script no mesmo diretório. Para AppImage, prefira a instalação portátil estável para Native Messaging; a montagem temporária do AppImage não é um caminho de host persistente. Teste a conexão na extensão, depois use Atualizar caixa de entrada e Importar mensagem selecionada. A exportação TXT/JSON manual permanece disponível. Consulte o [guia atualizado da extensão 0.1.8](BROWSER-EXTENSION.md) para instalação, cache, atualização e diagnóstico.
 
 ## Empacotamento
 
@@ -88,3 +88,5 @@ Use apenas vídeos autorizados. A autorização para baixar não implica autoriz
 A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. Feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
 
 A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). A revisão 1.1.1 prepara a instalação de atualizações e a nova identidade Video Downloader Studio; os nomes técnicos do pacote Arch/DEB e os diretórios existentes continuam iguais.
+
+Registro histórico: a PR #3 foi integrada experimentalmente; os workflows Windows 48610219634 e Linux 48610219590 passaram no commit `146b603d28fca9cd7c062cc83741efe72da16c50`. Isso não constitui release oficial. A revisão posterior mantém a documentação atualizada sem reverter os avanços de 1.1.1.

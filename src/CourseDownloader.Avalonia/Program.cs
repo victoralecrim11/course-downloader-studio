@@ -68,9 +68,15 @@ public sealed class StudioApp : Application
         Styles.Add(new StyleInclude(new Uri("avares://CourseDownloaderStudio.Avalonia/"))
         {Source=new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml")});
         Styles.Add(new Style(s=>s.OfType<Expander>()) {Setters={new Setter(Expander.HorizontalAlignmentProperty,HorizontalAlignment.Stretch),new Setter(Expander.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch)}});
-        Styles.Add(new Style(s=>s.OfType<Button>()) {Setters={new Setter(Button.MinHeightProperty,34d),new Setter(Button.PaddingProperty,new Thickness(10,6))}});
+        Styles.Add(new Style(s=>s.OfType<Button>()) {Setters={new Setter(Button.MinHeightProperty,34d),new Setter(Button.PaddingProperty,new Thickness(10,6)),new Setter(Button.MarginProperty,new Thickness(0,0,8,6))}});
         Styles.Add(new Style(s=>s.OfType<ComboBox>()) {Setters={new Setter(ComboBox.MinHeightProperty,34d)}});
         Styles.Add(new Style(s=>s.OfType<TextBox>()) {Setters={new Setter(TextBox.MinHeightProperty,34d)}});
+        Styles.Add(new Style(s=>s.OfType<TabItem>()){Setters={new Setter(TabItem.PaddingProperty,new Thickness(14,8)),new Setter(TabItem.MarginProperty,new Thickness(0,0,6,0))}});
+        Styles.Add(new Style(s=>s.OfType<TabItem>().Class(":selected")){Setters={new Setter(TabItem.BackgroundProperty,new SolidColorBrush(Color.Parse("#1D4ED8"))),new Setter(TabItem.ForegroundProperty,Brushes.White)}});
+        foreach(var (name,color) in new[]{("blue","#1D4ED8"),("green","#047857"),("red","#B91C1C"),("purple","#6D28D9"),("amber","#92400E")})
+        {
+            Styles.Add(new Style(s=>s.OfType<Button>().Class(name)){Setters={new Setter(Button.BackgroundProperty,new SolidColorBrush(Color.Parse(color))),new Setter(Button.ForegroundProperty,Brushes.White)}});
+        }
         RequestedThemeVariant = ThemeVariant.Dark;
     }
     public override void OnFrameworkInitializationCompleted()
