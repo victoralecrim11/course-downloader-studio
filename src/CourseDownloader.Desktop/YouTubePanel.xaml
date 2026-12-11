@@ -36,7 +36,7 @@
     <ScrollViewer Grid.Row="3" x:Name="StatusScroll" MaxHeight="130" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0"><StackPanel>
       <CheckBox x:Name="Authorized" Content="Tenho os direitos necessários para publicar os vídeos selecionados no YouTube." Foreground="{DynamicResource StudioText}" Margin="0,0,0,5"/>
       <ProgressBar x:Name="OverallProgress" Minimum="0" Maximum="100" Height="8"/>
-      <TextBlock x:Name="Counters" Foreground="{DynamicResource StudioText}" TextWrapping="Wrap" Margin="0,4"/>
+      <WrapPanel x:Name="Counters" Margin="0,4"/>
       <TextBlock x:Name="LimitNotice" Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap"/><TextBlock x:Name="Status" Text="Conecte sua conta e revise a fila." Foreground="{DynamicResource StudioText}" TextWrapping="Wrap"/>
       </StackPanel></ScrollViewer>
     <WrapPanel Grid.Row="4" Margin="0,6,0,0"><Button x:Name="Upload" Content="Enviar / retomar selecionados" Click="UploadClick" Background="{DynamicResource StudioActionGreen}" Foreground="White"/><Button x:Name="Cancel" Content="Cancelar operação" Click="CancelClick" IsEnabled="False" Background="{DynamicResource StudioActionRed}" Foreground="White"/><Button Content="Verificar canal" Click="VerifyChannelClick"/></WrapPanel>
