@@ -98,7 +98,7 @@
       </WrapPanel>
       <DockPanel LastChildFill="True" Margin="0,2,0,4">
         <CheckBox x:Name="ShowDetails" DockPanel.Dock="Right" Content="Mostrar URL e telemetria" IsChecked="False" Checked="DetailsChanged" Unchecked="DetailsChanged" Margin="12,0,0,0" VerticalAlignment="Center"/>
-        <ToggleButton x:Name="FocusTable" DockPanel.Dock="Right" Content="Expandir tabela" Checked="FocusChanged" Unchecked="FocusChanged" Padding="8,3" Margin="8,0,0,0"/>
+        <Button x:Name="HideTable" DockPanel.Dock="Right" Content="Ocultar tabela" Click="HideTableClick" Padding="8,3" Margin="8,0,0,0"/><ToggleButton x:Name="FocusTable" DockPanel.Dock="Right" Content="Expandir tabela" Checked="FocusChanged" Unchecked="FocusChanged" Padding="8,3" Margin="8,0,0,0"/>
         <CheckBox x:Name="SelectedOnly" DockPanel.Dock="Right" Content="Editar só seleção" Margin="8,0,0,0" VerticalAlignment="Center"/><TextBlock x:Name="LibraryLabel" Text="Aulas • edite títulos e módulos diretamente na tabela" Foreground="{DynamicResource StudioMuted}" TextWrapping="Wrap" VerticalAlignment="Center"/>
       </DockPanel>
     </StackPanel>
@@ -117,6 +117,7 @@
         <DataGridTextColumn x:Name="EtaColumn" Header="Restante" Visibility="Collapsed" Binding="{Binding EtaText, Mode=OneWay}" Width="90" IsReadOnly="True"/>
       </DataGrid.Columns>
     </DataGrid>
+    <TextBlock Grid.Row="3" x:Name="TableHiddenNotice" Visibility="Collapsed" Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos." TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource StudioMuted}" Margin="12"/>
     <StackPanel Grid.Row="4" Margin="0,6,0,0">
       <CheckBox x:Name="Authorized" Content="Tenho autorização para baixar estes vídeos e para executar a ferramenta neste computador." Margin="0,0,0,4"/>
       <ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="1"/>

@@ -130,8 +130,26 @@ public partial class YouTubePanel : UserControl
     {
         if(FocusQueue==null||OptionsScroll==null)return;
         var expanded=FocusQueue.IsChecked==true;
+        if(expanded)SetTableHidden(false);
         OptionsScroll.Visibility=expanded?Visibility.Collapsed:Visibility.Visible;
         FocusQueue.Content=expanded?"Restaurar configurações":"Expandir tabela";
+    }
+    private void SetTableHidden(bool hidden)
+    {
+        if(Queue==null||HideQueue==null||QueueHiddenNotice==null)return;
+        Queue.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
+        QueueHiddenNotice.Visibility=hidden?Visibility.Visible:Visibility.Collapsed;
+        HideQueue.Content=hidden?"Mostrar tabela":"Ocultar tabela";
+    }
+    private void HideQueueClick(object sender,RoutedEventArgs e)
+    {
+        var hidden=Queue.Visibility!=Visibility.Collapsed;
+        if(hidden)
+        {
+            if(!Queue.CommitEdit(DataGridEditingUnit.Cell,true)||!Queue.CommitEdit(DataGridEditingUnit.Row,true))return;
+            FocusQueue.IsChecked=false;
+        }
+        SetTableHidden(hidden);
     }
     internal void VerifyQueueLayout()
     {
@@ -159,6 +177,15 @@ public partial class YouTubePanel : UserControl
                 throw new InvalidOperationException("Queue expansion must remain available during uploads.");
             FocusQueue.IsChecked=true;
             UpdateLayout();
+            HideQueueClick(HideQueue,new RoutedEventArgs());
+            UpdateLayout();
+            if(Queue.Visibility!=Visibility.Collapsed||QueueHiddenNotice.Visibility!=Visibility.Visible||!Cancel.IsVisible||!HideQueue.IsEnabled)throw new InvalidOperationException("Upload queue hide regression.");
+            FocusQueue.IsChecked=true;
+            UpdateLayout();
+            if(Queue.Visibility!=Visibility.Visible||QueueHiddenNotice.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Upload queue expand from hidden regression.");
+            HideQueueClick(HideQueue,new RoutedEventArgs());
+            HideQueueClick(HideQueue,new RoutedEventArgs());
+            if(Queue.Visibility!=Visibility.Visible)throw new InvalidOperationException("Upload queue restore regression.");
             if(!rows.Contains(sample)||!sample.Selected||PlaylistName.Text!="Playlist de teste")
                 throw new InvalidOperationException("Queue expansion changed upload data.");
             Console.WriteLine($"PASS: Windows YouTube queue expansion at {ActualWidth:0}x{ActualHeight:0}, {initialHeight:0} -> {Queue.ActualHeight:0} DIP");
@@ -166,7 +193,7 @@ public partial class YouTubePanel : UserControl
         finally
         {
             rows.Remove(sample);PlaylistName.Text=originalPlaylist;Busy(false);
-            FocusQueue.IsChecked=originalFocus;RefreshCounters();UpdateLayout();
+            SetTableHidden(false);FocusQueue.IsChecked=originalFocus;RefreshCounters();UpdateLayout();
         }
     }
     private void Busy(bool value) { Options.IsEnabled=Authorized.IsEnabled=!value; Upload.IsEnabled=!value&&service!=null; Queue.IsReadOnly=value; Cancel.IsEnabled=value; }

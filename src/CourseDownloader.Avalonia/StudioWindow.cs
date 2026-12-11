@@ -71,6 +71,10 @@ public sealed class StudioWindow : Window
     };
     private readonly TextBlock emptyLibrary=new(){Text="Nenhuma aula na biblioteca. Importe uma lista ou carregue vídeos da pasta.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private Grid? libraryGrid;
+    private Grid? libraryTableArea;
+    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
+    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
+    private readonly TextBlock hiddenLibrary=new(){Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12),IsVisible=false};
     private ScrollViewer? settingsScroll;
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
     private DataGridColumn? urlColumn;
@@ -231,8 +235,8 @@ public sealed class StudioWindow : Window
         }},false);
         settingsScroll=new ScrollViewer{MaxHeight=260,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content=new StackPanel{Spacing=5,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
-        var focus=new Button{Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
-        focus.Click+=(_,_)=>{settingsScroll.IsVisible=!settingsScroll.IsVisible;focus.Content=settingsScroll.IsVisible?"Expandir tabela":"Mostrar configurações";};
+        focusLibrary.Click+=(_,_)=>SetLibraryView(settingsScroll.IsVisible?"expanded":"normal");
+        hideLibrary.Click+=(_,_)=>SetLibraryView(libraryTableArea?.IsVisible==false?"normal":"hidden");
         var tools = new WrapPanel { Children = {
             ActionButton("Importar TXT / CSV / JSON", ImportFile),
             ActionButton("Colar links e títulos",()=>RunSync(()=>OpenSection(pasteSettings))),
@@ -241,7 +245,7 @@ public sealed class StudioWindow : Window
             ActionButton("Edição em lote",()=>RunSync(()=>OpenSection(batchSettings))),
             ActionButton("Exportar JSON", ExportFile),
             ActionButton("Selecionar todas",()=>RunSync(()=>{list.SelectedItems.Clear();foreach(var r in rows)list.SelectedItems.Add(r);Refresh();})),
-            focus,showUrl,showTelemetry
+            focusLibrary,hideLibrary,showUrl,showTelemetry
         }};
         var bottom = new StackPanel { Spacing = 5, Children = {
             authorized,totalProgress,counters,status,
@@ -252,7 +256,8 @@ public sealed class StudioWindow : Window
         libraryGrid=library;
         library.Children.Add(settingsScroll);Grid.SetRow(tools,1);library.Children.Add(tools);
         var tableArea=new Grid{Margin=new Thickness(0,6,0,6),Children={list,emptyLibrary}};
-        Grid.SetRow(tableArea,2);library.Children.Add(tableArea);
+        libraryTableArea=tableArea;Grid.SetRow(tableArea,2);library.Children.Add(tableArea);
+        Grid.SetRow(hiddenLibrary,2);library.Children.Add(hiddenLibrary);
         Grid.SetRow(bottom,3);library.Children.Add(bottom);
         library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.34,76,300);
         var tabs = new TabControl { ItemsSource = new[] {
@@ -281,10 +286,19 @@ public sealed class StudioWindow : Window
     {
         Header=title,Content=content,IsExpanded=expanded,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch
     };
+    private void SetLibraryView(string mode)
+    {
+        if(settingsScroll==null||libraryTableArea==null)return;
+        settingsScroll.IsVisible=mode!="expanded";
+        libraryTableArea.IsVisible=mode!="hidden";
+        hiddenLibrary.IsVisible=mode=="hidden";
+        focusLibrary.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
+        hideLibrary.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
+    }
     private void OpenSection(Expander? section)
     {
         if(section==null||settingsScroll==null)return;
-        settingsScroll.IsVisible=true;
+        if(!settingsScroll.IsVisible)SetLibraryView("normal");
         foreach(var item in new[]{courseSettings,pasteSettings,editSettings,batchSettings})
             if(item!=null)item.IsExpanded=item==section;
         section.BringIntoView();
@@ -532,6 +546,14 @@ public sealed class StudioWindow : Window
         if(emptyLibrary.IsVisible||rows.Count!=2||Snapshot().Aulas[1].Ordem!=2)throw new InvalidOperationException("Importação da interface falhou.");
         showUrl.IsChecked=true;if(urlColumn?.IsVisible!=true)throw new InvalidOperationException("URL toggle failed.");showUrl.IsChecked=false;
         list.SelectedItems.Add(rows[0]);list.SelectedItems.Add(rows[1]);if(list.SelectedItems.Count!=2)throw new InvalidOperationException("Library selection failed.");
+        SetLibraryView("expanded");UpdateLayout();
+        if(settingsScroll?.IsVisible!=false||libraryTableArea?.IsVisible!=true)throw new InvalidOperationException("Library expand regression.");
+        SetLibraryView("hidden");UpdateLayout();
+        if(libraryTableArea?.IsVisible!=false||!hiddenLibrary.IsVisible||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
+        SetLibraryView("expanded");UpdateLayout();
+        if(libraryTableArea?.IsVisible!=true||hiddenLibrary.IsVisible)throw new InvalidOperationException("Library expand from hidden regression.");
+        SetLibraryView("normal");UpdateLayout();
+        if(list.SelectedItems.Count!=2||rows.Count!=2)throw new InvalidOperationException("Library view lost selection.");
         rows[0].Update("Concluído",100);Refresh();
         if(totalProgress.Value!=50)throw new InvalidOperationException("Progresso geral incorreto.");
         if(Application.Current is { } app)app.RequestedThemeVariant=ThemeVariant.Light;

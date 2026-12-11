@@ -2,7 +2,7 @@
   <Grid x:Name="LayoutRoot" Margin="14" SizeChanged="LayoutRootSizeChanged">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
     <StackPanel>
-      <DockPanel LastChildFill="True"><ToggleButton x:Name="FocusQueue" DockPanel.Dock="Right" Content="Expandir tabela" Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center" Checked="FocusQueueChanged" Unchecked="FocusQueueChanged" ToolTip="Oculta as configurações para ampliar a fila de vídeos"/><TextBlock FontSize="22" FontWeight="SemiBold" Text="YouTube Studio" Foreground="{DynamicResource StudioText}"/></DockPanel>
+      <DockPanel LastChildFill="True"><Button x:Name="HideQueue" DockPanel.Dock="Right" Content="Ocultar tabela" Click="HideQueueClick" Padding="8,3" Margin="8,0,0,0"/><ToggleButton x:Name="FocusQueue" DockPanel.Dock="Right" Content="Expandir tabela" Padding="10,4" Margin="8,0,0,0" VerticalAlignment="Center" Checked="FocusQueueChanged" Unchecked="FocusQueueChanged" ToolTip="Oculta as configurações para ampliar a fila de vídeos"/><TextBlock FontSize="22" FontWeight="SemiBold" Text="YouTube Studio" Foreground="{DynamicResource StudioText}"/></DockPanel>
       <TextBlock Text="Envie vídeos próprios ou licenciados. O envio e o processamento no YouTube são etapas distintas." TextWrapping="Wrap" Foreground="{DynamicResource StudioMuted}" Margin="0,5,0,10"/>
     </StackPanel>
     <ScrollViewer Grid.Row="1" x:Name="OptionsScroll" MaxHeight="180" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,0,0,4"><StackPanel x:Name="Options">
@@ -29,6 +29,7 @@
         <DataGridTextColumn Header="Playlist" Binding="{Binding PlaylistStatus, Mode=OneWay}" Width="125" IsReadOnly="True"/><DataGridTextColumn Header="Detalhes" Binding="{Binding Detail, Mode=OneWay}" Width="200" IsReadOnly="True"/>
       </DataGrid.Columns>
     </DataGrid>
+    <TextBlock Grid.Row="2" x:Name="QueueHiddenNotice" Visibility="Collapsed" Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos." TextWrapping="Wrap" VerticalAlignment="Center" HorizontalAlignment="Center" Foreground="{DynamicResource StudioMuted}" Margin="12"/>
     <ScrollViewer Grid.Row="3" x:Name="StatusScroll" MaxHeight="130" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Margin="0,8,0,0"><StackPanel>
       <CheckBox x:Name="Authorized" Content="Tenho os direitos necessários para publicar os vídeos selecionados no YouTube." Foreground="{DynamicResource StudioText}" Margin="0,0,0,5"/>
       <ProgressBar x:Name="OverallProgress" Minimum="0" Maximum="100" Height="8"/>

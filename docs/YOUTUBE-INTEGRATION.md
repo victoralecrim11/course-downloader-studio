@@ -31,6 +31,6 @@ Testes usam contas fictícias e planejamento local de posições; a troca real d
 
 A partir da revisão 1.1.0, use Conectar com Google; o cliente OAuth é migrado dos canais salvos ou lido da configuração protegida. Se for a primeira conexão sem cliente incorporado, use Configurar OAuth (.json) uma vez. Desconectar remove os tokens do canal ativo, mas mantém o cliente desktop local; Remover configuração OAuth é uma ação separada, disponível quando todos os canais estão desconectados. Consulte [Atualizações e login Google](UPDATES.md) para os builds com cliente incorporado.
 
-## Visualização da fila (Windows)
+## Visualização da fila (Windows e Linux)
 
-Na aba YouTube Studio, **Expandir tabela** oculta o painel de conta e publicação, ampliando a fila. **Restaurar configurações** reabre o painel sem alterar seleções, playlist ou progresso. As configurações e os avisos têm rolagem e altura limitada; a tabela pode ser rolada nos dois eixos. Os botões de enviar, cancelar e verificar canal permanecem acessíveis, inclusive durante a transferência (cancelar quando ativo).
+Na aba YouTube Studio, **Expandir tabela** oculta o painel de conta e publicação, ampliando a fila. **Restaurar configurações** reabre o painel. **Ocultar tabela** mantém as configurações e esconde somente a área dos vídeos; **Mostrar tabela** restaura a visualização normal. Expandir uma tabela oculta volta a exibi-la. Nenhuma dessas ações altera seleções, playlist ou progresso. As configurações e os avisos têm rolagem e altura limitada; a tabela pode ser rolada nos dois eixos. Os indicadores e botões de envio/cancelamento permanecem visíveis; os controles de visualização continuam disponíveis durante a transferência.
