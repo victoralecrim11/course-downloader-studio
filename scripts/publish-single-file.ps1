@@ -27,6 +27,10 @@ if ($items.Count -ne 1 -or !(Test-Path -LiteralPath $exe -PathType Leaf) -or (Ge
     $items | Select-Object Name, Length | Format-Table
     throw 'Expected exactly one executable, with no sidecar files.'
 }
+[xml]$studioProject = Get-Content -LiteralPath $project -Raw
+$expectedVersion = @($studioProject.Project.PropertyGroup.Version | Where-Object { $_ })[0]
+$actualVersion = (Get-Item -LiteralPath (Join-Path $out 'CourseDownloaderStudio.exe')).VersionInfo.FileVersion
+if ($actualVersion -ne "$expectedVersion.0") { throw "Executable version mismatch: $actualVersion expected $expectedVersion.0" }
 # Verify the bundle contains no legacy engines, and test external discovery.
 $process = Start-Process -FilePath $exe -ArgumentList '--verify-package' -PassThru
 if (!$process.WaitForExit(120000)) {

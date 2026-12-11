@@ -1,5 +1,9 @@
-name: Prepare official release (draft)
+name: Prepare official release (automatic or manual)
 on:
+  workflow_run:
+    workflows: ['Course Studio CI', 'Course Studio Linux preview']
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
     inputs:
       version:
@@ -29,22 +33,68 @@ on:
         required: true
         type: boolean
         default: true
+concurrency:
+  group: studio-release-${{ github.event.workflow_run.head_sha || github.sha }}
+  cancel-in-progress: false
 permissions:
   contents: write
   actions: read
 jobs:
   draft:
-    if: github.ref == 'refs/heads/main' && (inputs.prepare_only || inputs.licenses_reviewed)
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.prepare_only || inputs.licenses_reviewed)) ||
+      (github.event_name == 'workflow_run' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Verify matching successful builds and prepare release draft
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Resolve matching successful builds
+        id: resolve
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_VERSION: ${{ inputs.version }}
-          WINDOWS_RUN: ${{ inputs.windows_run }}
-          LINUX_RUN: ${{ inputs.linux_run }}
+          AUTO: ${{ github.event_name == 'workflow_run' }}
+          REQUESTED_VERSION: ${{ inputs.version }}
+          REQUESTED_WINDOWS: ${{ inputs.windows_run }}
+          REQUESTED_LINUX: ${{ inputs.linux_run }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse HEAD)"
+          version="$(python3 scripts/ci-release-version.py --apply)"
+          if [[ "$AUTO" == true ]]; then
+            current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+            if [[ "$sha" != "$current" ]]; then
+              echo "Commit superseded by newer main; skip release of stale build."
+              exit 0
+            fi
+            find_run() {
+              gh api --method GET "repos/$GITHUB_REPOSITORY/actions/workflows/$1/runs" -f head_sha="$sha" -f branch=main -f status=success -f per_page=100 --jq '[.workflow_runs[] | select(.event == "push" or .event == "workflow_dispatch")] | .[0].id // empty'
+            }
+            windows="$(find_run course-studio-ci.yml)"
+            linux="$(find_run course-studio-linux.yml)"
+            if [[ -z "$windows" || -z "$linux" ]]; then
+              echo "Matching successful builds not both available; other completion will trigger again."
+              exit 0
+            fi
+          else
+            [[ "$REQUESTED_VERSION" == "$version" ]] || { echo "Expected version: $version"; exit 1; }
+            windows="$REQUESTED_WINDOWS"; linux="$REQUESTED_LINUX"
+          fi
+          printf 'ready=true\nsha=%s\nversion=%s\nwindows=%s\nlinux=%s\n' "$sha" "$version" "$windows" "$linux" >> "$GITHUB_OUTPUT"
+      - name: Verify matching successful builds and assemble release
+        if: steps.resolve.outputs.ready == 'true'
+        id: assemble
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_VERSION: ${{ steps.resolve.outputs.version }}
+          RELEASE_SHA: ${{ steps.resolve.outputs.sha }}
+          WINDOWS_RUN: ${{ steps.resolve.outputs.windows }}
+          LINUX_RUN: ${{ steps.resolve.outputs.linux }}
+          AUTO: ${{ github.event_name == 'workflow_run' }}
+          APPROVED_FINGERPRINT: ${{ vars.STUDIO_RELEASE_APPROVED_FINGERPRINT }}
           INCLUDE_APPIMAGE: ${{ inputs.include_appimage }}
           PREPARE_ONLY: ${{ inputs.prepare_only }}
           LICENSES_REVIEWED: ${{ inputs.licenses_reviewed }}
@@ -54,7 +104,7 @@ jobs:
           [[ "$WINDOWS_RUN" =~ ^[0-9]+$ && "$LINUX_RUN" =~ ^[0-9]+$ ]]
           [[ "$(bash scripts/release-version.sh)" == "$RELEASE_VERSION" ]]
           verify_run() {
-            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -e --arg sha "$GITHUB_SHA" --arg workflow "$2" '
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$1" | jq -e --arg sha "$RELEASE_SHA" --arg workflow "$2" '
               .head_sha == $sha and .head_branch == "main" and .conclusion == "success" and
               (.path | split("@")[0]) == $workflow and (.event == "push" or .event == "workflow_dispatch")'
           }
@@ -64,9 +114,16 @@ jobs:
           fi
           verify_run "$WINDOWS_RUN" ".github/workflows/course-studio-ci.yml"
           verify_run "$LINUX_RUN" ".github/workflows/course-studio-linux.yml"
-          # Refuse reusing an existing tag or release with an unrelated commit.
+          # Idempotent duplicate completion; never replace existing release assets.
+          if existing="$(gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" --json isDraft,isPrerelease 2>/dev/null)"; then
+            tag_sha="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$RELEASE_VERSION" --jq .object.sha)"
+            if [[ "$AUTO" == true && "$tag_sha" == "$RELEASE_SHA" ]] && jq -e '.isDraft == false and .isPrerelease == false' <<< "$existing" >/dev/null; then
+              echo "This commit already has a stable release."; exit 0
+            fi
+            echo "Existing release requires manual review; no overwrite." >&2; exit 1
+          fi
           if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$RELEASE_VERSION" >/dev/null 2>&1; then echo "Tag already exists; review manually." >&2; exit 1; fi
-          if gh release view "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release already exists; review manually." >&2; exit 1; fi
+          if [[ "$AUTO" == true ]]; then PREPARE_ONLY=true; LICENSES_REVIEWED=false; INCLUDE_APPIMAGE=false; fi
           work="$(mktemp -d)"
           trap 'rm -rf -- "$work"' EXIT
           gh run download "$WINDOWS_RUN" --repo "$GITHUB_REPOSITORY" -D "$work/win"
@@ -74,10 +131,10 @@ jobs:
           mkdir "$work/release"
           wininfo="$work/win/CourseDownloaderStudio-multi-file-win-x64/BUILD-INFO.txt"
           tr -d '\r' < "$wininfo" | grep -Fx "Version: $RELEASE_VERSION"
-          tr -d '\r' < "$wininfo" | grep -Fx "Commit: $GITHUB_SHA"
+          tr -d '\r' < "$wininfo" | grep -Fx "Commit: $RELEASE_SHA"
           tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/BUILD-INFO.txt > "$work/linux-info"
           grep -Fx "Version: $RELEASE_VERSION" "$work/linux-info"
-          grep -Fx "Commit: $GITHUB_SHA" "$work/linux-info"
+          grep -Fx "Commit: $RELEASE_SHA" "$work/linux-info"
           test -s "$work/win/CourseDownloaderStudio-multi-file-win-x64/THIRD-PARTY-NOTICES.zip"
           tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/THIRD-PARTY-NOTICES.zip > "$work/linux-notices.zip"
           unzip -tq "$work/win/CourseDownloaderStudio-multi-file-win-x64/THIRD-PARTY-NOTICES.zip"
@@ -94,6 +151,7 @@ jobs:
           packaged=$(tar -xOf "$work/release/CourseDownloaderStudio-linux-x64.tar.gz" CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio.Avalonia | sha256sum); packaged=${packaged%% *}
           [[ "$expected" == "$packaged" ]] || { echo "Linux single executable does not match verified tarball" >&2; exit 1; }
           chmod 755 "$single"
+          [[ "$("$single" --version)" == "$RELEASE_VERSION" ]]
           "$single" --verify-package
           cp "$single" "$work/release/CourseDownloaderStudio-linux-x64-single"
           cp "$work/linux/CourseDownloaderStudio-arch-x86_64-preview/"*.pkg.tar.zst "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst"
@@ -114,22 +172,48 @@ jobs:
           cp LICENSE docs/THIRD-PARTY.md "$work/notices/"
           cp -r docs/licenses "$work/notices/upstream-licenses"
           cp -r "$work/win/Studio-license-evidence-windows" "$work/linux/Studio-license-evidence-linux" "$work/notices/"
+          fingerprint="$(python3 scripts/release-license-fingerprint.py "$work/win/Studio-license-evidence-windows" "$work/linux/Studio-license-evidence-linux")"
+          echo "Dependency review fingerprint: $fingerprint"
+          printf '%s\n' "$fingerprint" > "$work/notices/REVIEW-FINGERPRINT.txt"
+          if [[ "$AUTO" == true && "$APPROVED_FINGERPRINT" == "$fingerprint" ]]; then
+            PREPARE_ONLY=false; LICENSES_REVIEWED=true
+          fi
           (cd "$work/notices"; zip -qr "$work/release/THIRD-PARTY-NOTICES.zip" .)
           (cd "$work/release"; sha256sum CourseDownloaderStudio-* CourseDownloaderCapture-Chrome-Edge.zip THIRD-PARTY-NOTICES.zip > SHA256SUMS.txt)
           (cd "$work/release"; sha256sum -c SHA256SUMS.txt)
           if [[ "$PREPARE_ONLY" == true ]]; then
             mkdir "$RUNNER_TEMP/studio-release-review"
             cp "$work/release/"* "$RUNNER_TEMP/studio-release-review/"
-            printf 'Version: %s\nCommit: %s\nWindows run: %s\nLinux run: %s\nAppImage included: %s\nLicense review confirmed: %s\n' "$RELEASE_VERSION" "$GITHUB_SHA" "$WINDOWS_RUN" "$LINUX_RUN" "$INCLUDE_APPIMAGE" "$LICENSES_REVIEWED" > "$RUNNER_TEMP/studio-release-review/REVIEW-INFO.txt"
+            printf 'Version: %s\nCommit: %s\nWindows run: %s\nLinux run: %s\nAppImage included: %s\nLicense review confirmed: %s\n' "$RELEASE_VERSION" "$RELEASE_SHA" "$WINDOWS_RUN" "$LINUX_RUN" "$INCLUDE_APPIMAGE" "$LICENSES_REVIEWED" > "$RUNNER_TEMP/studio-release-review/REVIEW-INFO.txt"
+            printf '%s\n' "$fingerprint" > "$RUNNER_TEMP/studio-release-review/REVIEW-FINGERPRINT.txt"
+            echo "prepared=true" >> "$GITHUB_OUTPUT"
             echo "Review files prepared. No tag or release created."
           else
             [[ "$LICENSES_REVIEWED" == true ]]
             notes="Validated Windows and Linux artifacts. Read THIRD-PARTY-NOTICES.zip and installation documentation before use. Windows requires separately installed FFmpeg and N_m3u8DL-RE."
             if [[ "$INCLUDE_APPIMAGE" != true ]]; then notes="$notes AppImage is not included pending its separate runtime-license review. Use the Linux single executable, tar.gz, Arch or DEB package."; fi
-            gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "$notes"
+            if [[ "$AUTO" == true ]]; then
+              current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+              [[ "$current" == "$RELEASE_SHA" ]] || { echo "Newer main arrived; no stale publication."; exit 0; }
+            fi
+            gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$RELEASE_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "$notes"
+            if [[ "$AUTO" == true ]]; then
+              release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases" --jq '.[] | select(.tag_name=="v'"$RELEASE_VERSION"'") | .id')"
+              [[ "$release_id" =~ ^[0-9]+$ ]]
+              gh api --paginate "repos/$GITHUB_REPOSITORY/releases/$release_id/assets?per_page=100" > "$work/uploaded.json"
+              for asset in "$work/release/"*; do
+                name="$(basename "$asset")"
+                hash="$(sha256sum "$asset")"; hash="${hash%% *}"
+                jq -e --arg name "$name" --arg hash "sha256:$hash" 'any(.[]; .name == $name and .state == "uploaded" and .digest == $hash)' "$work/uploaded.json" >/dev/null
+              done
+              current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+              [[ "$current" == "$RELEASE_SHA" ]] || { echo "Newer main arrived during upload; draft retained for review."; exit 0; }
+              gh release edit "v$RELEASE_VERSION" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+              echo "Published stable release v$RELEASE_VERSION."
+            fi
           fi
       - name: Upload review bundle (not an official release)
-        if: inputs.prepare_only
+        if: steps.assemble.outputs.prepared == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: Studio-release-review
