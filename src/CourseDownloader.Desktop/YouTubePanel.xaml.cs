@@ -123,7 +123,7 @@ public partial class YouTubePanel : UserControl
         // Auto-sized panels must not consume the entire star-sized queue.
         if(OptionsScroll==null||StatusScroll==null)return;
         var height=e.NewSize.Height;
-        OptionsScroll.MaxHeight=Math.Clamp(height*0.28,72,240);
+        OptionsScroll.MaxHeight=Queue?.Visibility==Visibility.Collapsed?double.PositiveInfinity:Math.Clamp(height*0.28,72,240);
         StatusScroll.MaxHeight=Math.Clamp(height*0.23,65,155);
     }
     private void FocusQueueChanged(object sender,RoutedEventArgs e)
@@ -136,9 +136,11 @@ public partial class YouTubePanel : UserControl
     }
     private void SetTableHidden(bool hidden)
     {
-        if(Queue==null||HideQueue==null||QueueHiddenNotice==null)return;
+        if(Queue==null||HideQueue==null||QueueSettingsRow==null||QueueTableRow==null)return;
         Queue.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
-        QueueHiddenNotice.Visibility=hidden?Visibility.Visible:Visibility.Collapsed;
+        QueueTableRow.Height=hidden?new GridLength(0):new GridLength(1,GridUnitType.Star);
+        QueueSettingsRow.Height=hidden?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+        OptionsScroll.MaxHeight=hidden?double.PositiveInfinity:Math.Clamp(LayoutRoot.ActualHeight*0.28,72,240);
         HideQueue.Content=hidden?"Mostrar tabela":"Ocultar tabela";
     }
     private void HideQueueClick(object sender,RoutedEventArgs e)
@@ -179,10 +181,10 @@ public partial class YouTubePanel : UserControl
             UpdateLayout();
             HideQueueClick(HideQueue,new RoutedEventArgs());
             UpdateLayout();
-            if(Queue.Visibility!=Visibility.Collapsed||QueueHiddenNotice.Visibility!=Visibility.Visible||!Cancel.IsVisible||!HideQueue.IsEnabled)throw new InvalidOperationException("Upload queue hide regression.");
+            if(Queue.Visibility!=Visibility.Collapsed||QueueTableRow.Height.Value!=0||!QueueSettingsRow.Height.IsStar||!double.IsPositiveInfinity(OptionsScroll.MaxHeight)||!Cancel.IsVisible||!HideQueue.IsEnabled)throw new InvalidOperationException("Upload queue hide regression.");
             FocusQueue.IsChecked=true;
             UpdateLayout();
-            if(Queue.Visibility!=Visibility.Visible||QueueHiddenNotice.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Upload queue expand from hidden regression.");
+            if(Queue.Visibility!=Visibility.Visible||!QueueTableRow.Height.IsStar)throw new InvalidOperationException("Upload queue expand from hidden regression.");
             HideQueueClick(HideQueue,new RoutedEventArgs());
             HideQueueClick(HideQueue,new RoutedEventArgs());
             if(Queue.Visibility!=Visibility.Visible)throw new InvalidOperationException("Upload queue restore regression.");
