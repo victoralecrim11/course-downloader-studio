@@ -10,6 +10,7 @@ import re
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 POLICY = (
     "LICENSE", "docs/THIRD-PARTY.md", "docs/licenses",
+    "scripts/release-license-fingerprint.py", ".github/workflows/prepare-release.yml",
     "scripts/collect-license-evidence.py", "scripts/publish-linux.sh",
     "scripts/publish-single-file.ps1", "scripts/publish-portable.ps1",
     "scripts/package-linux.sh", "packaging/linux",
