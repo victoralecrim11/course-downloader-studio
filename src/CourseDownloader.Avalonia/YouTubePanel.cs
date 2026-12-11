@@ -124,8 +124,8 @@ public partial class YouTubePanel : UserControl
     private ScrollViewer? queueSettings;
     private Grid? queueTableArea;
     private Grid? queueLayout;
-    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
+    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
+    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
     private readonly TextBlock EmptyQueue=new(){Text="Nenhum vídeo na fila. Conecte sua conta e carregue a biblioteca ou adicione MP4.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private readonly ComboBox LoginBrowser=new(){ItemsSource=GoogleLogin.Browsers,SelectedIndex=0,MinWidth=200};
     private readonly ComboBox SavedAccounts=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(AccountChoice.Id))};
@@ -148,7 +148,7 @@ public partial class YouTubePanel : UserControl
     private readonly ProgressBar OverallProgress=new(){Minimum=0,Maximum=100,Height=8};
     private readonly Button Upload=new(){Content="Enviar / retomar selecionados",IsEnabled=false};
     private readonly Button Cancel=new(){Content="Cancelar operação",IsEnabled=false};
-    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,5,4)};b.Click+=handler;return b;}
+    private Button Btn(string label,EventHandler<RoutedEventArgs> handler){var b=new Button{Content=label,Margin=new Thickness(0,0,8,6)};b.Classes.Add(label.StartsWith("Conectar")?"green":label.StartsWith("Remover")||label.StartsWith("Desconectar")?"red":label.StartsWith("Renovar")||label.StartsWith("Configurar")||label.StartsWith("Organizar")?"purple":label.StartsWith("Regularizar")?"amber":"blue");b.Click+=handler;return b;}
     private static StackPanel Labelled(string title,Control control)
     {
         control.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -199,6 +199,7 @@ public partial class YouTubePanel : UserControl
         TextColumn("Duração",nameof(UploadRow.DurationText),88);
         TextColumn("Playlist",nameof(UploadRow.PlaylistStatus),105);
         TextColumn("Detalhes",nameof(UploadRow.Detail),2,true);
+        Upload.Classes.Add("green");Cancel.Classes.Add("red");focusQueue.Classes.Add("blue");hideQueue.Classes.Add("purple");
         Upload.Click+=UploadClick;Cancel.Click+=CancelClick;
         var bottom=new StackPanel{Spacing=6,Children={Authorized,OverallProgress,Counters,LimitNotice,Status,new WrapPanel{Children={Upload,Cancel}}}};
         var tools=new WrapPanel{Children={Btn("Carregar vídeos da biblioteca",LoadClick),Btn("Adicionar MP4",FilesClick),Btn("Atualizar situação no YouTube",RefreshClick),Btn("Verificar canal",VerifyChannelClick)}};
