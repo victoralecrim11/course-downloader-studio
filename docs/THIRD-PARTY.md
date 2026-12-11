@@ -1,8 +1,26 @@
-# Componentes de terceiros
+# Componentes de terceiros e publicação
 
-- N_m3u8DL_RE_GUI (base original): https://github.com/naravid19/N_m3u8DL_RE_GUI - licença MIT original preservada em LICENSE.
-- N_m3u8DL-RE: versão do executável herdado 0.6.0+df70f0b3da0c630bd413bf617e758051f6b64757. Código upstream: https://github.com/nilaoda/N_m3u8DL-RE/tree/df70f0b3da0c630bd413bf617e758051f6b64757
-- FFmpeg: executável herdado, 2026-07-30-git-2ae2413488-essentials_build-www.gyan.dev, com --enable-gpl e --enable-version3. Código FFmpeg: https://github.com/FFmpeg/FFmpeg/tree/2ae2413488 ; informações de builds e dependências: https://www.gyan.dev/ffmpeg/builds/ ; licenciamento: https://ffmpeg.org/legal.html
-- .NET e WPF: runtime self-contained da Microsoft. Licenças e avisos: https://github.com/dotnet/runtime e https://github.com/dotnet/wpf. Arquivos de licença fornecidos pela publicação do SDK são mantidos.
+## Motores externos
 
-Os motores são os binários já versionados no projeto upstream, sem alteração. As licenças de cada componente continuam aplicáveis; a licença MIT do aplicativo não as substitui. A procedência completa, scripts e código-fonte correspondente de todos os componentes incorporados aos binários herdados não foram auditados. Antes de redistribuir o pacote a terceiros, confirme o cumprimento integral das licenças e das obrigações de disponibilização de fontes correspondentes.
+A distribuição atual não incorpora nem redistribui os executáveis FFmpeg e N_m3u8DL-RE. O usuário instala essas ferramentas separadamente pelas fontes oficiais, respeitando suas licenças.
+
+- FFmpeg: https://ffmpeg.org/download.html ; licenciamento: https://ffmpeg.org/legal.html
+- N_m3u8DL-RE: https://github.com/nilaoda/N_m3u8DL-RE/releases ; upstream MIT: https://github.com/nilaoda/N_m3u8DL-RE/blob/main/LICENSE
+- N_m3u8DL_RE_GUI (base original): https://github.com/naravid19/N_m3u8DL_RE_GUI ; licença MIT original preservada em LICENSE.
+- .NET/WPF: https://github.com/dotnet/runtime e https://github.com/dotnet/wpf
+- Avalonia: https://github.com/AvaloniaUI/Avalonia
+- Google APIs .NET: https://github.com/googleapis/google-api-dotnet-client
+- Tmds.DBus: https://github.com/tmds/Tmds.DBus
+- AppImage runtime: https://github.com/AppImage/type2-runtime (a imagem final contém o runtime; verificar os avisos e as obrigações específicas antes de publicar).
+
+## Registro histórico
+
+As versões de desenvolvimento anteriores incluíam N_m3u8DL-RE 0.6.0+df70f0b3da0c630bd413bf617e758051f6b64757 e FFmpeg 2026-07-30-git-2ae2413488-essentials_build-www.gyan.dev, compilado com --enable-gpl e --enable-version3. As fontes de referência são https://github.com/nilaoda/N_m3u8DL-RE/tree/df70f0b3da0c630bd413bf617e758051f6b64757 e https://github.com/FFmpeg/FFmpeg/tree/2ae2413488. A correspondência integral das fontes, dependências e scripts desses binários não foi comprovada.
+
+Os dois executáveis foram removidos da árvore atual, inclusive para que os arquivos de código-fonte automáticos de uma nova tag não os incluam. O histórico Git e artefatos antigos não são modificados por essa remoção. Não publique versões antigas como releases oficiais sem comprovar a conformidade.
+
+## Revisão antes da publicação
+
+A remoção dos motores elimina sua inclusão nos novos pacotes, mas não certifica o licenciamento dos demais componentes. O mantenedor deve conferir as licenças e avisos do runtime .NET/WPF, dependências NuGet diretas e transitivas, bibliotecas nativas e runtime AppImage, com as versões efetivamente utilizadas. Preserve os textos de licença e créditos exigidos, e disponibilize fontes correspondentes quando aplicável. Confirme também que a credencial OAuth desktop publicada é adequada à distribuição e que os termos do Google são respeitados.
+
+O workflow de preparação continua exigindo confirmação explícita da revisão; os testes técnicos não substituem essa avaliação. Não reutilize os artefatos anteriores à retirada dos motores.
