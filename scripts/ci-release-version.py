@@ -8,9 +8,9 @@ import subprocess
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ANCHOR = "3c8530a945bda5c6bc8b19ccdcd64d459f24e155"
 BASE = (1, 1, 1)
-PROJECTS = ("src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj",
+PROJECTS = ("Directory.Build.props", "src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj",
             "src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj")
-PATTERN = re.compile(r"(<Version>)([0-9]+\.[0-9]+\.[0-9]+)(</Version>)")
+PATTERN = re.compile(r"(<(?:Version|AppVersion)>)([0-9]+\.[0-9]+\.[0-9]+)(</(?:Version|AppVersion)>)")
 
 def version_for(history, anchor=ANCHOR, base=BASE):
     if anchor not in history:
