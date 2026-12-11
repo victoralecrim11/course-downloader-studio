@@ -20,6 +20,19 @@ internal static class StudioCounters
             });
         }
     }
+    internal static void RenderText(TextBlock block,string text)
+    {
+        block.Inlines.Clear();
+        foreach(var part in text.Split(" | ",StringSplitOptions.TrimEntries))
+        {
+            if(block.Inlines.Count>0)block.Inlines.Add(new System.Windows.Documents.Run("  "));
+            block.Inlines.Add(new System.Windows.Documents.Run(" "+part+" ")
+            {
+                Background=new SolidColorBrush((Color)ColorConverter.ConvertFromString(Tone(part))),
+                Foreground=Brushes.White,FontWeight=FontWeights.SemiBold
+            });
+        }
+    }
     private static string Tone(string part)
     {
         if(part.StartsWith("Falhas")||part.StartsWith("Canceladas")||part.StartsWith("Não confirmados"))return "#B91C1C";
