@@ -1,0 +1,111 @@
+name: Signed Linux package repositories
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/package-fedora.sh'
+      - 'scripts/build-linux-repositories.sh'
+      - 'scripts/fetch-stable-linux-assets.sh'
+      - 'scripts/configure-linux-repository.sh'
+      - 'scripts/test-linux-repositories.sh'
+      - '.github/workflows/linux-package-repositories.yml'
+      - 'packaging/linux/**'
+  workflow_run:
+    workflows: ['Prepare official release (automatic or manual)']
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: linux-repositories-${{ github.event_name == 'pull_request' && github.event.pull_request.number || 'stable' }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      publish: ${{ steps.mode.outputs.publish }}
+      version: ${{ steps.metadata.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'refs/heads/main' }}
+          persist-credentials: false
+      - name: Select repository mode
+        id: mode
+        env:
+          ENABLED: ${{ vars.STUDIO_PACKAGE_REPOS_ENABLED }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" != pull_request && "$ENABLED" == true ]]; then
+            echo publish=true >> "$GITHUB_OUTPUT"
+          else
+            echo publish=false >> "$GITHUB_OUTPUT"
+            echo "Validation only; production signing and deployment are disabled."
+          fi
+      - name: Install repository tooling
+        run: |
+          sudo apt-get -o Acquire::Retries=3 update
+          sudo apt-get -o Acquire::Retries=3 install -y apt-utils rpm createrepo-c gnupg zstd jq
+      - name: Fetch approved release
+        id: metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/fetch-stable-linux-assets.sh "$GITHUB_REPOSITORY" "$RUNNER_TEMP/studio-release"
+          echo "version=$(cat "$RUNNER_TEMP/studio-release/version")" >> "$GITHUB_OUTPUT"
+      - name: Build and validate signed package repositories
+        env:
+          PUBLISH: ${{ steps.mode.outputs.publish }}
+          # The real secret is unavailable in PR builds (even for same-repository PRs).
+          SIGNING_KEY: ${{ github.event_name != 'pull_request' && steps.mode.outputs.publish == 'true' && secrets.STUDIO_PACKAGE_REPO_SIGNING_KEY || '' }}
+          EXPECTED_FINGERPRINT: ${{ vars.STUDIO_PACKAGE_REPO_KEY_FINGERPRINT }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill gpg-agent || true; rm -rf "$GNUPGHOME"' EXIT
+          if [[ "$PUBLISH" == true ]]; then
+            [[ -n "$SIGNING_KEY" && "$EXPECTED_FINGERPRINT" =~ ^[A-Fa-f0-9]{40}$ ]] || { echo "Configure the dedicated signing secret and fingerprint."; exit 1; }
+            printf '%s\n' "$SIGNING_KEY" | gpg --batch --import
+            fingerprint="${EXPECTED_FINGERPRINT^^}"
+          else
+            gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Studio CI disposable key <ci@example.invalid>' rsa3072 sign 1d
+            fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"&&!seen++{print $10}')
+          fi
+          unset SIGNING_KEY
+          bash scripts/build-linux-repositories.sh "$RUNNER_TEMP/studio-release/assets" "$(cat "$RUNNER_TEMP/studio-release/version")" "$(cat "$RUNNER_TEMP/studio-release/commit")" "$fingerprint" "$RUNNER_TEMP/studio-site"
+      - name: Install through signed repositories (Arch, Debian, Ubuntu, Fedora)
+        run: bash scripts/test-linux-repositories.sh "$RUNNER_TEMP/studio-site" "${{ steps.metadata.outputs.version }}"
+      - name: Upload verified Pages site
+        if: steps.mode.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/studio-site
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true' && needs.build.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Ensure the latest stable release has not changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "v$VERSION"
+      - uses: actions/configure-pages@v5
+      - uses: actions/deploy-pages@v4
+        id: deployment

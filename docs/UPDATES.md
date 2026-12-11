@@ -58,6 +58,10 @@ A primeira revisão com atualizador é 1.1.0; versões anteriores podem exigir a
 
 No Linux portátil, a distribuição single-file usa o asset `CourseDownloaderStudio-linux-x64-single` (ELF x64). A instalação automática substitui o executável reconhecido após encerrar o Studio e mantém backup, sem sudo. Builds multifile antigas continuam consultando `CourseDownloaderStudio-linux-x64.tar.gz`, que agora contém o executável único e documentação; Arch/DEB e AppImage mantêm seus próprios formatos.
 
+## Atualizações pelos gerenciadores Linux
+
+Os canais Pacman, APT e DNF usam pacotes assinados e são separados do atualizador interno. Consulte [Repositórios Linux](LINUX-REPOSITORIES.md) para configuração, chave e ativação pelo mantenedor. A edição RPM do Fedora deve ser atualizada pelo DNF.
+
 ## Interface da biblioteca
 
 A preferência da pasta de destino é independente da instalação e do cache de atualizações; o arquivo library-destination.json fica no diretório de dados por usuário.

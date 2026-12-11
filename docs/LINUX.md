@@ -16,7 +16,8 @@ A migração mantém a aplicação WPF e seu pipeline Windows intactos. O novo p
 | Edição em lote e pausa individual | Implementadas |
 | Paridade completa WPF | Ainda em revisão |
 | DEB, Arch, AppImage | Scripts de empacotamento disponíveis; consulte o CI |
-| RPM, Flatpak | Não implementados |
+| RPM e repositórios Pacman/APT/DNF | Scripts e workflow de validação; publicação depende de ativação |
+| Flatpak | Não implementado |
 
 A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Validação automatizada em hardware CachyOS realizada em 10/12/2026: pacote 1.1.0-1, KDE Wayland/XWayland a 1920 × 1080 e escala 100%; pacman -Qk encontrou 248 arquivos, nenhum ausente. O comando `course-downloader-studio --verify-ui` retornou 0, com importação, progresso, tema, detecção de motores, persistência cifrada e estados de upload sintéticos. A confirmação de integração Google/YouTube e paridade visual foi fornecida posteriormente pelo mantenedor.
 
@@ -88,7 +89,7 @@ Arch requer base-devel/makepkg, dependências instaladas e usuário não root. D
 
 - Validar captura em plataformas externas autorizadas e atualização entre releases oficiais. Em CachyOS, os testes de mídia sintética, Chrome e host nativo passaram na versão 1.1.0; o mantenedor confirmou Google/YouTube e paridade visual.
 - Consolidar o código dos serviços YouTube atualmente portado para as duas interfaces, e revisar a redistribuição de dependências.
-- RPM e Flatpak não estão implementados.
+- Flatpak não está implementado. O RPM e os canais assinados precisam passar pela validação e ativação descritas em [Repositórios Linux](LINUX-REPOSITORIES.md).
 
 Use apenas vídeos autorizados. A autorização para baixar não implica autorização para publicar. Nenhuma proteção ou política da máquina deve ser contornada.
 

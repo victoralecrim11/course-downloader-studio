@@ -58,6 +58,10 @@ Exemplo de lista TXT (URLs ilustrativas):
 002 - Fundamentos | https://example.com/b.m3u8
 ```
 
+## Repositórios de pacotes Linux
+
+O projeto prepara canais assinados Pacman (Arch/CachyOS), APT (Debian/Ubuntu) e DNF (Fedora x86_64). Consulte [Repositórios Linux](docs/LINUX-REPOSITORIES.md) para ativação, instalação e limites de compatibilidade. A publicação depende da configuração da chave e do GitHub Pages.
+
 ## Linux (prévia em migração)
 
 O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; a versão 1.1.0 foi testada no CachyOS com mídia sintética, navegador e host nativo; Google/YouTube e paridade visual foram confirmados pelo mantenedor. A release 1.1.3 foi publicada automaticamente e passou nos testes do binário em CachyOS; a homologação completa do atualizador entre releases ainda está pendente.

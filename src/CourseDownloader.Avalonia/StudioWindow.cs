@@ -139,7 +139,7 @@ public sealed class StudioWindow : Window
         if(updateOperation!=null)return;
         ReleaseUpdater.PruneAutomaticCache(InstalledVersion);
         var asset=ReleaseUpdater.CurrentAsset();
-        if(asset==null){updateStatus.Text="Formato de instalação não reconhecido.";return;}
+        if(asset==null){updateStatus.Text=File.Exists("/etc/fedora-release")&&AppContext.BaseDirectory.StartsWith("/opt/course-downloader-studio/",StringComparison.Ordinal)?"Pacote RPM: feche o Studio e use sudo dnf upgrade course-downloader-studio após configurar o repositório assinado.":"Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
         checkUpdate.IsEnabled=downloadUpdate.IsEnabled=installUpdate.IsEnabled=false;
         downloadedUpdate=null;downloadedUpdatePath=null;
