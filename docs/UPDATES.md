@@ -18,6 +18,8 @@ Para publicação local, defina a variável de ambiente CourseStudioOAuthConfig 
 
 ## Atualizador
 
+A consulta distingue ausência de release oficial (HTTP 404), ausência de atualização compatível, limite da API (HTTP 403 com cota esgotada ou 429), acesso recusado, indisponibilidade, falha de rede e resposta inválida. Quando a cota se esgota, exibe o horário de nova tentativa informado pelo GitHub e evita novas consultas até esse horário durante a execução do Studio. Não use tokens pessoais embutidos, nem mecanismos para contornar a cota. A página de releases pode abrir normalmente mesmo quando a API está temporariamente limitada. Builds do Actions não são releases estáveis.
+
 A consulta automática ao abrir o Studio usa apenas GitHub Releases oficial. Configurações > Verificar atualizações consulta novamente. O aplicativo compara a versão numérica, ignora prévias/rascunhos e seleciona o formato instalado (Windows EXE ou ZIP, Linux tar.gz, AppImage, Arch ou DEB). Ao clicar em Baixar atualização verificada, escolha uma pasta fora da instalação. O download confere tamanho e SHA-256 fornecidos pelo GitHub; pacote parcial, alterado ou sem digest é recusado. Baixar não instala nem executa o pacote. SHA-256 protege a integridade em relação ao release; não equivale a assinatura independente do mantenedor.
 
 ### Aplicar a atualização pelo Studio
