@@ -22,7 +22,7 @@ jobs:
         with:
           dotnet-version: '10.0.x'
       - name: Test release version calculation
-        run: python tests/release/test_ci_release_version.py
+        run: python -m unittest discover -s tests/release -p 'test_*.py'
       - name: Validate PowerShell packaging scripts
         shell: pwsh
         run: |
