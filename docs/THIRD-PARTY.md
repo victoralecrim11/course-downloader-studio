@@ -30,3 +30,7 @@ Os pipelines geram os artefatos `Studio-license-evidence-windows` e `Studio-lice
 O AppImage continua sendo construído e testado pelo CI. A inclusão na release oficial é opcional e desativada por padrão até a revisão específica do runtime. O modo prepare_only do workflow não cria tags nem releases, permitindo revisar os arquivos e checksums antes de autorizar a distribuição.
 
 O arquivo de avisos acompanha cada pacote publicado. No Windows EXE, exporte-o em Configurações > Salvar avisos de licenças; no ZIP Windows e nos pacotes Linux ele também é um arquivo junto ao aplicativo. A coleta ocorre após restore dos pacotes e inclui os avisos upstream versionados, sem indicar aprovação automática.
+
+### Native library attribution and source availability
+
+This software is based in part on the work of the FreeType Team (https://freetype.org/). The source for the MPL-covered GIF codec is included in the notices archive under upstream-licenses/libgifcodec-d06d2a6-source.zip; see upstream-licenses/NATIVE-SOURCES.md and MPL-1.1.txt for provenance and terms. The original alternative license notices are preserved. The binary package carries these notices (export them in the Studio settings). This is not a certification of all remaining native runtime components.
