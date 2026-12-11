@@ -59,7 +59,7 @@ public sealed class StudioWindow : Window
     private readonly ComboBox concurrency = new() { ItemsSource = new[] { "1", "2", "4", "8" }, SelectedIndex = 1 };
     private readonly ComboBox compilation = new() { ItemsSource = new[] { "Aulas separadas", "Por módulo", "Curso completo" }, SelectedIndex = 0 };
     private readonly TextBlock status = new() { Text = "Importe uma lista autorizada ou carregue seus MP4 locais.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private readonly TextBlock counters = new();
+    private readonly WrapPanel counters = new();
     private readonly ProgressBar totalProgress = new() { Minimum = 0, Maximum = 100, Height = 8 };
     private readonly DataGrid list = new()
     {
@@ -372,7 +372,7 @@ public sealed class StudioWindow : Window
     private static Task RunSync(Action action) { action(); return Task.CompletedTask; }
     private void Refresh()
     {
-        counters.Text = $"Aulas: {rows.Count} | Selecionadas: {list.SelectedItems.Count} | Ativas: {rows.Count(r=>r.State=="Baixando")} | Concluídas/locais: {rows.Count(r => r.Percent == 100)} | Falhas: {rows.Count(r => r.State == "Falhou")} | Pausadas: {rows.Count(r=>r.State=="Pausado")}";
+        StudioCounters.Render(counters,$"Aulas: {rows.Count} | Selecionadas: {list.SelectedItems.Count} | Ativas: {rows.Count(r=>r.State=="Baixando")} | Concluídas/locais: {rows.Count(r => r.Percent == 100)} | Falhas: {rows.Count(r => r.State == "Falhou")} | Pausadas: {rows.Count(r=>r.State=="Pausado")}");
         totalProgress.Value = rows.Count == 0 ? 0 : rows.Average(r => r.Percent);
     }
     private string Root() => ExistingVideos.NormalizeRoot(root.Text ?? "");
