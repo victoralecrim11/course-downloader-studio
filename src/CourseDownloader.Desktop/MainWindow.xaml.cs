@@ -674,7 +674,7 @@ public partial class MainWindow : Window
         var hidden=LessonGrid.Visibility!=Visibility.Collapsed;
         if(hidden)
         {
-            if(!LessonGrid.CommitEdit(DataGridEditingUnit.Cell,true)||!LessonGrid.CommitEdit(DataGridEditingUnit.Row,true))return;
+            if(!LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell,true)||!LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row,true))return;
             FocusTable.IsChecked=false;
         }
         SetTableHidden(hidden);
