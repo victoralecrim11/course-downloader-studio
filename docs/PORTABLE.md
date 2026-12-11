@@ -1,7 +1,7 @@
-# Course Downloader Studio - Windows x64 portátil
+# Video Downloader Studio - Windows x64 portátil
 
 ## Versão em um único EXE (recomendada)
-1. Abra https://github.com/victoralecrim11/course-downloader-studio/actions/workflows/course-studio-ci.yml
+1. Abra https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-ci.yml
 2. Selecione uma execução bem-sucedida da branch main.
 3. Em Artifacts, baixe CourseDownloaderStudio-single-file-win-x64. O GitHub Actions entrega um ZIP contendo apenas CourseDownloaderStudio.exe (login pode ser necessário).
 4. Extraia o EXE e execute. Não há DLLs ou motores separados para copiar.

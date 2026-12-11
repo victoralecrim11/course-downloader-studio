@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version, e.g. 1.1.0 (must match both app projects)'
+        description: 'Version, e.g. 1.1.1 (must match both app projects)'
         required: true
         type: string
       windows_run:
@@ -74,4 +74,4 @@ jobs:
           grep -Fx "arch = x86_64" "$work/arch-info"
           (cd "$work/win/CourseDownloaderCapture-Chrome-Edge"; zip -qr "$work/release/CourseDownloaderCapture-Chrome-Edge.zip" .)
           (cd "$work/release"; sha256sum CourseDownloaderStudio-* CourseDownloaderCapture-Chrome-Edge.zip > SHA256SUMS.txt)
-          gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Course Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."
+          gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "Validated Windows and Linux artifacts. Review release notes, licenses and sources before publishing."

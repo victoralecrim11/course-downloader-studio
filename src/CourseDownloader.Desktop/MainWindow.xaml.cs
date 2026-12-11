@@ -60,9 +60,11 @@ public partial class MainWindow : Window
     private int historyFailures;
     private readonly Dictionary<int, DownloadJobGate> gates = new();
     private StudioUpdate? availableUpdate;
-    private string? stagedUpdatePath;
+    private StudioUpdate? downloadedUpdate;
+    private string? downloadedUpdatePath;
+    private PreparedUpdate? pendingInstall;
     private CancellationTokenSource? updateOperation;
-    private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,0);
+    private Version InstalledVersion=>typeof(MainWindow).Assembly.GetName().Version??new Version(1,1,1);
     private void UpdatesOpenClick(object sender,RoutedEventArgs e)=>StudioTabs.SelectedItem=SettingsTab;
     private async void CheckUpdateClick(object sender,RoutedEventArgs e)=>await CheckUpdatesAsync();
     internal async Task CheckUpdatesAsync()
@@ -71,15 +73,16 @@ public partial class MainWindow : Window
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){UpdateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
-        stagedUpdatePath=null; PrepareUpdate.IsEnabled=false;
-        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;
+        downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
-            availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
-            UpdateStatus.Text=availableUpdate==null?$"Versão {InstalledVersion.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.":$"Nova versão {availableUpdate.Version} disponível ({availableUpdate.Size/1048576d:0.#} MiB).";
+            var result=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
+            availableUpdate=result.Update;
+            UpdateStatus.Text=result.Message(InstalledVersion);
             UpdatesHeader.Content=availableUpdate==null?"Atualizações":"Atualização disponível";
         }
-        catch{availableUpdate=null;UpdateStatus.Text="Não foi possível consultar as versões oficiais. Verifique a rede e tente novamente.";}
+        catch{availableUpdate=null;UpdatesHeader.Content="Atualizações";UpdateStatus.Text="Não foi possível validar a consulta de atualizações. Nenhum pacote será baixado.";}
         finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;}
     }
     private async void DownloadUpdateClick(object sender,RoutedEventArgs e)
@@ -88,32 +91,39 @@ public partial class MainWindow : Window
         var folder=new OpenFolderDialog{Title="Salvar pacote de atualização verificado"};
         if(folder.ShowDialog(this)!=true||updateOperation!=null)return;
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
+        downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
             var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
-            stagedUpdatePath=staged.Path; PrepareUpdate.IsEnabled=PortableUpdate.Supports(availableUpdate.AssetName);
-            UpdateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+staged.Path+" . Feche o Studio antes de substituir o EXE ou a pasta portátil. Nenhum arquivo da instalação foi alterado.";
+            var file=staged.Path;
+            downloadedUpdate=availableUpdate;downloadedUpdatePath=file;
+            UpdateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+file+((UpdateInstaller.Supported(availableUpdate.AssetName)||PortableUpdateInstaller.Supported(availableUpdate.AssetName))?" . Clique em Instalar atualização para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
         }
         catch(OperationCanceledException){UpdateStatus.Text="Transferência cancelada.";}
-        catch(IOException ex){UpdateStatus.Text="Falha na atualização: "+ex.Message;}
-        catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço e rede.";}
-        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;}
+        catch(Exception){UpdateStatus.Text="Não foi possível salvar ou validar o pacote. Confira espaço, rede e se o arquivo já existe.";}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;InstallUpdate.IsEnabled=downloadedUpdate!=null&&(UpdateInstaller.Supported(downloadedUpdate.AssetName)||PortableUpdateInstaller.Supported(downloadedUpdate.AssetName));}
     }
-    private async void PrepareUpdateClick(object sender,RoutedEventArgs e)
+    private async void InstallUpdateClick(object sender,RoutedEventArgs e)
     {
-        if(updateOperation!=null||availableUpdate==null||stagedUpdatePath==null)return;
-        if(MessageBox.Show(this,"Preparar a nova versão em uma pasta separada, sem substituir a atual?","Instalação portátil",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
-        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
-        PrepareUpdate.IsEnabled=CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;
-        try
-        {
-            var exe=await PortableUpdate.PrepareAsync(availableUpdate,stagedUpdatePath,updateOperation.Token);
-            UpdateStatus.Text="Nova versão preparada: "+exe+". Feche o Studio antes de abrir o novo executável. A versão anterior foi preservada.";
-        }
+        if(updateOperation!=null||downloadedUpdate==null||downloadedUpdatePath==null)return;
+        if(cancellation!=null||PublicationPanel.IsBusy){UpdateStatus.Text="Finalize os downloads e operações do YouTube antes de atualizar.";return;}
+        if(MessageBox.Show("O Studio será fechado para a instalação do EXE único. No ZIP, a nova versão será extraída em outra pasta ao lado do pacote baixado, sem fechar ou alterar a edição atual. Guarde alterações da biblioteca antes de continuar. Continuar?","Instalar atualização",MessageBoxButton.YesNo,MessageBoxImage.Question)!=MessageBoxResult.Yes)return;
+        updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(5));
+        CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;
+        PreparedUpdate? prepared=null;
+        try{UpdateStatus.Text="Preparando e verificando novamente o pacote...";if(PortableUpdateInstaller.Supported(downloadedUpdate.AssetName))
+            {
+                var executable=await PortableUpdateInstaller.InstallAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);
+                UpdateStatus.Text="Nova versão instalada em "+executable+" . Feche o Studio e abra o novo executável. A edição anterior permanece intacta.";
+                downloadedUpdate=null;downloadedUpdatePath=null;return;
+            }
+            prepared=await UpdateInstaller.PrepareAsync(downloadedUpdate,downloadedUpdatePath,updateOperation.Token);}
         catch(OperationCanceledException){UpdateStatus.Text="Preparação cancelada.";}
-        catch(Exception ex){UpdateStatus.Text="Não foi possível preparar a atualização: "+ex.Message;}
-        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;CancelUpdate.IsEnabled=false;PrepareUpdate.IsEnabled=stagedUpdatePath!=null&&availableUpdate!=null&&PortableUpdate.Supports(availableUpdate.AssetName);}
+        catch(Exception ex){UpdateStatus.Text="Não foi possível preparar a instalação: "+ex.Message;}
+        finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;InstallUpdate.IsEnabled=downloadedUpdate!=null&&(UpdateInstaller.Supported(downloadedUpdate.AssetName)||PortableUpdateInstaller.Supported(downloadedUpdate.AssetName));CancelUpdate.IsEnabled=false;}
+        if(prepared==null)return;
+        using(prepared){pendingInstall=prepared;try{Close();}finally{pendingInstall=null;}}
     }
     private void CancelUpdateClick(object sender,RoutedEventArgs e)=>updateOperation?.Cancel();
     private void OpenReleasesClick(object sender,RoutedEventArgs e)
@@ -472,6 +482,26 @@ public partial class MainWindow : Window
             StudioTabs.SelectedIndex = 2; UpdateLayout();
             if (!PublicationPanel.IsVisible) throw new InvalidOperationException("YouTube tab not visible.");
             PublicationPanel.VerifyUploadUi();
+            var savedState=WindowState;
+            var savedWidth=Width;
+            var savedHeight=Height;
+            try
+            {
+                WindowState=WindowState.Normal;
+                foreach(var (width,height) in new[]{(1000d,600d),(1200d,800d)})
+                {
+                    Width=width;Height=height;
+                    UpdateLayout();
+                    Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                    UpdateLayout();
+                    PublicationPanel.VerifyQueueLayout();
+                }
+            }
+            finally
+            {
+                Width=savedWidth;Height=savedHeight;WindowState=savedState;
+                UpdateLayout();
+            }
             PublicationPanel.VerifyPersistence();
             PublicationPanel.VerifyPlaylistUi();
             StudioTabs.SelectedIndex = 0; UpdateLayout();
@@ -528,6 +558,11 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Detailed columns not visible.");
             ShowDetails.IsChecked = false;
             FocusTable.IsChecked = false;
+            HideTableClick(HideTable,new RoutedEventArgs());
+            if(LessonGrid.Visibility!=Visibility.Collapsed||TableHiddenNotice.Visibility!=Visibility.Visible||rows.Count!=2)throw new InvalidOperationException("Library hide regression.");
+            FocusTable.IsChecked=true;
+            if(LessonGrid.Visibility!=Visibility.Visible||TableHiddenNotice.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Library expand from hidden regression.");
+            FocusTable.IsChecked=false;
             UpdateLayout();
             if (!SettingsExpander.IsExpanded || UrlColumn.Visibility != Visibility.Collapsed)
                 throw new InvalidOperationException("Compact view not restored.");
@@ -624,9 +659,27 @@ public partial class MainWindow : Window
     {
         if (SettingsExpander == null || FocusTable == null) return;
         var expanded = FocusTable.IsChecked == true;
+        if(expanded)SetTableHidden(false);
         SettingsExpander.IsExpanded = !expanded;
         SettingsPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         FocusTable.Content = expanded ? "Restaurar configurações" : "Expandir tabela";
+    }
+    private void SetTableHidden(bool hidden)
+    {
+        if(LessonGrid==null||HideTable==null||TableHiddenNotice==null)return;
+        LessonGrid.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
+        TableHiddenNotice.Visibility=hidden?Visibility.Visible:Visibility.Collapsed;
+        HideTable.Content=hidden?"Mostrar tabela":"Ocultar tabela";
+    }
+    private void HideTableClick(object sender,RoutedEventArgs e)
+    {
+        var hidden=LessonGrid.Visibility!=Visibility.Collapsed;
+        if(hidden)
+        {
+            if(!LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Cell,true)||!LessonGrid.CommitEdit(System.Windows.Controls.DataGridEditingUnit.Row,true))return;
+            FocusTable.IsChecked=false;
+        }
+        SetTableHidden(hidden);
     }
     private void PasteClick(object sender, RoutedEventArgs e)
     {
@@ -743,7 +796,7 @@ public partial class MainWindow : Window
             await CompileFiles(manifest,root,direct,mode,height,cancellation.Token);
         }
         catch (OperationCanceledException) { Summary.Text = "Compilação cancelada. Aulas individuais preservadas."; }
-        catch (Exception ex) { MessageBox.Show(ex.Message,"Course Downloader Studio",MessageBoxButton.OK,MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(ex.Message,"Video Downloader Studio",MessageBoxButton.OK,MessageBoxImage.Warning); }
         finally { cancellation?.Dispose(); cancellation = null; SetBusy(false); }
     }
 
@@ -876,7 +929,7 @@ public partial class MainWindow : Window
             }
         }
         catch (OperationCanceledException) { Summary.Text = "Operação cancelada. MP4 concluídos preservados."; }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Video Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
         finally
         {
             foreach (var gate in gates.Values) gate.Dispose();
@@ -940,11 +993,16 @@ public partial class MainWindow : Window
     {
         if(updateOperation!=null){updateOperation.Cancel();e.Cancel=true;return;}
         if (PublicationPanel.IsBusy) { e.Cancel = true; MessageBox.Show("Cancele ou aguarde a operação do YouTube."); return; }
-        if (cancellation != null) { e.Cancel = true; cancellation.Cancel(); Summary.Text = "Cancelando. Feche a janela após o término."; return; }
-        if(!PublicationPanel.SaveForClose())e.Cancel=true;
+        if (cancellation != null) { e.Cancel = true; if(pendingInstall==null)cancellation.Cancel(); Summary.Text = "Finalize a operação antes de fechar."; return; }
+        if(!PublicationPanel.SaveForClose()){e.Cancel=true;return;}
+        if(pendingInstall!=null)
+        {
+            try{pendingInstall.Launch();}
+            catch(Exception ex){e.Cancel=true;UpdateStatus.Text="Não foi possível iniciar o instalador: "+ex.Message;}
+        }
     }
     private static void Try(Action action)
     {
-        try { action(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Course Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
+        try { action(); } catch (Exception ex) { MessageBox.Show(ex.Message, "Video Downloader Studio", MessageBoxButton.OK, MessageBoxImage.Warning); }
     }
 }

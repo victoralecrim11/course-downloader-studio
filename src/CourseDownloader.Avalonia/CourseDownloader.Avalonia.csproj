@@ -2,13 +2,15 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0</TargetFramework>
-    <Version>1.1.0</Version>
+    <Version>1.1.1</Version>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
+    <Product>Video Downloader Studio</Product>
     <AssemblyName>CourseDownloaderStudio.Avalonia</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/GoogleLogin.cs" Link="Shared/GoogleLogin.cs" />
     <PackageReference Include="Tmds.DBus.Protocol" Version="0.21.3" />
     <PackageReference Include="Google.Apis.YouTube.v3" Version="1.78.0.4345" />
     <PackageReference Include="Avalonia.Controls.DataGrid" Version="11.3.12" />

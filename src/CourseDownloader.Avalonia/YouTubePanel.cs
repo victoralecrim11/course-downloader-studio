@@ -1,3 +1,4 @@
+using CourseDownloader.Shared;
 using System.Diagnostics;
 using CourseDownloader.Core;
 using System.IO;
@@ -120,7 +121,13 @@ public partial class YouTubePanel : UserControl
     private readonly StackPanel Options=new(){Spacing=8,HorizontalAlignment=HorizontalAlignment.Stretch};
     private Expander? SettingsExpander;
     private StackPanel? ToolbarHost;
+    private ScrollViewer? queueSettings;
+    private Grid? queueTableArea;
+    private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
+    private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
+    private readonly TextBlock hiddenQueue=new(){Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12),IsVisible=false};
     private readonly TextBlock EmptyQueue=new(){Text="Nenhum vídeo na fila. Conecte sua conta e carregue a biblioteca ou adicione MP4.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
+    private readonly ComboBox LoginBrowser=new(){ItemsSource=GoogleLogin.Browsers,SelectedIndex=0,MinWidth=200};
     private readonly ComboBox SavedAccounts=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(AccountChoice.Id))};
     private readonly ComboBox ExistingPlaylists=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(PlaylistChoice.Id))};
     private readonly ComboBox Privacy=new(){ItemsSource=new[]{new ComboBoxItem{Content="Privado",Tag="private"},new ComboBoxItem{Content="Não listado",Tag="unlisted"},new ComboBoxItem{Content="Público",Tag="public"}},SelectedIndex=0};
@@ -151,6 +158,7 @@ public partial class YouTubePanel : UserControl
     {
         Options.Children.Add(new WrapPanel{Children={Btn("Conectar com Google",ConnectClick),Btn("Configurar OAuth (.json)",ConfigureOAuthClick),Btn("Remover configuração OAuth",ForgetOAuthClick),Btn("Adicionar conta",AddAccountClick),Btn("Desconectar",DisconnectClick)}});
         Channel.TextWrapping=Avalonia.Media.TextWrapping.Wrap;
+        Options.Children.Add(new WrapPanel{Children={Labelled("Navegador para login",LoginBrowser),Btn("Renovar permissões",RenewPermissionsClick)}});
         Options.Children.Add(Channel);
         var accounts=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
         accounts.Children.Add(Labelled("Canal salvo",SavedAccounts));
@@ -197,14 +205,29 @@ public partial class YouTubePanel : UserControl
         // Keep all actions disabled while an operation is active, including the toolbar.
         var toolbarHost=new StackPanel{Children={tools}};
         ToolbarHost=toolbarHost;
-        var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,*,Auto")};
+        var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,Auto,*,Auto")};
         SettingsExpander=new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
         var scroll=new ScrollViewer{Content=SettingsExpander,MaxHeight=300,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
         grid.SizeChanged+=(_,e)=>scroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.37,90,330);
-        grid.Children.Add(scroll);Grid.SetRow(toolbarHost,1);grid.Children.Add(toolbarHost);
+        queueSettings=scroll;
+        focusQueue.Click+=(_,_)=>SetQueueView(scroll.IsVisible?"expanded":"normal");
+        hideQueue.Click+=(_,_)=>SetQueueView(queueTableArea?.IsVisible==false?"normal":"hidden");
+        grid.Children.Add(new WrapPanel{Children={focusQueue,hideQueue}});
+        Grid.SetRow(scroll,1);grid.Children.Add(scroll);Grid.SetRow(toolbarHost,2);grid.Children.Add(toolbarHost);
         var queueArea=new Grid{Children={Queue,EmptyQueue},Margin=new Thickness(0,6,0,6)};
-        Grid.SetRow(queueArea,2);grid.Children.Add(queueArea);Grid.SetRow(bottom,3);grid.Children.Add(bottom);Content=grid;
+        queueTableArea=queueArea;Grid.SetRow(queueArea,3);grid.Children.Add(queueArea);
+        Grid.SetRow(hiddenQueue,3);grid.Children.Add(hiddenQueue);
+        Grid.SetRow(bottom,4);grid.Children.Add(bottom);Content=grid;
         rows.CollectionChanged+=(_,_)=>EmptyQueue.IsVisible=rows.Count==0;
+    }
+    private void SetQueueView(string mode)
+    {
+        if(queueSettings==null||queueTableArea==null)return;
+        queueSettings.IsVisible=mode!="expanded";
+        queueTableArea.IsVisible=mode!="hidden";
+        hiddenQueue.IsVisible=mode=="hidden";
+        focusQueue.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
+        hideQueue.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
     }
     private async Task<List<string>> PickFiles(string title,string pattern,bool multiple)
     {
@@ -298,13 +321,13 @@ public partial class YouTubePanel : UserControl
             var credential=new UserCredential(flow,ProtectedOAuthStore.User,token);
             await AcceptCredential(credential,store,saved.ChannelId,operation.Token);
         }
-        catch(OperationCanceledException){if(service==null)Channel.Text="Sessão não confirmada";Status.Text="Restauração cancelada ou sem resposta. Atualize a situação para tentar novamente.";}
-        catch(Exception ex){if(service==null)Channel.Text="Sessão não confirmada";Status.Text=ex is Google.Apis.Auth.OAuth2.Responses.TokenResponseException?"Autorização expirada ou revogada. Conecte novamente pelo JSON OAuth.":"Não foi possível restaurar a sessão. Confira conexão ou reconecte. A fila local foi preservada.";}
+        catch(OperationCanceledException){if(service==null)Channel.Text="Sessão não confirmada";Status.Text="Restauração cancelada ou sem resposta. Tente Conectar com Google novamente; se a autorização expirou, use Renovar permissões.";}
+        catch(Exception ex){if(service==null)Channel.Text="Sessão não confirmada";Status.Text=ex is Google.Apis.Auth.OAuth2.Responses.TokenResponseException?"Autorização expirada ou revogada. Use Renovar permissões, sem importar o JSON novamente.":"Não foi possível restaurar a sessão. Confira conexão ou reconecte. A fila local foi preservada.";}
         finally{restoring=false;operation.Dispose();operation=null;Busy(false);RefreshCounters();}
     }
     private async Task AcceptCredential(UserCredential credential,ProtectedOAuthStore? store,string? expected,CancellationToken token)
     {
-        var candidate=new YouTubeService(new BaseClientService.Initializer{HttpClientInitializer=credential,ApplicationName="Course Downloader Studio"});
+        var candidate=new YouTubeService(new BaseClientService.Initializer{HttpClientInitializer=credential,ApplicationName="Video Downloader Studio"});
         bool accepted=false;
         try
         {
@@ -325,7 +348,7 @@ public partial class YouTubePanel : UserControl
             RefreshAccounts();
             Channel.Text=channel.Snippet.Title+" ("+channel.Id+") — conectado";
             Status.Text=restoring?"Sessão restaurada. Fila recuperada; nenhum envio automático.":"Conta conectada. Sessão protegida no Linux.";
-            if(string.IsNullOrEmpty(credential.Token.RefreshToken))Status.Text+=" Google não forneceu token de renovação; nova autorização pode ser necessária.";
+            if(string.IsNullOrEmpty(credential.Token.RefreshToken))Status.Text+=" Google não forneceu token de renovação. Use Renovar permissões se precisar manter a sessão após reiniciar.";
             try{await RefreshCatalog(token);await RefreshRemote(token);await RefreshPendingMembership(token);Persist();}
             catch(Exception){Status.Text+=" Consulta de processamento indisponível; use Atualizar situação.";}
         }
@@ -352,11 +375,28 @@ public partial class YouTubePanel : UserControl
     private async void ConnectClick(object sender,RoutedEventArgs e)
     {
         if(IsBusy||disk==null)return;
+        if(service!=null){Status.Text="Conta já conectada. Use Adicionar conta Google para outra conta ou Renovar permissões se necessário.";return;}
         try
         {
-            var config=ProtectedOAuthStore.ReadClient(disk)??DesktopOAuthConfig.Bundled(typeof(YouTubePanel).Assembly);
+            var saved=ProtectedOAuthStore.Load(disk);
+            if(saved!=null){await RestoreConnection(saved);return;}
+        }
+        catch{Status.Text="Não foi possível ler a sessão protegida. A fila foi preservada.";return;}
+        await BeginAuthorization(false);
+    }
+    private async void AddAccountClick(object sender,RoutedEventArgs e)=>await BeginAuthorization(false);
+    private async void RenewPermissionsClick(object sender,RoutedEventArgs e)=>await BeginAuthorization(true);
+    private async Task BeginAuthorization(bool renew)
+    {
+        if(IsBusy||disk==null)return;
+        try
+        {
+            var expected=renew?(SavedAccounts.SelectedValue as string??ProtectedOAuthStore.Load(disk)?.ChannelId):null;
+            var saved=expected==null?null:ProtectedOAuthStore.Accounts(disk).SingleOrDefault(a=>a.ChannelId==expected);
+            var config=saved!=null?new DesktopOAuthConfig(saved.ClientId,saved.ClientSecret):
+                ProtectedOAuthStore.ReadClient(disk)??DesktopOAuthConfig.Bundled(typeof(YouTubePanel).Assembly);
             if(config==null){Status.Text="Configure o cliente OAuth uma única vez em Configurar OAuth (.json).";return;}
-            await AuthorizeNew(new ClientSecrets{ClientId=config.ClientId,ClientSecret=config.ClientSecret});
+            await AuthorizeNew(new ClientSecrets{ClientId=config.ClientId,ClientSecret=config.ClientSecret},renew,expected);
         }
         catch{Status.Text="Não foi possível ler a configuração protegida. Confira o cofre ou configure o cliente OAuth.";}
     }
@@ -371,7 +411,7 @@ public partial class YouTubePanel : UserControl
             if(stream.Length>65536)throw new FormatException("Arquivo OAuth muito grande.");
             var config=DesktopOAuthConfig.Parse(stream);
             ProtectedOAuthStore.SaveClient(disk,config);
-            await AuthorizeNew(new ClientSecrets{ClientId=config.ClientId,ClientSecret=config.ClientSecret});
+            await AuthorizeNew(new ClientSecrets{ClientId=config.ClientId,ClientSecret=config.ClientSecret},true,null);
         }
         catch{Status.Text="Não foi possível salvar a configuração OAuth desktop. Confira o JSON e o armazenamento protegido.";}
     }
@@ -385,10 +425,9 @@ public partial class YouTubePanel : UserControl
         }
         catch{Status.Text="Não foi possível remover a configuração local.";}
     }
-    private void AddAccountClick(object sender,RoutedEventArgs e)=>ConnectClick(sender,e);
-    private async Task AuthorizeNew(ClientSecrets secrets)
+    private async Task AuthorizeNew(ClientSecrets secrets,bool renew,string? expected)
     {
-        operation=new CancellationTokenSource(TimeSpan.FromMinutes(5));Busy(true);
+        operation=new CancellationTokenSource(GoogleLogin.Timeout);Busy(true);
         try
         {
             if(disk==null){Status.Text="Armazenamento seguro não inicializado.";return;}
@@ -400,11 +439,13 @@ public partial class YouTubePanel : UserControl
             Persist();
             Status.Text="Autorize sua conta Google no navegador e retorne ao Studio.";
             var store=new ProtectedOAuthStore(disk,secrets);
-            var credential=await GoogleWebAuthorizationBroker.AuthorizeAsync(new GoogleAuthorizationCodeFlow.Initializer{ClientSecrets=secrets,Prompt="select_account consent"},[YouTubeService.Scope.YoutubeForceSsl],ProtectedOAuthStore.User,true,operation.Token,(IDataStore?)store??new NullDataStore());
-            await AcceptCredential(credential,store,null,operation.Token);
+            var receiver=new StudioCodeReceiver(GoogleLogin.FindBrowser(Math.Max(0,LoginBrowser.SelectedIndex)));
+            Status.Text="Conclua a autorização no navegador escolhido. O Google define os métodos de verificação de identidade. Você tem até 15 minutos.";
+            var credential=await GoogleWebAuthorizationBroker.AuthorizeAsync(new GoogleAuthorizationCodeFlow.Initializer{ClientSecrets=secrets,Prompt=GoogleLogin.Prompt(renew)},[YouTubeService.Scope.YoutubeForceSsl],ProtectedOAuthStore.User,true,operation.Token,(IDataStore?)store??new NullDataStore(),receiver);
+            await AcceptCredential(credential,store,expected,operation.Token);
         }
-        catch(OperationCanceledException){Status.Text="Conexão cancelada. Nenhuma troca de canal realizada.";}
-        catch{Status.Text="Não foi possível conectar ou salvar a sessão. Confira credenciais, usuários de teste e permissões.";}
+        catch(OperationCanceledException){Status.Text="Conexão cancelada ou tempo de 15 minutos excedido. Nenhuma troca de canal realizada.";}
+        catch(Exception ex){Status.Text=GoogleLogin.Explain(ex);}
         finally{operation.Dispose();operation=null;Busy(false);RefreshCounters();RefreshAccounts();}
     }
     private void DisconnectClick(object sender,RoutedEventArgs e)
@@ -884,6 +925,7 @@ public partial class YouTubePanel : UserControl
     }
     internal void VerifyPersistence()
     {
+        GoogleLogin.VerifyPolicy();
         var folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"studio-youtube-"+Guid.NewGuid());
         try
         {
@@ -931,6 +973,21 @@ public partial class YouTubePanel : UserControl
             if(ProtectedOAuthStore.ReadClient(local)?.ClientId!="synthetic-client")throw new InvalidOperationException("Client config lost on disconnect.");
             ProtectedOAuthStore.ForgetClient(local);
             if(ProtectedOAuthStore.ReadClient(local)!=null)throw new InvalidOperationException("Client config not removed.");
+            var priorStore=new ProtectedOAuthStore(local,secrets);
+            priorStore.Activate("channel-a",new TokenResponse{AccessToken="prior",RefreshToken="keep-this"});
+            priorStore.Deactivate();
+            var same=new TokenResponse{AccessToken="new"};
+            var nextStore=new ProtectedOAuthStore(local,secrets);
+            nextStore.Activate("channel-a",same);
+            if(same.RefreshToken!="keep-this")throw new InvalidOperationException("Prior refresh token lost.");
+            nextStore.Deactivate();
+            var otherChannel=new TokenResponse{AccessToken="other"};
+            new ProtectedOAuthStore(local,secrets).Activate("channel-b",otherChannel);
+            if(!string.IsNullOrEmpty(otherChannel.RefreshToken))throw new InvalidOperationException("Cross-channel refresh token reuse.");
+            var otherClient=new TokenResponse{AccessToken="other-client"};
+            new ProtectedOAuthStore(local,new ClientSecrets{ClientId="different",ClientSecret="different"}).Activate("channel-a",otherClient);
+            if(!string.IsNullOrEmpty(otherClient.RefreshToken))throw new InvalidOperationException("Cross-client refresh token reuse.");
+
         }
         finally{if(Directory.Exists(folder))Directory.Delete(folder,true);}
     }
@@ -967,6 +1024,14 @@ public partial class YouTubePanel : UserControl
             Busy(true);
             if(EmptyQueue.IsVisible)throw new InvalidOperationException("Empty queue overlay not hidden.");
             if (!Queue.IsEnabled || sample.CanSelect) throw new InvalidOperationException("Upload grid must remain enabled and read-only during transfer.");
+            SetQueueView("expanded");UpdateLayout();
+            if(queueSettings?.IsVisible!=false||queueTableArea?.IsVisible!=true||!focusQueue.IsEnabled)throw new InvalidOperationException("Upload expand regression.");
+            SetQueueView("hidden");UpdateLayout();
+            if(queueTableArea?.IsVisible!=false||!hiddenQueue.IsVisible||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
+            SetQueueView("expanded");UpdateLayout();
+            if(queueTableArea?.IsVisible!=true||hiddenQueue.IsVisible)throw new InvalidOperationException("Upload expand from hidden regression.");
+            SetQueueView("normal");UpdateLayout();
+            if(!rows.Contains(sample)||queueSettings?.IsVisible!=true)throw new InvalidOperationException("Upload view lost queue.");
             sample.SetState(UploadState.Sending);
             sample.SetProgress(50,100,2);
             if (sample.Percent != 50 || OverallProgress.Value != 50 || !Counters.Text.Contains("Enviando: 1"))
@@ -978,7 +1043,7 @@ public partial class YouTubePanel : UserControl
             if (!Counters.Text.Contains("Falhas/rejeições: 1") || !Counters.Text.Contains("Processados: 0"))
                 throw new InvalidOperationException("Remote rejection counter regression.");
         }
-        finally { rows.Remove(sample); Busy(false); RefreshCounters(); }
+        finally { SetQueueView("normal");rows.Remove(sample); Busy(false); RefreshCounters(); }
     }
     private void CancelClick(object sender,RoutedEventArgs e)=>operation?.Cancel();
 }

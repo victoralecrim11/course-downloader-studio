@@ -1,4 +1,4 @@
-# Course Downloader Studio — guia da biblioteca (Windows)
+# Video Downloader Studio — guia da biblioteca (Windows)
 Adaptação local do N_m3u8DL_RE_GUI (MIT; LICENSE original preservada).
 Este guia descreve principalmente o WPF. Para a interface Avalonia, consulte [LINUX.md](LINUX.md); alguns botões e modos de seleção diferem. A solução Windows usa C# / .NET 10 / WPF e os motores N_m3u8DL-RE e FFmpeg já presentes no clone. Não utiliza Python, funcionalidades de bypass, cookies ou chaves DRM. Use somente links autorizados e em dispositivos nos quais a execução é permitida.
 

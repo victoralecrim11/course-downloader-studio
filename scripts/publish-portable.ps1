@@ -35,7 +35,15 @@ $sha = git -C $repo rev-parse HEAD
 if ($LASTEXITCODE -ne 0) { throw 'Cannot identify source commit.' }
 [xml]$projectXml = Get-Content -LiteralPath $project -Raw
 $version = @($projectXml.Project.PropertyGroup.Version | Where-Object { $_ })[0]
-"Version: $version`nCommit: $sha" | Set-Content -LiteralPath (Join-Path $out 'BUILD-INFO.txt') -Encoding utf8
+if($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)
+Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
+    $relative = $_.FullName.Substring($out.Length).TrimStart([char[]]@('\','/'))
+    $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    "$hash  $relative"
+} | Set-Content -LiteralPath (Join-Path $out 'SHA256SUMS.txt') -Encoding utf8
+Write-Host "Portable package verified: $out"
+){throw 'Invalid package version'}
+[IO.File]::WriteAllText((Join-Path $out 'BUILD-INFO.txt'),"Version: $version`nCommit: $sha`n",[Text.UTF8Encoding]::new($false))
 Get-ChildItem -LiteralPath $out -Recurse -File | Sort-Object FullName | ForEach-Object {
     $relative = $_.FullName.Substring($out.Length).TrimStart([char[]]@('\','/'))
     $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()

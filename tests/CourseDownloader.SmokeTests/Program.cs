@@ -209,11 +209,30 @@ var assetName="CourseDownloaderStudio-linux-x64.tar.gz";
 var releaseJson=System.Text.Json.JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v2.0.0",assets=new[]{new{name=assetName,state="uploaded",browser_download_url=ReleaseUpdater.ReleasesPage+"/download/v2.0.0/"+assetName,digest="sha256:"+digest,size=updateBytes.Length}}});
 var update=ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),assetName);
 Check(update?.Version==new Version(2,0,0),"New official release selected");
+var renamedRelease=releaseJson.Replace(ReleaseUpdater.ReleasesPage,ReleaseUpdater.LegacyReleasesPage);
+var renamedUpdate=ReleaseUpdater.ParseRelease(renamedRelease,new Version(1,1,0),assetName);
+Check(renamedUpdate?.Version==new Version(2,0,0)&&renamedUpdate.DownloadUrl.AbsoluteUri.StartsWith(ReleaseUpdater.LegacyReleasesPage+"/download/",StringComparison.Ordinal),"Legacy repository URL preserves release discovery");
+try{ReleaseUpdater.ParseRelease(renamedRelease.Replace("victoralecrim11/course-downloader-studio","untrusted/course-downloader-studio"),new Version(1,1,0),assetName);Check(false,"Other repository rejected");}catch(IOException){Check(true,"Other repository rejected");}
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(2,0,0),assetName)==null,"No downgrade or reinstall");
 Check(ReleaseUpdater.ParseRelease(releaseJson.Replace("\"prerelease\":false","\"prerelease\":true"),new Version(1,1,0),assetName)==null,"Prerelease ignored");
 Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),"another-package")==null,"Incompatible package ignored");
 try{ReleaseUpdater.ParseRelease(releaseJson.Replace("github.com","example.com"),new Version(1,1,0),assetName);Check(false,"External release rejected");}catch(IOException){Check(true,"External release rejected");}
 try{ReleaseUpdater.ParseRelease(releaseJson.Replace("sha256:","md5:"),new Version(1,1,0),assetName);Check(false,"Missing digest rejected");}catch(IOException){Check(true,"Missing digest rejected");}
+var checkVersion=new Version(1,1,1);
+async Task<ReleaseCheckResult> CheckReleaseResponse(System.Net.HttpStatusCode status,string body="",bool exhausted=false)
+{
+    using var client=new System.Net.Http.HttpClient(new SyntheticReleaseHandler(status,body,exhausted));
+    return await ReleaseUpdater.CheckAsync(checkVersion,assetName,CancellationToken.None,client);
+}
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.NotFound)).State==ReleaseCheckState.NoPublishedRelease,"Release absence is not network failure");
+var limited=await CheckReleaseResponse(System.Net.HttpStatusCode.Forbidden,exhausted:true);
+Check(limited.State==ReleaseCheckState.RateLimited&&limited.RetryAt>DateTimeOffset.UtcNow,"GitHub rate limit and reset distinguished");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.TooManyRequests)).State==ReleaseCheckState.RateLimited,"HTTP 429 rate limit recognized");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.Forbidden)).State==ReleaseCheckState.AccessDenied,"Other forbidden response distinguished");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.ServiceUnavailable)).State==ReleaseCheckState.ServiceUnavailable,"GitHub service outage distinguished");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.OK,"invalid-json")).State==ReleaseCheckState.InvalidResponse,"Invalid release metadata rejected");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.OK,releaseJson)).State==ReleaseCheckState.Available,"Official compatible update discovered");
+Check((await CheckReleaseResponse(System.Net.HttpStatusCode.OK,releaseJson.Replace("v2.0.0","v1.1.1"))).State==ReleaseCheckState.NoCompatibleUpdate,"Same version not offered");
 var updateDir=Path.Combine(Path.GetTempPath(),"studio-update-test-"+Guid.NewGuid());
 Directory.CreateDirectory(updateDir);
 try
@@ -221,8 +240,25 @@ try
     using var fakeClient=new System.Net.Http.HttpClient(new SyntheticUpdateHandler(updateBytes));
     var downloaded=await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);
     Check(File.ReadAllBytes(downloaded).SequenceEqual(updateBytes),"Verified update saved");
+    await UpdateInstaller.VerifyFileAsync(update!,downloaded,CancellationToken.None);
+    Check(true,"Installer revalidates the downloaded package");
+    try{await UpdateInstaller.VerifyFileAsync(update! with{Sha256=new string('0',64)},downloaded,CancellationToken.None);Check(false,"Installer rejects modified package");}
+    catch(IOException){Check(true,"Installer rejects modified package");}
+    try{await UpdateInstaller.VerifyFileAsync(update! with{Size=updateBytes.Length+1},downloaded,CancellationToken.None);Check(false,"Installer rejects wrong size");}
+    catch(IOException){Check(true,"Installer rejects wrong size");}
+    Check(!UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-multi.zip")&&!UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.tar.gz"),"Multi-file portable packages use a separate installer");
+    Check(UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-single.exe")==OperatingSystem.IsWindows()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.pkg.tar.zst")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-amd64.deb")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.AppImage")==OperatingSystem.IsLinux(),"Only supported platform packages can be installed");
+    try{await UpdateInstaller.PrepareAsync(update!,downloaded,CancellationToken.None);Check(false,"Unsupported package cannot be staged");}
+    catch(IOException){Check(true,"Unsupported package cannot be staged");}
+
     try{await ReleaseUpdater.DownloadAsync(update!,updateDir,null,CancellationToken.None,fakeClient);Check(false,"No overwrite update");}catch(IOException){Check(true,"No overwrite update");}
     File.Delete(downloaded);
+    var renamedFile=await ReleaseUpdater.DownloadAsync(renamedUpdate!,updateDir,null,CancellationToken.None,fakeClient);
+    Check(File.ReadAllBytes(renamedFile).SequenceEqual(updateBytes),"Verified download from legacy repository");
+    File.Delete(renamedFile);
     try{await ReleaseUpdater.DownloadAsync(update! with{Sha256=new string('0',64)},updateDir,null,CancellationToken.None,fakeClient);Check(false,"Corrupt update refused");}catch(IOException){Check(!Directory.EnumerateFileSystemEntries(updateDir).Any(),"Corrupt update refused and staging cleaned");}
     var stage=await ReleaseUpdater.StageAsync(update!,updateDir,null,CancellationToken.None,fakeClient);
     Check(!stage.Reused&&stage.Path==Path.Combine(updateDir,"CourseDownloaderStudio-v2.0.0",assetName),"Version-specific staging");
@@ -236,6 +272,7 @@ try
     Check(stage3.Path!=stage.Path&&File.Exists(stage.Path),"Different release does not overwrite earlier package");
 }
 finally{Directory.Delete(updateDir,true);}
+await UpdateInstallerTests.RunAsync(Check);
 await PortableUpdateTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
 Console.WriteLine($"{count} testes passaram.");
@@ -243,4 +280,18 @@ sealed class SyntheticUpdateHandler(byte[] data):System.Net.Http.HttpMessageHand
 {
     protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
         =>Task.FromResult(new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK){Content=new System.Net.Http.ByteArrayContent(data)});
+}
+
+sealed class SyntheticReleaseHandler(System.Net.HttpStatusCode status,string body,bool exhausted):System.Net.Http.HttpMessageHandler
+{
+    protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,CancellationToken cancellationToken)
+    {
+        var result=new System.Net.Http.HttpResponseMessage(status){Content=new System.Net.Http.StringContent(body)};
+        if(exhausted)
+        {
+            result.Headers.TryAddWithoutValidation("X-RateLimit-Remaining","0");
+            result.Headers.TryAddWithoutValidation("X-RateLimit-Reset",DateTimeOffset.UtcNow.AddMinutes(15).ToUnixTimeSeconds().ToString());
+        }
+        return Task.FromResult(result);
+    }
 }

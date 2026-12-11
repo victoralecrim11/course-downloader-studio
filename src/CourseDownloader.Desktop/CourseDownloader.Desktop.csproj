@@ -6,8 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>CourseDownloaderStudio</AssemblyName>
-    <Version>1.1.0</Version>
-    <Product>Course Downloader Studio</Product>
+    <Version>1.1.1</Version>
+    <Product>Video Downloader Studio</Product>
   </PropertyGroup>
   <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
@@ -16,6 +16,7 @@
     <DebugType>embedded</DebugType>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/GoogleLogin.cs" Link="Shared/GoogleLogin.cs" />
     <PackageReference Include="Google.Apis.YouTube.v3" Version="1.78.0.4345"/>
     <ProjectReference Include="..\CourseDownloader.Core\CourseDownloader.Core.csproj"/>
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="CourseStudio.Notices.LICENSE.txt"/>

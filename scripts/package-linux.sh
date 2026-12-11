@@ -27,9 +27,9 @@ case "$kind" in
 Package: course-downloader-studio
 Version: $version-1
 Architecture: amd64
-Maintainer: Course Downloader Studio contributors
+Maintainer: Video Downloader Studio contributors
 Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1
-Description: Course Downloader Studio experimental Avalonia edition
+Description: Video Downloader Studio experimental Avalonia edition
  Linux preview for authorized media and local libraries.
 CONTROL
    dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_${version}-1_amd64.deb"
@@ -42,9 +42,9 @@ CONTROL
 pkgname=course-downloader-studio
 pkgver=__STUDIO_VERSION__
 pkgrel=1
-pkgdesc='Course Downloader Studio Avalonia preview'
+pkgdesc='Video Downloader Studio Avalonia preview'
 arch=('x86_64')
-url='https://github.com/victoralecrim11/course-downloader-studio'
+url='https://github.com/victoralecrim11/video-downloader-studio'
 license=('MIT')
 depends=('ffmpeg' 'libsecret' 'libx11' 'libxext' 'libxrandr' 'libxi' 'libxcursor' 'libice' 'libsm' 'fontconfig' 'ttf-dejavu' 'libglvnd' 'icu' 'openssl' 'zlib')
 options=('!strip' '!debug')

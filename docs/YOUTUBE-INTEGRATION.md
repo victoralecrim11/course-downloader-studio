@@ -3,7 +3,7 @@
 Use somente vídeos próprios ou licenciados para publicação, inclusive em modo privado.
 
 ## Conexão
-Crie um cliente OAuth 2.0 do tipo aplicativo para computador no Google Cloud, habilite YouTube Data API v3 e configure o consentimento. Se o projeto estiver em teste, adicione a conta como usuário de teste. Clique Conectar com Google; caso não haja cliente salvo ou incorporado, use Configurar OAuth (.json) uma vez e autorize no navegador. O SDK solicita consentimento para receber o token de renovação. Não versione o JSON nem os tokens.
+Crie um cliente OAuth 2.0 do tipo aplicativo para computador no Google Cloud, habilite YouTube Data API v3 e configure o consentimento. Se o projeto estiver em teste, adicione a conta como usuário de teste. Clique Conectar com Google; caso não haja cliente salvo ou incorporado, use Configurar OAuth (.json) uma vez e autorize no navegador. O SDK mantém PKCE e acesso offline. Conectar com Google prioriza a sessão salva; Adicionar conta Google inicia nova seleção sem consentimento forçado. Use Renovar permissões para solicitar novo consentimento se necessário. O navegador escolhido deve estar instalado. Consulte [diagnóstico de identidade](UPDATES.md#se-o-google-pedir-confirmação-de-identidade). Não versione o JSON nem os tokens.
 O aplicativo salva credenciais e tokens protegidos por DPAPI no Windows (%LOCALAPPDATA%/CourseDownloaderStudio/youtube) ou AES-GCM/Secret Service no Linux (~/.local/share/CourseDownloaderStudio/avalonia-linux/youtube, respeitando XDG_DATA_HOME), restaura a sessão sem abrir o navegador e confirma o canal pela API ao iniciar. O SDK renova o access token enquanto o refresh token for válido. Projetos OAuth externos em teste têm refresh token com validade de sete dias para os escopos do YouTube. Revogação, expiração ou políticas do Google podem exigir nova autorização. Desconectar remove somente a credencial local do canal ativo e preserva sua fila e as demais sessões; não revoga automaticamente a concessão no Google.
 
 ## Fila e acompanhamento
@@ -30,3 +30,7 @@ Testes usam contas fictícias e planejamento local de posições; a troca real d
 ## Login com cliente reutilizável
 
 A partir da revisão 1.1.0, use Conectar com Google; o cliente OAuth é migrado dos canais salvos ou lido da configuração protegida. Se for a primeira conexão sem cliente incorporado, use Configurar OAuth (.json) uma vez. Desconectar remove os tokens do canal ativo, mas mantém o cliente desktop local; Remover configuração OAuth é uma ação separada, disponível quando todos os canais estão desconectados. Consulte [Atualizações e login Google](UPDATES.md) para os builds com cliente incorporado.
+
+## Visualização da fila (Windows e Linux)
+
+Na aba YouTube Studio, **Expandir tabela** oculta o painel de conta e publicação, ampliando a fila. **Restaurar configurações** reabre o painel. **Ocultar tabela** mantém as configurações e esconde somente a área dos vídeos; **Mostrar tabela** restaura a visualização normal. Expandir uma tabela oculta volta a exibi-la. Nenhuma dessas ações altera seleções, playlist ou progresso. As configurações e os avisos têm rolagem e altura limitada; a tabela pode ser rolada nos dois eixos. Os indicadores e botões de envio/cancelamento permanecem visíveis; os controles de visualização continuam disponíveis durante a transferência.

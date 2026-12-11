@@ -7,10 +7,32 @@ using System.Runtime.InteropServices;
 namespace CourseDownloader.Core;
 
 public sealed record StudioUpdate(Version Version,string AssetName,Uri DownloadUrl,string Sha256,long Size);
+public enum ReleaseCheckState { NoPublishedRelease, NoCompatibleUpdate, Available, RateLimited, AccessDenied, ServiceUnavailable, NetworkError, TimedOut, InvalidResponse }
+public sealed record ReleaseCheckResult(ReleaseCheckState State,StudioUpdate? Update=null,DateTimeOffset? RetryAt=null)
+{
+    public string Message(Version installed)=>State switch
+    {
+        ReleaseCheckState.NoPublishedRelease=>$"Versão {installed.ToString(3)}. Nenhuma release oficial disponível no GitHub.",
+        ReleaseCheckState.NoCompatibleUpdate=>$"Versão {installed.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.",
+        ReleaseCheckState.Available when Update!=null=>$"Nova versão {Update.Version} disponível ({Update.Size/1048576d:0.#} MiB).",
+        ReleaseCheckState.RateLimited=>RetryAt is { } retry?$"Limite de consultas do GitHub atingido. Tente novamente após {retry.ToLocalTime():dd/MM HH:mm}.":"Limite de consultas do GitHub atingido. Tente novamente mais tarde.",
+        ReleaseCheckState.AccessDenied=>"A API do GitHub recusou o acesso. Confira permissões ou restrições da rede.",
+        ReleaseCheckState.ServiceUnavailable=>"O serviço de atualizações do GitHub está temporariamente indisponível.",
+        ReleaseCheckState.NetworkError=>"Não foi possível conectar à API do GitHub. Confira a conexão.",
+        ReleaseCheckState.TimedOut=>"O GitHub não respondeu no prazo. Tente novamente mais tarde.",
+        _=>"A resposta de atualização não pôde ser validada. Nenhum pacote será baixado."
+    };
+}
 public static class ReleaseUpdater
 {
-    public const string Repository="victoralecrim11/course-downloader-studio";
+    public const string Repository="victoralecrim11/video-downloader-studio";
     public const string ReleasesPage="https://github.com/"+Repository+"/releases";
+    public const string LegacyRepository="victoralecrim11/course-downloader-studio";
+    public const string LegacyReleasesPage="https://github.com/"+LegacyRepository+"/releases";
+    // The GitHub repository ID survives a rename and cannot be reassigned to a new repository.
+    internal const string ReleaseApi="https://api.github.com/repositories/1489882924/releases/latest";
+    private static bool TrustedDownloadUrl(string? url,string tag,string assetName)=>
+        url==ReleasesPage+"/download/"+tag+"/"+assetName||url==LegacyReleasesPage+"/download/"+tag+"/"+assetName;
     private const long MaxBytes=1024L*1024*1024;
     public static string? CurrentAsset()
     {
@@ -44,52 +66,71 @@ public static class ReleaseUpdater
         {
             if(asset.GetProperty("name").GetString()!=assetName)continue;
             if(asset.GetProperty("state").GetString()!="uploaded")throw new IOException("Pacote não publicado completamente.");
-            var expected=ReleasesPage+"/download/"+tag+"/"+assetName;
-            if(asset.GetProperty("browser_download_url").GetString()!=expected)
+            var expected=asset.GetProperty("browser_download_url").GetString();
+            if(!TrustedDownloadUrl(expected,tag,assetName))
                 throw new IOException("Endereço de atualização inesperado.");
             var digest=asset.GetProperty("digest").GetString()??"";
             if(!digest.StartsWith("sha256:",StringComparison.Ordinal)||digest.Length!=71||!digest[7..].All(Uri.IsHexDigit))
                 throw new IOException("Atualização sem SHA-256 verificável.");
             var size=asset.GetProperty("size").GetInt64();
             if(size<=0||size>MaxBytes)throw new IOException("Tamanho de atualização inválido.");
-            return new(version,assetName,new Uri(expected),digest[7..],size);
+            return new(version,assetName,new Uri(expected!),digest[7..],size);
         }
         return null;
     }
-    public static async Task<StudioUpdate?> CheckAsync(Version current,string assetName,CancellationToken token)
+    // Do not retry a quota failure on startup or on repeated button clicks.
+    private static long retryAfterUnix;
+    public static async Task<ReleaseCheckResult> CheckAsync(Version current,string assetName,CancellationToken token)
     {
+        var now=DateTimeOffset.UtcNow;
+        var until=Interlocked.Read(ref retryAfterUnix);
+        if(until>now.ToUnixTimeSeconds())return new(ReleaseCheckState.RateLimited,RetryAt:DateTimeOffset.FromUnixTimeSeconds(until));
         using var client=Client();
-        using var response=await client.GetAsync("https://api.github.com/repos/"+Repository+"/releases/latest",token);
-        if(response.StatusCode==HttpStatusCode.NotFound)return null;
-        response.EnsureSuccessStatusCode();
-        return ParseRelease(await response.Content.ReadAsStringAsync(token),new Version(current.Major,current.Minor,Math.Max(0,current.Build)),assetName);
+        var result=await CheckAsync(current,assetName,token,client);
+        if(result.State==ReleaseCheckState.RateLimited&&result.RetryAt is { } retry)
+            Interlocked.Exchange(ref retryAfterUnix,retry.ToUnixTimeSeconds());
+        return result;
+    }
+    internal static async Task<ReleaseCheckResult> CheckAsync(Version current,string assetName,CancellationToken token,HttpClient client)
+    {
+        try
+        {
+            using var response=await client.GetAsync(ReleaseApi,token);
+            if(response.StatusCode==HttpStatusCode.NotFound)return new(ReleaseCheckState.NoPublishedRelease);
+            if(response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.TooManyRequests)
+            {
+                bool exhausted=response.Headers.TryGetValues("X-RateLimit-Remaining",out var remaining)&&remaining.Contains("0");
+                var retry=response.Headers.RetryAfter;
+                if(response.StatusCode==HttpStatusCode.TooManyRequests||exhausted||retry!=null)
+                {
+                    var now=DateTimeOffset.UtcNow;
+                    var until=retry?.Date??(retry?.Delta is { } delta?now+delta:now.AddMinutes(1));
+                    if(exhausted&&response.Headers.TryGetValues("X-RateLimit-Reset",out var resets)&&
+                        long.TryParse(resets.FirstOrDefault(),out var epoch)&&epoch>0&&epoch<=253402300799)
+                    {
+                        var reset=DateTimeOffset.FromUnixTimeSeconds(epoch);
+                        if(reset>until)until=reset;
+                    }
+                    if(until<=now)until=now.AddMinutes(1);
+                    return new(ReleaseCheckState.RateLimited,RetryAt:until);
+                }
+                return new(ReleaseCheckState.AccessDenied);
+            }
+            if(response.StatusCode==HttpStatusCode.Unauthorized)return new(ReleaseCheckState.AccessDenied);
+            if(!response.IsSuccessStatusCode)return new(ReleaseCheckState.ServiceUnavailable);
+            var update=ParseRelease(await response.Content.ReadAsStringAsync(token),
+                new Version(current.Major,current.Minor,Math.Max(0,current.Build)),assetName);
+            return update==null?new(ReleaseCheckState.NoCompatibleUpdate):new(ReleaseCheckState.Available,update);
+        }
+        catch(OperationCanceledException){return new(ReleaseCheckState.TimedOut);}
+        catch(HttpRequestException){return new(ReleaseCheckState.NetworkError);}
+        catch(Exception ex) when(ex is JsonException or IOException or InvalidOperationException or KeyNotFoundException or FormatException or OverflowException)
+        {return new(ReleaseCheckState.InvalidResponse);}
     }
     public static async Task<string> DownloadAsync(StudioUpdate update,string directory,IProgress<double>? progress,CancellationToken token)
     {
         using var client=Client();
         return await DownloadAsync(update,directory,progress,token,client);
-    }
-    // Keep distinct releases in separate directories. Existing files must pass the
-    // same size/digest checks as fresh downloads. Never replace a failed cache entry.
-    public static async Task<(string Path,bool Reused)> StageAsync(StudioUpdate update,string root,IProgress<double>? progress,CancellationToken token,HttpClient? client=null)
-    {
-        Validate(update);
-        token.ThrowIfCancellationRequested();
-        if(!Path.IsPathFullyQualified(root))throw new IOException("Escolha uma pasta absoluta.");
-        var folder=Path.Combine(root,"CourseDownloaderStudio-v"+update.Version);
-        Directory.CreateDirectory(folder);
-        if((File.GetAttributes(folder)&FileAttributes.ReparsePoint)!=0)throw new IOException("A pasta da atualização não pode ser um link.");
-        var path=Path.Combine(folder,update.AssetName);
-        if(File.Exists(path))
-        {
-            if((File.GetAttributes(path)&FileAttributes.ReparsePoint)!=0)throw new IOException("Pacote existente não pode ser um link.");
-            await using var stream=new FileStream(path,FileMode.Open,FileAccess.Read,FileShare.Read,81920,true);
-            if(stream.Length!=update.Size||!string.Equals(Convert.ToHexString(await SHA256.HashDataAsync(stream,token)),update.Sha256,StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Pacote existente não corresponde à release. Escolha outra pasta ou remova essa cópia manualmente.");
-            progress?.Report(100);
-            return (path,true);
-        }
-        return (client==null?await DownloadAsync(update,folder,progress,token):await DownloadAsync(update,folder,progress,token,client),false);
     }
     internal static void Validate(StudioUpdate update)
     {
@@ -97,8 +138,27 @@ public static class ReleaseUpdater
            update.AssetName.IndexOfAny(['/', '\\', ':'])>=0||update.AssetName is "." or ".."||
            update.Version.Build<0||update.Version.Revision>=0||update.Size<=0||update.Size>MaxBytes||
            update.Sha256.Length!=64||!update.Sha256.All(Uri.IsHexDigit)||
-           update.DownloadUrl.AbsoluteUri!=ReleasesPage+"/download/v"+update.Version+"/"+update.AssetName)
+           !TrustedDownloadUrl(update.DownloadUrl.AbsoluteUri,"v"+update.Version,update.AssetName))
             throw new IOException("Pacote inválido.");
+    }
+    public static async Task<(string Path,bool Reused)> StageAsync(StudioUpdate update,string root,IProgress<double>? progress,CancellationToken token,HttpClient? client=null)
+    {
+        Validate(update);
+        token.ThrowIfCancellationRequested();
+        if(!Path.IsPathFullyQualified(root)||!Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("Escolha uma pasta absoluta existente, sem links.");
+        var folder=Path.Combine(root,"CourseDownloaderStudio-v"+update.Version);
+        Directory.CreateDirectory(folder);
+        if(File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint))throw new IOException("A pasta da atualização não pode ser um link.");
+        var path=Path.Combine(folder,update.AssetName);
+        if(File.Exists(path))
+        {
+            if(File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))throw new IOException("Pacote existente não pode ser um link.");
+            await UpdateInstaller.VerifyFileAsync(update,path,token);
+            progress?.Report(100);
+            return (path,true);
+        }
+        return (client==null?await DownloadAsync(update,folder,progress,token):await DownloadAsync(update,folder,progress,token,client),false);
     }
     // The caller supplies a folder chosen by the user; no automatic execution or overwrite.
     public static async Task<string> DownloadAsync(StudioUpdate update,string directory,IProgress<double>? progress,CancellationToken token,HttpClient client)
