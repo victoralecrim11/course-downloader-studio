@@ -25,6 +25,12 @@ fixture(){ printf 'Version: %s\nCommit: %s\n' "$1" "$2" > "$root/BUILD-INFO.txt"
 reject(){ if bash scripts/package-linux.sh deb "$work/fixture.tar.gz" "$work/out" >"$work/log" 2>&1; then echo 'Accepted invalid package metadata'; exit 1; fi; grep -F "$1" "$work/log"; }
 fixture 7.8.8 "$commit"; reject 'Package version does not match checkout'
 fixture 7.8.9 wrong; reject 'Package commit does not match checkout'
+fixture 7.8.9 "$commit"; reject 'Missing third-party notices archive'
+python3 - "$root/THIRD-PARTY-NOTICES.zip" <<'PY'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as archive:
+    archive.writestr("LICENSE", "Synthetic fixture, not for distribution")
+PY
 fixture 7.8.9 "$commit"
 if command -v dpkg-deb >/dev/null; then
  bash scripts/package-linux.sh deb "$work/fixture.tar.gz" "$work/out"
