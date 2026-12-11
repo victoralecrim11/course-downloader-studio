@@ -133,7 +133,9 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        LibraryLayout.SizeChanged+=(_,_)=>{if(LessonGrid.Visibility!=Visibility.Collapsed)LibrarySettingsScroll.MaxHeight=Math.Max(76,LibraryLayout.ActualHeight*0.34);};
+        LibraryLayout.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        LibraryTools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        LibraryFooter.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         Destination.Text = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "Cursos");
         LessonGrid.ItemsSource = rows;
         ThemeToggle.IsChecked = ThemePreferences.Load();
@@ -560,13 +562,16 @@ public partial class MainWindow : Window
             ShowDetails.IsChecked = false;
             FocusTable.IsChecked = false;
             HideTableClick(HideTable,new RoutedEventArgs());
-            if(LessonGrid.Visibility!=Visibility.Collapsed||LibraryTableRow.Height.Value!=0||!LibrarySettingsRow.Height.IsStar||rows.Count!=2)throw new InvalidOperationException("Library hide regression.");
+            if(LessonGrid.Visibility!=Visibility.Collapsed||LibraryTableRow.Height.Value!=0||!LibrarySettingsRow.Height.IsAuto||!LibrarySpareRow.Height.IsStar||rows.Count!=2)throw new InvalidOperationException("Library hide regression.");
+            UpdateLayout();
+            VerifyCompactSettings();
             FocusTable.IsChecked=true;
-            if(LessonGrid.Visibility!=Visibility.Visible||!LibraryTableRow.Height.IsStar)throw new InvalidOperationException("Library expand from hidden regression.");
+            if(LessonGrid.Visibility!=Visibility.Visible||!LibraryTableRow.Height.IsStar||LibrarySpareRow.Height.Value!=0)throw new InvalidOperationException("Library expand from hidden regression.");
             FocusTable.IsChecked=false;
             UpdateLayout();
             if (!SettingsExpander.IsExpanded || UrlColumn.Visibility != Visibility.Collapsed)
                 throw new InvalidOperationException("Compact view not restored.");
+            VerifyCompactSettings();
             var localFolder = Path.Combine(testRoot, "local");
             Directory.CreateDirectory(localFolder);
             for (int i = 1; i <= 7; i++)
@@ -671,9 +676,33 @@ public partial class MainWindow : Window
         if(LessonGrid==null||HideTable==null||LibraryTableRow==null||LibrarySettingsRow==null)return;
         LessonGrid.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
         LibraryTableRow.Height=hidden?new GridLength(0):new GridLength(1,GridUnitType.Star);
-        LibrarySettingsRow.Height=hidden?new GridLength(1,GridUnitType.Star):GridLength.Auto;
-        LibrarySettingsScroll.MaxHeight=hidden?double.PositiveInfinity:Math.Max(76,LibraryLayout.ActualHeight*0.34);
+        LibrarySettingsRow.Height=GridLength.Auto;
+        LibrarySpareRow.Height=hidden?new GridLength(1,GridUnitType.Star):new GridLength(0);
+        ResizeLibrarySettings();
         HideTable.Content=hidden?"Mostrar tabela":"Ocultar tabela";
+    }
+    private void VerifyCompactSettings()
+    {
+        SettingsExpander.IsExpanded=true;UpdateLayout();
+        var openHeight=SettingsPanel.ActualHeight;
+        SettingsExpander.IsExpanded=false;UpdateLayout();
+        Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));UpdateLayout();
+        var closedHeight=SettingsPanel.ActualHeight;
+        if(closedHeight>90||openHeight-closedHeight<20||LibrarySettingsRow.ActualHeight>closedHeight+16)
+            throw new InvalidOperationException($"Course settings reserve unused height: {openHeight:0.0} -> {closedHeight:0.0}, row {LibrarySettingsRow.ActualHeight:0.0}.");
+        SettingsExpander.IsExpanded=true;UpdateLayout();
+        if(SettingsPanel.ActualHeight<=closedHeight+20)throw new InvalidOperationException("Course settings did not reopen.");
+        Console.WriteLine($"PASS: compact course settings {openHeight:0.0} -> {closedHeight:0.0} DIP");
+    }
+    private void ResizeLibrarySettings()
+    {
+        if(LibrarySettingsScroll==null||LibraryLayout==null||LibraryTools==null||LibraryFooter==null||LessonGrid==null)return;
+        var height=LibraryLayout.ActualHeight;
+        if(height<=0)return;
+        var limit=LessonGrid.Visibility==Visibility.Collapsed
+            ?Math.Max(48,height-LibraryLayout.RowDefinitions[2].ActualHeight-LibraryLayout.RowDefinitions[4].ActualHeight)
+            :Math.Max(76,height*0.34);
+        if(Math.Abs(LibrarySettingsScroll.MaxHeight-limit)>0.5||double.IsPositiveInfinity(LibrarySettingsScroll.MaxHeight))LibrarySettingsScroll.MaxHeight=limit;
     }
     private void HideTableClick(object sender,RoutedEventArgs e)
     {
