@@ -125,12 +125,13 @@ public sealed class StudioWindow : Window
         return new ScrollViewer{Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={
             new TextBlock{Text="Atualizações e preferências",FontSize=22,FontWeight=Avalonia.Media.FontWeight.SemiBold},
             updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,installUpdate,cancelUpdate,releases,notices}},
-            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. Ao clicar em Instalar atualização, guarde alterações da biblioteca: nos formatos não portáteis, o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB pedem confirmação e senha pelo gerenciador do sistema. Executável único e AppImage mantêm backup. TAR.GZ instala em uma nova pasta ao lado do pacote baixado, preservando a edição atual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
+            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é baixado do GitHub e verificado automaticamente no cache local. Arquivos portáteis ZIP/TAR.GZ exigem um destino de instalação separado. Ao clicar em Instalar atualização, guarde alterações da biblioteca: nos formatos não portáteis, o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB substituem a versão instalada, removendo os arquivos obsoletos, e pedem confirmação e senha pelo gerenciador do sistema. Executável único e AppImage mantêm backup. TAR.GZ instala em uma nova pasta ao lado do pacote baixado, preservando a edição atual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
         }}};
     }
     private async Task CheckUpdatesAsync()
     {
         if(updateOperation!=null)return;
+        ReleaseUpdater.PruneAutomaticCache(InstalledVersion);
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){updateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
@@ -154,8 +155,15 @@ public sealed class StudioWindow : Window
         downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
-            var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Salvar pacote de atualização verificado",AllowMultiple=false});
-            if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string folder)return;
+            string folder;
+            if(PortableUpdateInstaller.Supported(availableUpdate.AssetName))
+            {
+                var chosen=await StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions{Title="Escolher destino da instalação portátil",AllowMultiple=false});
+                if(chosen.FirstOrDefault()?.TryGetLocalPath() is not string selected)return;
+                folder=selected;
+            }
+            else folder=ReleaseUpdater.AutomaticDownloadRoot();
+            updateStatus.Text="Baixando atualização oficial do GitHub...";
             updateOperation.Token.ThrowIfCancellationRequested();
             var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder,new Progress<double>(v=>updateProgress.Value=v),updateOperation.Token);
             var file=staged.Path;

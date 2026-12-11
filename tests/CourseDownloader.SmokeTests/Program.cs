@@ -281,6 +281,14 @@ try
     var v3=update! with{Version=new Version(3,0,0),DownloadUrl=new Uri(ReleaseUpdater.ReleasesPage+"/download/v3.0.0/"+assetName)};
     var stage3=await ReleaseUpdater.StageAsync(v3,updateDir,null,CancellationToken.None,fakeClient);
     Check(stage3.Path!=stage.Path&&File.Exists(stage.Path),"Different release does not overwrite earlier package");
+    var oldFolder=Path.GetDirectoryName(stage.Path)!;
+    var knownOldPackage=Path.Combine(oldFolder,"CourseDownloaderStudio-linux-x64.pkg.tar.zst");
+    File.WriteAllBytes(knownOldPackage,[1,2,3]);
+    var unrelated=Path.Combine(oldFolder,"keep-me.txt");
+    File.WriteAllText(unrelated,"user data");
+    ReleaseUpdater.PruneOldCachedPackages(updateDir,new Version(3,0,0,0));
+    Check(!File.Exists(knownOldPackage)&&File.Exists(unrelated)&&File.Exists(stage3.Path),"Cleanup removes only obsolete managed installers, not unrelated files or the current version");
+
 }
 finally{Directory.Delete(updateDir,true);}
 await UpdateInstallerTests.RunAsync(Check);

@@ -95,6 +95,7 @@ public static class UpdateInstaller
         psi.Environment["STUDIO_INSTALL_HASH"]=update.Sha256;
         psi.Environment["STUDIO_INSTALL_SIZE"]=update.Size.ToString(System.Globalization.CultureInfo.InvariantCulture);
         psi.Environment["STUDIO_INSTALL_PID"]=Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        psi.Environment["STUDIO_INSTALL_RESTART"]="1";
         return psi;
     }
 
@@ -122,14 +123,14 @@ public static class UpdateInstaller
             terminal.EndsWith("xfce4-terminal",StringComparison.Ordinal)?"-x":"-e");
         foreach(var arg in new[]{"/bin/bash","-c",LinuxScript,"studio-install",folder,file,update.Sha256,
             update.Size.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),kind,target})
+            Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture),kind,target,"restart"})
             psi.ArgumentList.Add(arg);
         return psi;
     }
 
     internal const string LinuxScript="""
 set -euo pipefail
-folder="$1"; file="$2"; digest="$3"; size="$4"; pid="$5"; kind="$6"; target="$7"
+folder="$1"; file="$2"; digest="$3"; size="$4"; pid="$5"; kind="$6"; target="$7"; restart="${8:-}"
 cd "$HOME"
 temp=""
 finish() {
@@ -139,7 +140,7 @@ finish() {
   rm -f -- "$file"
   rmdir -- "$folder" 2>/dev/null || true
   if (( code == 0 )); then echo "Atualização instalada."; else echo "Atualização não concluída (código $code). Confira a saída acima."; fi
-  read -r -p "Pressione Enter para fechar..." _ || true
+  if (( code != 0 )) || [[ "$restart" != restart ]]; then read -r -p "Pressione Enter para fechar..." _ || true; fi
   exit "$code"
 }
 trap finish EXIT
@@ -170,6 +171,17 @@ case "$kind" in
     ;;
   *) exit 1 ;;
 esac
+if [[ "$restart" == restart ]]; then
+  case "$kind" in
+    arch|deb) launcher=/usr/bin/course-downloader-studio ;;
+    *) launcher="$target" ;;
+  esac
+  if [[ -x "$launcher" ]]; then
+    nohup "$launcher" </dev/null >/dev/null 2>&1 &
+  else
+    echo "Atualização instalada. Abra o Studio pelo menu."
+  fi
+fi
 """;
 
     internal const string WindowsScript="""
@@ -198,6 +210,10 @@ try {
     [IO.File]::Replace($stage,$target,$backup)
     Write-Host ('Atualização instalada. Cópia anterior: ' + $backup)
     $code = 0
+    if ($env:STUDIO_INSTALL_RESTART -eq '1') {
+        try { Start-Process -FilePath $target -WorkingDirectory ([IO.Path]::GetDirectoryName($target)) }
+        catch { Write-Host 'Atualização instalada. Reabra o Studio manualmente.' }
+    }
 } catch {
     Write-Host ('Atualização não concluída: ' + $_.Exception.Message)
 } finally {
@@ -205,7 +221,7 @@ try {
     Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
     Set-Location -LiteralPath ([Environment]::GetFolderPath('UserProfile'))
     Remove-Item -LiteralPath $folder -Force -ErrorAction SilentlyContinue
-    Read-Host 'Pressione Enter para fechar' | Out-Null
+    if ($code -ne 0 -or $env:STUDIO_INSTALL_RESTART -ne '1') { Read-Host 'Pressione Enter para fechar' | Out-Null }
 }
 exit $code
 """;

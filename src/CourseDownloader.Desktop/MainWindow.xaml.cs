@@ -70,6 +70,7 @@ public partial class MainWindow : Window
     internal async Task CheckUpdatesAsync()
     {
         if(updateOperation!=null)return;
+        ReleaseUpdater.PruneAutomaticCache(InstalledVersion);
         var asset=ReleaseUpdater.CurrentAsset();
         if(asset==null){UpdateStatus.Text="Formato de instalação não reconhecido.";return;}
         updateOperation=new CancellationTokenSource(TimeSpan.FromSeconds(25));
@@ -88,14 +89,20 @@ public partial class MainWindow : Window
     private async void DownloadUpdateClick(object sender,RoutedEventArgs e)
     {
         if(updateOperation!=null||availableUpdate==null)return;
-        var folder=new OpenFolderDialog{Title="Salvar pacote de atualização verificado"};
-        if(folder.ShowDialog(this)!=true||updateOperation!=null)return;
+        string? portableFolder=null;
+        if(PortableUpdateInstaller.Supported(availableUpdate.AssetName))
+        {
+            var folder=new OpenFolderDialog{Title="Escolher destino da instalação portátil"};
+            if(folder.ShowDialog(this)!=true||updateOperation!=null)return;
+            portableFolder=folder.FolderName;
+        }
         updateOperation=new CancellationTokenSource(TimeSpan.FromMinutes(10));
         CheckUpdate.IsEnabled=DownloadUpdate.IsEnabled=InstallUpdate.IsEnabled=false;CancelUpdate.IsEnabled=true;UpdateProgress.Value=0;
         downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
-            var staged=await ReleaseUpdater.StageAsync(availableUpdate,folder.FolderName,new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
+            UpdateStatus.Text="Baixando atualização oficial do GitHub...";
+            var staged=await ReleaseUpdater.StageAsync(availableUpdate,portableFolder??ReleaseUpdater.AutomaticDownloadRoot(),new Progress<double>(v=>UpdateProgress.Value=v),updateOperation.Token);
             var file=staged.Path;
             downloadedUpdate=availableUpdate;downloadedUpdatePath=file;
             UpdateStatus.Text=(staged.Reused?"Pacote existente revalidado: ":"Pacote validado por SHA-256: ")+file+((UpdateInstaller.Supported(availableUpdate.AssetName)||PortableUpdateInstaller.Supported(availableUpdate.AssetName))?" . Clique em Instalar atualização para aplicar.":" . Este formato exige instalação manual; feche o Studio antes de substituir a pasta portátil.");
