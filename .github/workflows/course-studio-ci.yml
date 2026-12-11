@@ -56,6 +56,8 @@ jobs:
             $ffmpeg = Get-Command ffmpeg.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
           }
           $env:COURSE_STUDIO_TEST_FFMPEG = $ffmpeg.Source
+          & $ffmpeg.Source -version
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg unavailable" }
           dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
       - name: WPF interface regression on every branch
         shell: pwsh
