@@ -24,7 +24,16 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 
 1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
 2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e download > Motores e opções avançadas e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
-3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), baixe o artefato CourseDownloaderStudio-linux-x64-preview. Extraia o ZIP do GitHub para obter o tar.gz. Se ainda não houver execução verde, o pacote não está validado.
+3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), prefira o artefato **CourseDownloaderStudio-single-file-linux-x64**. Extraia o ZIP do GitHub: haverá somente o binário Linux, sem DLLs ou bibliotecas ao lado. Na futura release oficial, baixe diretamente CourseDownloaderStudio-linux-x64-single.
+
+```bash
+chmod +x CourseDownloaderStudio-linux-x64-single
+./CourseDownloaderStudio-linux-x64-single
+```
+
+O binário é um ELF Linux x86_64, não um .exe de Windows e não um AppImage. O runtime .NET está incluído; bibliotecas nativas podem ser extraídas automaticamente em cache pelo runtime. FFmpeg, N_m3u8DL-RE e dependências gráficas do sistema continuam externos. Não é necessário instalar o SDK .NET. Use Configurações > Salvar avisos de licenças para exportar os avisos incorporados. O atualizador reconhece o binário single-file e preserva backup ao substituir o arquivo. Não renomeie o binário se pretende usar a instalação automática.
+
+Como alternativa, o artefato CourseDownloaderStudio-linux-x64-preview contém o TAR.GZ com o mesmo executável único, documentação e script Native Messaging, sem DLLs externas:
 
 ```bash
 tar -xzf CourseDownloaderStudio-linux-x64-preview.tar.gz
@@ -32,7 +41,7 @@ cd CourseDownloaderStudio-linux-x64-preview
 ./CourseDownloaderStudio.Avalonia
 ```
 
-O pacote é self-contained para o runtime .NET, mas depende das bibliotecas gráficas e de sistema da distribuição. É necessária pelo menos uma família de fontes instalada (por exemplo, ttf-dejavu no Arch ou fonts-dejavu-core no Debian). Fontconfig sozinho não fornece fontes. Os pacotes nativos declaram essa dependência; tar.gz e AppImage dependem das fontes do sistema. Os motores externos não são redistribuídos. Mantenha os arquivos do pacote juntos. Para instalar a atualização, extraia em uma pasta nova, feche a versão antiga e substitua a pasta anterior, sem apagar vídeos ou configurações pessoais.
+O pacote é self-contained para o runtime .NET, mas depende das bibliotecas gráficas e de sistema da distribuição. É necessária pelo menos uma família de fontes instalada (por exemplo, ttf-dejavu no Arch ou fonts-dejavu-core no Debian). Fontconfig sozinho não fornece fontes. Os pacotes nativos declaram essa dependência; tar.gz e AppImage dependem das fontes do sistema. Os motores externos não são redistribuídos. O binário avulso não precisa de arquivos auxiliares ao lado. O TAR.GZ inclui documentação e script de registro do navegador; mantenha-os se usar esses recursos. Para instalar a atualização, extraia em uma pasta nova, feche a versão antiga e substitua a pasta anterior, sem apagar vídeos ou configurações pessoais.
 
 ## Desenvolvimento
 
@@ -92,3 +101,5 @@ A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, al�
 Registro histórico: a PR #3 foi integrada experimentalmente; os workflows Windows 48610219634 e Linux 48610219590 passaram no commit `146b603d28fca9cd7c062cc83741efe72da16c50`. Isso não constitui release oficial. A revisão posterior mantém a documentação atualizada sem reverter os avanços de 1.1.1.
 
 A publicação local requer Python 3 para gerar THIRD-PARTY-NOTICES.zip com o inventário e os textos de licença da build. O ZIP acompanha o TAR.GZ e os pacotes derivados, ao lado de CourseDownloaderStudio.Avalonia. Em instalações Arch/DEB, consulte /opt/course-downloader-studio/THIRD-PARTY-NOTICES.zip. A inclusão do AppImage em releases oficiais continua opcional, pendente da revisão de seu runtime.
+
+Para Native Messaging com o binário avulso, obtenha o script register-native-host-linux.sh do checkout confiável ou do TAR.GZ da mesma versão e informe o caminho absoluto do binário single-file. Não registre um caminho temporário.

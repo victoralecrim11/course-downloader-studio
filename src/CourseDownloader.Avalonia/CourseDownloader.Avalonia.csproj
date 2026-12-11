@@ -18,6 +18,18 @@
     <PackageReference Include="Avalonia.Themes.Fluent" Version="11.3.12" />
     <ProjectReference Include="../CourseDownloader.Core/CourseDownloader.Core.csproj" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <PublishTrimmed>false</PublishTrimmed>
+    <DebugType>embedded</DebugType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../CourseDownloader.Desktop/LicenseNotices.cs" Link="Shared/LicenseNotices.cs"/>
+  </ItemGroup>
+  <ItemGroup Condition="'$(CourseStudioLicenseArchive)' != ''">
+    <EmbeddedResource Include="$(CourseStudioLicenseArchive)" LogicalName="CourseStudio.Notices.THIRD-PARTY-NOTICES.zip"/>
+  </ItemGroup>
   <ItemGroup Condition="'$(CourseStudioOAuthConfig)' != ''">
     <EmbeddedResource Include="$(CourseStudioOAuthConfig)" LogicalName="CourseStudio.OAuth.Desktop.json"/>
   </ItemGroup>

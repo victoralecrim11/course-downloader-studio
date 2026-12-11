@@ -88,6 +88,14 @@ jobs:
           cp "$work/win/CourseDownloaderStudio-single-file-win-x64/CourseDownloaderStudio.exe" "$work/release/CourseDownloaderStudio-win-x64-single.exe"
           (cd "$work/win/CourseDownloaderStudio-multi-file-win-x64"; zip -qr "$work/release/CourseDownloaderStudio-win-x64-multi.zip" .)
           cp "$work/linux/CourseDownloaderStudio-linux-x64-preview/"*.tar.gz "$work/release/CourseDownloaderStudio-linux-x64.tar.gz"
+          single="$work/linux/CourseDownloaderStudio-single-file-linux-x64/CourseDownloaderStudio-linux-x64-single"
+          test -s "$single"
+          expected=$(sha256sum "$single"); expected=${expected%% *}
+          packaged=$(tar -xOf "$work/release/CourseDownloaderStudio-linux-x64.tar.gz" CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio.Avalonia | sha256sum); packaged=${packaged%% *}
+          [[ "$expected" == "$packaged" ]] || { echo "Linux single executable does not match verified tarball" >&2; exit 1; }
+          chmod 755 "$single"
+          "$single" --verify-package
+          cp "$single" "$work/release/CourseDownloaderStudio-linux-x64-single"
           cp "$work/linux/CourseDownloaderStudio-arch-x86_64-preview/"*.pkg.tar.zst "$work/release/CourseDownloaderStudio-linux-x64.pkg.tar.zst"
           cp "$work/linux/CourseDownloaderStudio-linux-amd64-deb-preview/"*.deb "$work/release/CourseDownloaderStudio-linux-amd64.deb"
           if [[ "$INCLUDE_APPIMAGE" == true ]]; then
@@ -117,7 +125,7 @@ jobs:
           else
             [[ "$LICENSES_REVIEWED" == true ]]
             notes="Validated Windows and Linux artifacts. Read THIRD-PARTY-NOTICES.zip and installation documentation before use. Windows requires separately installed FFmpeg and N_m3u8DL-RE."
-            if [[ "$INCLUDE_APPIMAGE" != true ]]; then notes="$notes AppImage is not included pending its separate runtime-license review. Use the Linux tar.gz, Arch or DEB package."; fi
+            if [[ "$INCLUDE_APPIMAGE" != true ]]; then notes="$notes AppImage is not included pending its separate runtime-license review. Use the Linux single executable, tar.gz, Arch or DEB package."; fi
             gh release create "v$RELEASE_VERSION" "$work/release/"* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Video Downloader Studio $RELEASE_VERSION" --notes "$notes"
           fi
       - name: Upload review bundle (not an official release)

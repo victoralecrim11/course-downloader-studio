@@ -27,11 +27,22 @@ internal static class UpdateInstallerTests
             code=await RunHelperAsync(root,target,newBytes,digest,newBytes.Length+1);
             check(code!=0&&File.ReadAllBytes(target).SequenceEqual(newBytes),"External installer refuses incorrect size");
             check(Directory.GetDirectories(root).Length==0&&Directory.GetFiles(root,Path.GetFileName(target)+".update.*").Length==0,"Installer cleans temporary files");
+            if(OperatingSystem.IsLinux())
+            {
+                var single=Path.Combine(root,"CourseDownloaderStudio-linux-x64-single");
+                File.WriteAllBytes(single,oldBytes);
+                File.SetUnixFileMode(single,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
+                code=await RunHelperAsync(root,single,newBytes,digest,newBytes.Length,"single");
+                check(code==0&&File.ReadAllBytes(single).SequenceEqual(newBytes)&&File.GetUnixFileMode(single).HasFlag(UnixFileMode.UserExecute),"Single-file installer replaces a disposable Linux executable");
+                check(File.ReadAllBytes(Directory.GetFiles(root,Path.GetFileName(single)+".backup.*").Single()).SequenceEqual(oldBytes),"Single-file installer preserves previous executable");
+                code=await RunHelperAsync(root,single,newBytes,new string('0',64),newBytes.Length,"single");
+                check(code!=0&&File.ReadAllBytes(single).SequenceEqual(newBytes),"Single-file installer rejects invalid SHA-256");
+            }
         }
         finally{Directory.Delete(root,true);}
     }
 
-    private static async Task<int> RunHelperAsync(string root,string target,byte[] bytes,string digest,long size)
+    private static async Task<int> RunHelperAsync(string root,string target,byte[] bytes,string digest,long size,string kind="appimage")
     {
         var folder=Directory.CreateDirectory(Path.Combine(root,Guid.NewGuid().ToString("N"))).FullName;
         var file=Path.Combine(folder,"synthetic-package");
@@ -58,7 +69,7 @@ internal static class UpdateInstallerTests
         else
         {
             psi.FileName="/bin/bash";
-            foreach(var arg in new[]{"-c",UpdateInstaller.LinuxScript,"studio-test",folder,file,digest,size.ToString(System.Globalization.CultureInfo.InvariantCulture),pid,"appimage",target})
+            foreach(var arg in new[]{"-c",UpdateInstaller.LinuxScript,"studio-test",folder,file,digest,size.ToString(System.Globalization.CultureInfo.InvariantCulture),pid,kind,target})
                 psi.ArgumentList.Add(arg);
         }
         using var process=Process.Start(psi)??throw new IOException("Cannot start test installer.");

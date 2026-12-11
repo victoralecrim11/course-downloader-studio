@@ -13,8 +13,21 @@ trap cleanup EXIT
 package=CourseDownloaderStudio-linux-x64-preview
 version="$(bash scripts/release-version.sh)"
 commit="$(git rev-parse HEAD)"
-dotnet publish src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release -r linux-x64 --self-contained true -p:PublishTrimmed=false -o "$stage/$package"
-python3 scripts/collect-license-evidence.py src/CourseDownloader.Avalonia/obj/project.assets.json "$stage/$package/THIRD-PARTY-NOTICES.zip" --bundle
+project=src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj
+flags=(-p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded)
+dotnet restore "$project" -r linux-x64 -p:SelfContained=true -p:Configuration=Release "${flags[@]}"
+python3 scripts/collect-license-evidence.py src/CourseDownloader.Avalonia/obj/project.assets.json "$stage/THIRD-PARTY-NOTICES.zip" --bundle
+dotnet publish "$project" -c Release -r linux-x64 --self-contained true --no-restore "${flags[@]}" "-p:CourseStudioLicenseArchive=$stage/THIRD-PARTY-NOTICES.zip" -o "$stage/$package"
+exe="$stage/$package/CourseDownloaderStudio.Avalonia"
+test -x "$exe"
+[[ "$(find "$stage/$package" -mindepth 1 -maxdepth 1 | wc -l)" == 1 ]] || { echo "Expected exactly one Linux executable before documentation" >&2; ls -la "$stage/$package"; exit 1; }
+mkdir "$stage/isolated"
+install -m 755 "$exe" "$stage/isolated/CourseDownloaderStudio-linux-x64-single"
+"$stage/isolated/CourseDownloaderStudio-linux-x64-single" --verify-package
+if [[ "${VERIFY_LINUX_UI:-0}" == 1 ]]; then
+    xvfb-run -a "$stage/isolated/CourseDownloaderStudio-linux-x64-single" --verify-ui
+fi
+install -m 644 "$stage/THIRD-PARTY-NOTICES.zip" "$stage/$package/THIRD-PARTY-NOTICES.zip"
 install -m 644 LICENSE "$stage/$package/LICENSE"
 install -m 644 docs/LINUX.md "$stage/$package/LINUX.md"
 install -m 755 scripts/register-native-host-linux.sh "$stage/$package/register-native-host-linux.sh"
@@ -30,4 +43,6 @@ tar -C "$stage" -czf "$temp" "$package"
 chmod 644 "$temp"
 mv -f -- "$temp" "$out/$package.tar.gz"
 temp=""
+install -m 755 "$stage/isolated/CourseDownloaderStudio-linux-x64-single" "$out/CourseDownloaderStudio-linux-x64-single"
 echo "Pacote: $out/$package.tar.gz"
+echo "Executável único: $out/CourseDownloaderStudio-linux-x64-single"

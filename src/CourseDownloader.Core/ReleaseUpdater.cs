@@ -47,7 +47,7 @@ public static class ReleaseUpdater
             if(File.Exists("/etc/debian_version"))return "CourseDownloaderStudio-linux-amd64.deb";
             return null;
         }
-        return "CourseDownloaderStudio-linux-x64.tar.gz";
+        return string.IsNullOrEmpty(System.Reflection.Assembly.GetEntryAssembly()?.Location) ? "CourseDownloaderStudio-linux-x64-single" : "CourseDownloaderStudio-linux-x64.tar.gz";
     }
     private static HttpClient Client()
     {

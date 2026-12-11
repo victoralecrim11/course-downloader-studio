@@ -30,7 +30,7 @@ public static class UpdateInstaller
     public static bool Supported(string asset) =>
         OperatingSystem.IsWindows() && asset=="CourseDownloaderStudio-win-x64-single.exe"
         || OperatingSystem.IsLinux() && (asset=="CourseDownloaderStudio-linux-x64.pkg.tar.zst"
-            || asset=="CourseDownloaderStudio-linux-amd64.deb" || asset=="CourseDownloaderStudio-linux-x64.AppImage");
+            || asset=="CourseDownloaderStudio-linux-amd64.deb" || asset=="CourseDownloaderStudio-linux-x64.AppImage" || asset=="CourseDownloaderStudio-linux-x64-single");
 
     // Also used by tests: never install a package whose bytes have changed since download.
     public static async Task VerifyFileAsync(StudioUpdate update,string path,CancellationToken token)
@@ -101,14 +101,19 @@ public static class UpdateInstaller
     private static ProcessStartInfo LinuxCommand(string folder,string file,StudioUpdate update)
     {
         var kind=update.AssetName.EndsWith(".deb",StringComparison.Ordinal)?"deb":
-            update.AssetName.EndsWith(".pkg.tar.zst",StringComparison.Ordinal)?"arch":"appimage";
-        var target=kind=="appimage"?Environment.GetEnvironmentVariable("APPIMAGE")??"":"";
-        if(kind=="appimage"&&(!Path.IsPathFullyQualified(target)||!File.Exists(target)||
+            update.AssetName.EndsWith(".pkg.tar.zst",StringComparison.Ordinal)?"arch":
+            update.AssetName=="CourseDownloaderStudio-linux-x64-single"?"single":"appimage";
+        var target=kind=="appimage"?Environment.GetEnvironmentVariable("APPIMAGE")??"":
+            kind=="single"?Environment.ProcessPath??"":"";
+        if((kind=="appimage"||kind=="single")&&(!Path.IsPathFullyQualified(target)||!File.Exists(target)||
             File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint)))
-            throw new IOException("AppImage não reconhecida; instale manualmente.");
+            throw new IOException("Executável não reconhecido; instale manualmente.");
+        if(kind=="single"&&(!new[]{"CourseDownloaderStudio.Avalonia","CourseDownloaderStudio-linux-x64-single"}.Contains(Path.GetFileName(target),StringComparer.Ordinal)||
+            target.StartsWith("/opt/",StringComparison.Ordinal)))
+            throw new IOException("Executável portátil não reconhecido; instale manualmente.");
         var tool=kind=="arch"?"/usr/bin/pacman":"/usr/bin/apt";
         if(!File.Exists("/bin/bash")||!File.Exists("/usr/bin/sha256sum")||
-            (kind!="appimage"&&(!File.Exists(tool)||!File.Exists("/usr/bin/sudo"))))
+            ((kind=="arch"||kind=="deb")&&(!File.Exists(tool)||!File.Exists("/usr/bin/sudo"))))
             throw new IOException("Gerenciador de pacotes ou ferramentas indisponíveis.");
         var terminal=new[]{"/usr/bin/konsole","/usr/bin/gnome-terminal","/usr/bin/xfce4-terminal","/usr/bin/xterm"}
             .FirstOrDefault(File.Exists)??throw new IOException("Terminal gráfico indisponível; instale manualmente.");
@@ -149,7 +154,7 @@ actual="$(sha256sum -- "$file")"; actual="${actual%% *}"
 case "$kind" in
   arch) /usr/bin/sudo -- /usr/bin/pacman -U -- "$file" ;;
   deb) /usr/bin/sudo -- /usr/bin/apt install "$file" ;;
-  appimage)
+  appimage|single)
     [[ -f "$target" && ! -L "$target" ]]
     temp="$(mktemp -- "$target.update.XXXXXX")"
     cp -- "$file" "$temp"
