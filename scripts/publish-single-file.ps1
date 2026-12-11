@@ -9,8 +9,18 @@ if ((Test-Path -LiteralPath $out) -and @(Get-ChildItem -LiteralPath $out -Force)
 }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $project = Join-Path $repo 'src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj'
-dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded -o $out --nologo
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
+$licenseArchive = Join-Path ([IO.Path]::GetTempPath()) ("studio-notices-" + [Guid]::NewGuid().ToString('N') + ".zip")
+try {
+    dotnet restore $project -r win-x64 -p:SelfContained=true -p:Configuration=Release -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded --nologo
+    if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed: $LASTEXITCODE" }
+    python (Join-Path $repo 'scripts/collect-license-evidence.py') (Join-Path (Split-Path $project -Parent) 'obj/project.assets.json') $licenseArchive --bundle
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $licenseArchive -PathType Leaf)) { throw 'License archive generation failed.' }
+    dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:PublishTrimmed=false -p:DebugType=embedded "-p:CourseStudioLicenseArchive=$licenseArchive" -o $out --nologo
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
+}
+finally {
+    Remove-Item -LiteralPath $licenseArchive -Force -ErrorAction SilentlyContinue
+}
 $exe = Join-Path $out 'CourseDownloaderStudio.exe'
 $items = @(Get-ChildItem -LiteralPath $out -Force)
 if ($items.Count -ne 1 -or !(Test-Path -LiteralPath $exe -PathType Leaf) -or (Get-Item -LiteralPath $exe).Length -eq 0) {
