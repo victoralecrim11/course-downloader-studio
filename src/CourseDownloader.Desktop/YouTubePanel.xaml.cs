@@ -117,6 +117,57 @@ public partial class YouTubePanel : UserControl
         Audience.SelectionChanged+=(_,_)=>SaveQuietly();PlaylistName.LostFocus+=(_,_)=>SaveQuietly();
         LongVideos.Checked+=(_,_)=>SaveQuietly();LongVideos.Unchecked+=(_,_)=>SaveQuietly();AutoOrder.Checked+=(_,_)=>SaveQuietly();AutoOrder.Unchecked+=(_,_)=>SaveQuietly();
     }
+    private void LayoutRootSizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Auto-sized panels must not consume the entire star-sized queue.
+        if(OptionsScroll==null||StatusScroll==null)return;
+        var height=e.NewSize.Height;
+        OptionsScroll.MaxHeight=Math.Clamp(height*0.28,72,240);
+        StatusScroll.MaxHeight=Math.Clamp(height*0.23,65,155);
+    }
+    private void FocusQueueChanged(object sender,RoutedEventArgs e)
+    {
+        if(FocusQueue==null||OptionsScroll==null)return;
+        var expanded=FocusQueue.IsChecked==true;
+        OptionsScroll.Visibility=expanded?Visibility.Collapsed:Visibility.Visible;
+        FocusQueue.Content=expanded?"Restaurar configurações":"Expandir tabela";
+    }
+    internal void VerifyQueueLayout()
+    {
+        var sample=new UploadRow(1,"Vídeo de teste","Módulo","");
+        var originalFocus=FocusQueue.IsChecked;
+        var originalPlaylist=PlaylistName.Text;
+        try
+        {
+            Add(sample);
+            PlaylistName.Text="Playlist de teste";
+            FocusQueue.IsChecked=false;
+            UpdateLayout();
+            var initialHeight=Queue.ActualHeight;
+            if(initialHeight<64||OptionsScroll.ActualHeight>OptionsScroll.MaxHeight+1)
+                throw new InvalidOperationException($"Upload queue clipped at {ActualWidth:0}x{ActualHeight:0}: {initialHeight:0}.");
+            FocusQueue.IsChecked=true;
+            UpdateLayout();
+            if(OptionsScroll.Visibility!=Visibility.Collapsed||Queue.ActualHeight<=initialHeight+20||
+                !Upload.IsVisible||!Cancel.IsVisible||!StatusScroll.IsVisible)
+                throw new InvalidOperationException("Expanded upload queue did not gain usable space.");
+            Busy(true);
+            FocusQueue.IsChecked=false;
+            UpdateLayout();
+            if(!FocusQueue.IsEnabled||!Queue.IsEnabled||!Queue.IsReadOnly||OptionsScroll.Visibility!=Visibility.Visible)
+                throw new InvalidOperationException("Queue expansion must remain available during uploads.");
+            FocusQueue.IsChecked=true;
+            UpdateLayout();
+            if(!rows.Contains(sample)||!sample.Selected||PlaylistName.Text!="Playlist de teste")
+                throw new InvalidOperationException("Queue expansion changed upload data.");
+            Console.WriteLine($"PASS: Windows YouTube queue expansion at {ActualWidth:0}x{ActualHeight:0}, {initialHeight:0} -> {Queue.ActualHeight:0} DIP");
+        }
+        finally
+        {
+            rows.Remove(sample);PlaylistName.Text=originalPlaylist;Busy(false);
+            FocusQueue.IsChecked=originalFocus;RefreshCounters();UpdateLayout();
+        }
+    }
     private void Busy(bool value) { Options.IsEnabled=Authorized.IsEnabled=!value; Upload.IsEnabled=!value&&service!=null; Queue.IsReadOnly=value; Cancel.IsEnabled=value; }
     internal async void InitializePersistence()
     {
