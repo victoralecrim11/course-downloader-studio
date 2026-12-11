@@ -110,10 +110,21 @@ public sealed class StudioWindow : Window
         cancelUpdate.Click+=(_,_)=>updateOperation?.Cancel();
         var releases=new Button{Content="Abrir GitHub Releases"};
         releases.Click+=(_,_)=>{try{System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true});}catch{updateStatus.Text=ReleaseUpdater.ReleasesPage;}};
+        var notices=new Button{Content="Salvar avisos de licenças"};
+        notices.Click+=async (_,_)=>{
+            try
+            {
+                using var source=CourseDownloader.Desktop.LicenseNotices.Open();
+                var file=await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions{Title="Salvar avisos de licenças",SuggestedFileName="THIRD-PARTY-NOTICES.zip",DefaultExtension="zip",FileTypeChoices=[new FilePickerFileType("ZIP"){Patterns=["*.zip"]}]});
+                if(file==null)return;
+                await using var stream=await file.OpenWriteAsync();stream.SetLength(0);await source.CopyToAsync(stream);
+            }
+            catch(Exception ex){updateStatus.Text=ex.Message;}
+        };
         return new ScrollViewer{Content=new StackPanel{Margin=new Thickness(18),Spacing=12,Children={
             new TextBlock{Text="Atualizações e preferências",FontSize=22,FontWeight=Avalonia.Media.FontWeight.SemiBold},
-            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,installUpdate,cancelUpdate,releases}},
-            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. Ao clicar em Instalar atualização, guarde alterações da biblioteca: nos formatos não portáteis, o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB pedem confirmação e senha pelo gerenciador do sistema. AppImage mantém backup. TAR.GZ instala em uma nova pasta ao lado do pacote baixado, preservando a edição atual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
+            updateStatus,updateProgress,new WrapPanel{Children={checkUpdate,downloadUpdate,installUpdate,cancelUpdate,releases,notices}},
+            new TextBlock{Text="Somente versões estáveis oficiais. O pacote é verificado e salvo na pasta escolhida. Ao clicar em Instalar atualização, guarde alterações da biblioteca: nos formatos não portáteis, o aplicativo fechará e abrirá o instalador. Pacotes Arch/DEB pedem confirmação e senha pelo gerenciador do sistema. Executável único e AppImage mantêm backup. TAR.GZ instala em uma nova pasta ao lado do pacote baixado, preservando a edição atual.",TextWrapping=Avalonia.Media.TextWrapping.Wrap}
         }}};
     }
     private async Task CheckUpdatesAsync()
