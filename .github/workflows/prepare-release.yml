@@ -84,6 +84,7 @@ jobs:
           test -s "$work/linux/Studio-license-evidence-linux/inventory.json"
           mkdir "$work/notices"
           cp LICENSE docs/THIRD-PARTY.md "$work/notices/"
+          cp -r docs/licenses "$work/notices/upstream-licenses"
           cp -r "$work/win/Studio-license-evidence-windows" "$work/linux/Studio-license-evidence-linux" "$work/notices/"
           (cd "$work/notices"; zip -qr "$work/release/THIRD-PARTY-NOTICES.zip" .)
           (cd "$work/release"; sha256sum CourseDownloaderStudio-* CourseDownloaderCapture-Chrome-Edge.zip THIRD-PARTY-NOTICES.zip > SHA256SUMS.txt)
