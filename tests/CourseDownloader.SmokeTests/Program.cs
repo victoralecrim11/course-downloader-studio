@@ -158,9 +158,9 @@ try {
             if(proc.ExitCode!=0) throw new IOException(error);
             return result+"\n"+error;
         }
-        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=red:s=160x120:r=24:d=1","-f","lavfi","-i","sine=frequency=440:sample_rate=44100:duration=1","-c:v","libx264","-c:a","aac","-shortest",input[2].Path);
+        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=red:s=160x120:r=24:d=1","-f","lavfi","-i","sine=frequency=440:sample_rate=44100:duration=0.4","-c:v","libx264","-c:a","aac",input[2].Path);
         await Ffmpeg("-v","error","-f","lavfi","-i","color=c=blue:s=320x180:r=25:d=1","-c:v","libx264",input[1].Path);
-        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=green:s=240x160:r=30:d=1","-f","lavfi","-i","sine=frequency=660:sample_rate=48000:duration=1","-c:v","libx264","-c:a","aac","-shortest",input[0].Path);
+        await Ffmpeg("-v","error","-f","lavfi","-i","color=c=green:s=240x160:r=30:d=1","-f","lavfi","-i","sine=frequency=660:sample_rate=48000:duration=2","-c:v","libx264","-c:a","aac",input[0].Path);
         var hashes = input.Select(i=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(i.Path)))).ToArray();
         await VideoCompiler.CompileAsync(ffmpeg,all,720,CancellationToken.None);
         // Decode both streams completely; read the container duration from FFmpeg's
@@ -174,6 +174,12 @@ try {
         try { await VideoCompiler.CompileAsync(ffmpeg,all,720,CancellationToken.None); Check(false,"No overwrite"); } catch(IOException) { Check(true,"No overwrite"); }
         foreach(var job in grouped) await VideoCompiler.CompileAsync(ffmpeg,job,720,CancellationToken.None);
         Check(grouped.All(j=>ExistingVideos.IsUsable(j.Output)),"Real per-module compilation");
+        foreach(var job in grouped)
+        {
+            var info=await Ffmpeg("-hide_banner","-v","info","-i",job.Output,"-map","0:v:0","-map","0:a:0","-f","null","-");
+            var moduleDuration=UploadPreflight.ParseDuration(info);
+            Check(moduleDuration.HasValue&&Math.Abs(moduleDuration.Value.TotalSeconds-job.Inputs.Count)<0.15,"Per-module duration preserved with short, long or absent audio");
+        }
         Check(!Directory.EnumerateDirectories(Path.GetDirectoryName(all.Output)!, ".work-*").Any(),"Compilation workspaces removed");
         Check(LocalLibrary.Read(compileRoot,true).Count == 3,"Compiled videos excluded from local lesson list");
     }
