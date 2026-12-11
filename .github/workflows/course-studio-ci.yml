@@ -16,6 +16,18 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Validate PowerShell packaging scripts
+        shell: pwsh
+        run: |
+          foreach ($script in Get-ChildItem scripts -Filter '*.ps1' -File) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($script.FullName,[ref]$tokens,[ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | ForEach-Object { Write-Error $_.Message -ErrorAction Continue }
+              throw "PowerShell syntax invalid: $($script.Name)"
+            }
+          }
       - name: Validate extension scripts
         run: |
           node --check extensions/course-downloader-capture/worker.js
