@@ -72,8 +72,8 @@ public sealed class StudioWindow : Window
     private readonly TextBlock emptyLibrary=new(){Text="Nenhuma aula na biblioteca. Importe uma lista ou carregue vídeos da pasta.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private Grid? libraryGrid;
     private Grid? libraryTableArea;
-    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
+    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
+    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
     private ScrollViewer? settingsScroll;
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
     private DataGridColumn? urlColumn;
@@ -235,6 +235,8 @@ public sealed class StudioWindow : Window
         }},false);
         settingsScroll=new ScrollViewer{MaxHeight=260,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content=new StackPanel{Spacing=5,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
+        focusLibrary.Classes.Add("blue");hideLibrary.Classes.Add("purple");pause.Classes.Add("amber");resume.Classes.Add("green");cancel.Classes.Add("red");
+        checkUpdate.Classes.Add("blue");downloadUpdate.Classes.Add("blue");installUpdate.Classes.Add("green");cancelUpdate.Classes.Add("red");
         focusLibrary.Click+=(_,_)=>SetLibraryView(settingsScroll.IsVisible?"expanded":"normal");
         hideLibrary.Click+=(_,_)=>SetLibraryView(libraryTableArea?.IsVisible==false?"normal":"hidden");
         var tools = new WrapPanel { Children = {
@@ -356,7 +358,8 @@ public sealed class StudioWindow : Window
     private static StackPanel Labeled(string label, Control c) { c.HorizontalAlignment=HorizontalAlignment.Stretch;return new(){Spacing=3,Children={new TextBlock{Text=label,FontWeight=Avalonia.Media.FontWeight.SemiBold},c}}; }
     private Button ActionButton(string label, Func<Task> action)
     {
-        var b = new Button { Content = label, Margin = new Thickness(0,0,6,4) };
+        var b = new Button { Content = label, Margin = new Thickness(0,0,8,6) };
+        b.Classes.Add(label.StartsWith("Baixar")?"green":label.StartsWith("Unir")?"purple":"blue");
         b.Click += async (_, _) =>
         {
             if (operation != null) return;
