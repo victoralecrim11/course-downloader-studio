@@ -72,8 +72,8 @@ public sealed class StudioWindow : Window
     private readonly TextBlock emptyLibrary=new(){Text="Nenhuma aula na biblioteca. Importe uma lista ou carregue vídeos da pasta.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private Grid? libraryGrid;
     private Grid? libraryTableArea;
-    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
-    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
+    private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,10,8)};
+    private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,10,8)};
     private ScrollViewer? settingsScroll;
     private Control? libraryTools,libraryFooter;
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
@@ -101,7 +101,7 @@ public sealed class StudioWindow : Window
     private readonly Button installUpdate=new(){Content="Instalar atualização",IsEnabled=false};
     private readonly Button cancelUpdate=new(){Content="Cancelar transferência",IsEnabled=false};
     private readonly Button updatesHeader=new(){Content="Atualizações"};
-    private Version InstalledVersion=>typeof(StudioWindow).Assembly.GetName().Version??new Version(1,1,1);
+    private Version InstalledVersion=>Program.AppVersion;
     private Control UpdateSettings()
     {
         checkUpdate.Click+=async (_,_)=>await CheckUpdatesAsync();
@@ -226,13 +226,13 @@ public sealed class StudioWindow : Window
         if(!Program.VerifyUi)Opened+=(_,_)=>{youtube.InitializePersistence();_=CheckUpdatesAsync();};
         var folderRow=new Grid{ColumnDefinitions=new ColumnDefinitions("*,Auto")};
         folderRow.Children.Add(Labeled("Pasta de destino",root));
-        var browse=ActionButton("Procurar...",PickFolder);browse.VerticalAlignment=VerticalAlignment.Bottom;
+        var browse=ActionButton("Procurar...",PickFolder);browse.VerticalAlignment=VerticalAlignment.Bottom;browse.Margin=new Thickness(10,0,0,0);
         Grid.SetColumn(browse,1);folderRow.Children.Add(browse);
         var motorOptions=new StackPanel{Spacing=6,Children={
             Pair(Labeled("Motor N_m3u8DL-RE",downloader),Labeled("FFmpeg",ffmpeg)),
             ActionButton("Verificar motores",()=>RunSync(CheckMotors)),motorStatus
         }};
-        var config = new StackPanel { Spacing = 6, Children = {
+        var config = new StackPanel { Spacing = 10, Children = {
             Pair(Labeled("Nome do curso",course),Labeled("Módulo padrão (opcional)",module)),
             folderRow,direct,
             Pair(Labeled("Downloads simultâneos",concurrency),Labeled("Formato de saída",compilation)),
@@ -247,12 +247,12 @@ public sealed class StudioWindow : Window
             Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))
         }},false);
         settingsScroll=new ScrollViewer{MaxHeight=260,VerticalAlignment=VerticalAlignment.Top,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
-            Content=new StackPanel{Spacing=5,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
+            Content=new StackPanel{Spacing=8,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
         focusLibrary.Classes.Add("blue");hideLibrary.Classes.Add("purple");pause.Classes.Add("amber");resume.Classes.Add("green");cancel.Classes.Add("red");
         checkUpdate.Classes.Add("blue");downloadUpdate.Classes.Add("blue");installUpdate.Classes.Add("green");cancelUpdate.Classes.Add("red");
         focusLibrary.Click+=(_,_)=>SetLibraryView(settingsScroll.IsVisible?"expanded":"normal");
         hideLibrary.Click+=(_,_)=>SetLibraryView(libraryTableArea?.IsVisible==false?"normal":"hidden");
-        var tools = new WrapPanel { Children = {
+        var actionRow = new WrapPanel { Children = {
             ActionButton("Importar TXT / CSV / JSON", ImportFile),
             ActionButton("Colar links e títulos",()=>RunSync(()=>OpenSection(pasteSettings))),
             ActionButton("Carregar MP4 da pasta", () => RunSync(LoadLocal)),
@@ -260,9 +260,11 @@ public sealed class StudioWindow : Window
             ActionButton("Edição em lote",()=>RunSync(()=>OpenSection(batchSettings))),
             ActionButton("Exportar JSON", ExportFile),
             ActionButton("Selecionar todas",()=>RunSync(()=>{list.SelectedItems.Clear();foreach(var r in rows)list.SelectedItems.Add(r);Refresh();})),
-            focusLibrary,hideLibrary,showUrl,showTelemetry
+            focusLibrary,hideLibrary
         }};
-        var bottom = new StackPanel { Spacing = 5, Children = {
+        var tableOptions=new WrapPanel{Children={showUrl,showTelemetry}};
+        var tools=new StackPanel{Spacing=4,Margin=new Thickness(0,12,0,8),Children={actionRow,tableOptions}};
+        var bottom = new StackPanel { Spacing = 8, Children = {
             authorized,totalProgress,counters,status,
             new WrapPanel { Children = { ActionButton("Baixar / tentar novamente", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),pause,resume,cancel } }
         }};
@@ -276,7 +278,7 @@ public sealed class StudioWindow : Window
         library.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         tools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         bottom.SizeChanged+=(_,_)=>ResizeLibrarySettings();
-        var tabs = new TabControl { ItemsSource = new[] {
+        var tabs = new TabControl { Margin=new Thickness(14,0,14,0), ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
                 new TextBlock { Text = "Video Downloader Capture 0.1.8: instale/atualize extensions/course-downloader-capture no navegador e aceite a permissão de downloads. TXT/JSON manual não exige host. Para envio direto, execute register-native-host-linux.sh com navegador, ID e caminho absoluto do Studio; desbloqueie o Secret Service. Consulte docs/BROWSER-EXTENSION.md.", TextWrapping = Avalonia.Media.TextWrapping.Wrap },
@@ -292,7 +294,7 @@ public sealed class StudioWindow : Window
         theme.Click += (_, _) => { if (Application.Current is { } app) {app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; if(!Program.VerifyUi)SaveTheme(app.RequestedThemeVariant);} };
         DockPanel.SetDock(theme,Dock.Right); header.Children.Add(theme);
         updatesHeader.Click+=(_,_)=>tabs.SelectedIndex=3;DockPanel.SetDock(updatesHeader,Dock.Right);header.Children.Add(updatesHeader);
-        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "VIDEO DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)+" • Prévia multiplataforma",FontSize=12}}});
+        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "VIDEO DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+Program.AppVersion.ToString(3)+" • Prévia multiplataforma",FontSize=12}}});
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
         if(!Program.VerifyUi)CheckMotors();
@@ -322,7 +324,7 @@ public sealed class StudioWindow : Window
         if(settingsScroll==null||libraryGrid==null||libraryTools==null||libraryFooter==null||libraryTableArea==null)return;
         var height=libraryGrid.Bounds.Height;
         if(height<=0)return;
-        var limit=!libraryTableArea.IsVisible?Math.Max(48,height-libraryTools.Bounds.Height-libraryFooter.Bounds.Height):Math.Clamp(height*0.34,76,300);
+        var limit=!libraryTableArea.IsVisible?Math.Max(48,height-libraryTools.Bounds.Height-libraryTools.Margin.Top-libraryTools.Margin.Bottom-libraryFooter.Bounds.Height):Math.Clamp(height*0.34,76,300);
         if(Math.Abs(settingsScroll.MaxHeight-limit)>0.5||double.IsPositiveInfinity(settingsScroll.MaxHeight))settingsScroll.MaxHeight=limit;
     }
     private void VerifyCompactSettings()
@@ -389,12 +391,12 @@ public sealed class StudioWindow : Window
     private static Grid Pair(Control a, Control b)
     {
         var g = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") };
-        a.Margin = new Thickness(0,0,6,0); Grid.SetColumn(b,1); g.Children.Add(a); g.Children.Add(b); return g;
+        a.Margin = new Thickness(0,0,10,0); Grid.SetColumn(b,1); g.Children.Add(a); g.Children.Add(b); return g;
     }
-    private static StackPanel Labeled(string label, Control c) { c.HorizontalAlignment=HorizontalAlignment.Stretch;return new(){Spacing=3,Children={new TextBlock{Text=label,FontWeight=Avalonia.Media.FontWeight.SemiBold},c}}; }
+    private static StackPanel Labeled(string label, Control c) { c.HorizontalAlignment=HorizontalAlignment.Stretch;return new(){Spacing=5,Children={new TextBlock{Text=label,FontWeight=Avalonia.Media.FontWeight.SemiBold},c}}; }
     private Button ActionButton(string label, Func<Task> action)
     {
-        var b = new Button { Content = label, Margin = new Thickness(0,0,8,6) };
+        var b = new Button { Content = label, Margin = new Thickness(0,0,10,8) };
         b.Classes.Add(label.StartsWith("Baixar")?"green":label.StartsWith("Unir")?"purple":"blue");
         b.Click += async (_, _) =>
         {
@@ -584,6 +586,7 @@ public sealed class StudioWindow : Window
     internal void VerifyUi()
     {
         ToolPaths.Verify();
+        if(libraryTools is not StackPanel toolStack||toolStack.Children.Count!=2||toolStack.Margin.Top<10||showUrl.Margin.Right<12||showTelemetry.Margin.Right<12||focusLibrary.MinHeight<36||focusLibrary.CornerRadius.TopLeft<6)throw new InvalidOperationException("Library toolbar spacing/style regression.");
         if(list.Columns.Count!=8||urlColumn?.IsVisible!=false||batchSettings?.IsExpanded!=false||courseSettings?.HorizontalContentAlignment!=HorizontalAlignment.Stretch)throw new InvalidOperationException("Library layout regression.");
         SetManifest(CourseManifest.FromText("Aula A | https://example.com/a.m3u8\nAula B | https://example.com/b.m3u8","Synthetic"));
         if(emptyLibrary.IsVisible||rows.Count!=2||Snapshot().Aulas[1].Ordem!=2)throw new InvalidOperationException("Importação da interface falhou.");
