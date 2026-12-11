@@ -78,6 +78,10 @@ jobs:
           tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/BUILD-INFO.txt > "$work/linux-info"
           grep -Fx "Version: $RELEASE_VERSION" "$work/linux-info"
           grep -Fx "Commit: $GITHUB_SHA" "$work/linux-info"
+          test -s "$work/win/CourseDownloaderStudio-multi-file-win-x64/THIRD-PARTY-NOTICES.zip"
+          tar -xOf "$work/linux/CourseDownloaderStudio-linux-x64-preview/CourseDownloaderStudio-linux-x64-preview.tar.gz" CourseDownloaderStudio-linux-x64-preview/THIRD-PARTY-NOTICES.zip > "$work/linux-notices.zip"
+          unzip -tq "$work/win/CourseDownloaderStudio-multi-file-win-x64/THIRD-PARTY-NOTICES.zip"
+          unzip -tq "$work/linux-notices.zip"
           if find "$work/win" "$work/linux" -type f \( -iname ffmpeg.exe -o -iname N_m3u8DL-RE.exe -o -iname ffprobe.exe \) -print -quit | grep -q .; then
             echo "Unexpected third-party engine in release assets." >&2; exit 1
           fi
