@@ -30,7 +30,13 @@ sign "$arch/video-downloader-studio.db"; sign "$arch/video-downloader-studio.fil
 gpgv --keyring "$site/studio.gpg" "$archpkg.sig" "$archpkg"
 gpgv --keyring "$site/studio.gpg" "$arch/video-downloader-studio.db.sig" "$arch/video-downloader-studio.db"
 deb="$apt/course-downloader-studio_${version}-1_amd64.deb"
-install -m644 "$assets/CourseDownloaderStudio-linux-amd64.deb" "$deb"
+if [[ "${STUDIO_REPO_VALIDATION_ONLY:-0}" == 1 ]]; then
+    # Candidate packaging on old approved payload; never publish these test packages.
+    bash "$repo/scripts/package-linux.sh" deb "$assets/CourseDownloaderStudio-linux-x64.tar.gz" "$apt" "$version" "$commit"
+else
+    install -m644 "$assets/CourseDownloaderStudio-linux-amd64.deb" "$deb"
+fi
+dpkg-deb -f "$deb" Depends | grep -F 'libicu76 | libicu74 | libicu72' >/dev/null
 [[ "$(dpkg-deb -f "$deb" Package)" == course-downloader-studio && "$(dpkg-deb -f "$deb" Version)" == "$version-1" && "$(dpkg-deb -f "$deb" Architecture)" == amd64 ]]
 (cd "$apt"; apt-ftparchive packages . > Packages; gzip -n -c Packages > Packages.gz)
 release=$(mktemp)

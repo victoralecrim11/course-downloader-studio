@@ -37,3 +37,7 @@ Para atualizar uma instalação nativa já existente, não é necessário desins
 ## Remoção
 
 Desinstale com sudo pacman -R course-downloader-studio, sudo apt remove course-downloader-studio ou sudo dnf remove course-downloader-studio. Para desativar o repositório, remova somente a seção [video-downloader-studio] de /etc/pacman.conf, ou o arquivo /etc/apt/sources.list.d/video-downloader-studio.sources, ou /etc/yum.repos.d/video-downloader-studio.repo. Remova a chave específica se não for mais usada. Os vídeos, o OAuth e as preferências permanecem separados. Nunca desabilite a verificação de assinatura para resolver problemas de configuração.
+
+### Validação das dependências DEB
+
+O pacote declara as bibliotecas nativas do .NET, inclusive ICU (76/74/72), OpenSSL, Kerberos e zlib. A validação sem publicação recompõe o DEB usando o empacotador candidato e o TAR.GZ oficial verificado; não altera releases publicadas. A publicação usa exclusivamente o DEB da release oficial e recusa metadados sem a dependência ICU. Mudanças na política de empacotamento exigem nova revisão do fingerprint de licenças.

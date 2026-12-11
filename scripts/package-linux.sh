@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ $# -ge 2 && $# -le 3 ]] || { echo "Uso: $0 deb|arch|appimage pacote.tar.gz [destino]"; exit 2; }
+[[ ( $# -ge 2 && $# -le 3 ) || ( $# == 5 && "$1" == deb ) ]] || { echo "Uso: $0 deb|arch|appimage pacote.tar.gz [destino] (ou deb pacote.tar.gz destino versao commit para teste de release)"; exit 2; }
 kind="$1"; tarball="$(realpath -- "$2")"; out="${3:-$PWD/artifacts}"
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p -- "$out"; out="$(cd -- "$out" && pwd)"
@@ -9,8 +9,14 @@ work="$(mktemp -d)"; trap 'rm -rf -- "$work"' EXIT
 tar -xzf "$tarball" -C "$work"
 src="$work/CourseDownloaderStudio-linux-x64-preview"
 test -x "$src/CourseDownloaderStudio.Avalonia"
-version="$(bash "$repo/scripts/release-version.sh")"
-commit="$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)"
+if [[ $# == 5 ]]; then
+    # For validation of new packaging against a previously digest-verified release.
+    version="$4"; commit="$5"
+    [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$commit" =~ ^[a-f0-9]{40}$ ]]
+else
+    version="$(bash "$repo/scripts/release-version.sh")"
+    commit="$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)"
+fi
 grep -Fxq "Version: $version" "$src/BUILD-INFO.txt" || { echo "Package version does not match checkout" >&2; exit 1; }
 grep -Fxq "Commit: $commit" "$src/BUILD-INFO.txt" || { echo "Package commit does not match checkout" >&2; exit 1; }
 test -s "$src/THIRD-PARTY-NOTICES.zip" || { echo "Missing third-party notices archive" >&2; exit 1; }
@@ -32,7 +38,7 @@ Package: course-downloader-studio
 Version: $version-1
 Architecture: amd64
 Maintainer: Video Downloader Studio contributors
-Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1
+Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1, libc6, libgcc-s1, libstdc++6, libicu76 | libicu74 | libicu72, libssl3t64 | libssl3, libkrb5-3, zlib1g
 Description: Video Downloader Studio experimental Avalonia edition
  Linux preview for authorized media and local libraries.
 CONTROL

@@ -36,6 +36,11 @@ if command -v dpkg-deb >/dev/null; then
  bash scripts/package-linux.sh deb "$work/fixture.tar.gz" "$work/out"
  test "$(dpkg-deb -f "$work/out/course-downloader-studio_7.8.9-1_amd64.deb" Version)" = 7.8.9-1
  test "$(dpkg-deb -f "$work/out/course-downloader-studio_7.8.9-1_amd64.deb" Architecture)" = amd64
+ depends=$(dpkg-deb -f "$work/out/course-downloader-studio_7.8.9-1_amd64.deb" Depends)
+ for dep in 'libicu76 | libicu74 | libicu72' 'libssl3t64 | libssl3' libkrb5-3 zlib1g libstdc++6; do grep -Fq "$dep" <<< "$depends"; done
+ bash scripts/package-linux.sh deb "$work/fixture.tar.gz" "$work/review" 7.8.9 "$commit"
+ test -s "$work/review/course-downloader-studio_7.8.9-1_amd64.deb"
+ if bash scripts/package-linux.sh deb "$work/fixture.tar.gz" "$work/review" 7.8.8 "$commit"; then echo 'Accepted mismatched release version'; exit 1; fi
 else
  echo 'dpkg-deb unavailable: native DEB assertion skipped'
 fi

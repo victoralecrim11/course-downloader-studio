@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'scripts/package-fedora.sh'
+      - 'scripts/package-linux.sh'
       - 'scripts/build-linux-repositories.sh'
       - 'scripts/fetch-stable-linux-assets.sh'
       - 'scripts/configure-linux-repository.sh'
@@ -90,6 +91,7 @@ jobs:
             fingerprint=$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"&&!seen++{print $10}')
           fi
           unset SIGNING_KEY
+          if [[ "$PUBLISH" == false ]]; then export STUDIO_REPO_VALIDATION_ONLY=1; else unset STUDIO_REPO_VALIDATION_ONLY; fi
           bash scripts/build-linux-repositories.sh "$RUNNER_TEMP/studio-release/assets" "$(cat "$RUNNER_TEMP/studio-release/version")" "$(cat "$RUNNER_TEMP/studio-release/commit")" "$fingerprint" "$RUNNER_TEMP/studio-site"
       - name: Install through signed repositories (Arch, Debian, Ubuntu, Fedora)
         run: bash scripts/test-linux-repositories.sh "$RUNNER_TEMP/studio-site" "${{ steps.metadata.outputs.version }}"
