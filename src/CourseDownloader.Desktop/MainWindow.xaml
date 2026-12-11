@@ -66,9 +66,9 @@
     <TabControl x:Name="StudioTabs" Grid.Row="1" Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioText}">
       <TabItem Header="Biblioteca e Downloads">
         <Grid x:Name="LibraryLayout" Margin="0,6,0,0">
-          <Grid.RowDefinitions><RowDefinition Height="0"/><RowDefinition x:Name="LibrarySettingsRow" Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition x:Name="LibraryTableRow" Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <ScrollViewer Grid.Row="1" x:Name="LibrarySettingsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Border x:Name="SettingsPanel" Background="{DynamicResource StudioSurface}" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
-      <Expander x:Name="SettingsExpander" Header="Configurações do curso e download" IsExpanded="True">
+          <Grid.RowDefinitions><RowDefinition Height="0"/><RowDefinition x:Name="LibrarySettingsRow" Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition x:Name="LibraryTableRow" Height="*"/><RowDefinition Height="Auto"/><RowDefinition x:Name="LibrarySpareRow" Height="0"/></Grid.RowDefinitions>
+    <ScrollViewer Grid.Row="1" x:Name="LibrarySettingsScroll" VerticalAlignment="Top" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><Border x:Name="SettingsPanel" VerticalAlignment="Top" Background="{DynamicResource StudioSurface}" CornerRadius="8" Padding="10,6" Margin="0,0,0,6">
+      <Expander x:Name="SettingsExpander" VerticalAlignment="Top" VerticalContentAlignment="Top" Header="Configurações do curso e download" IsExpanded="True">
         <Grid x:Name="Options" Margin="0,6,0,0">
           <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
           <Grid.ColumnDefinitions><ColumnDefinition Width="3*" MinWidth="190"/><ColumnDefinition Width="3*" MinWidth="190"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -83,7 +83,7 @@
         </Grid>
       </Expander>
     </Border></ScrollViewer>
-    <StackPanel Grid.Row="2" Margin="0,0,0,5">
+    <StackPanel Grid.Row="2" x:Name="LibraryTools" Margin="0,0,0,5">
             <WrapPanel Margin="0,0,0,5" x:Name="CompilationOptions">
         <TextBlock Text="Formato de saída" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource StudioText}"/>
         <ComboBox x:Name="OutputMode" SelectedIndex="0" Width="230" Margin="0,0,8,4">
@@ -118,7 +118,7 @@
         <DataGridTextColumn x:Name="EtaColumn" Header="Restante" Visibility="Collapsed" Binding="{Binding EtaText, Mode=OneWay}" Width="90" IsReadOnly="True"/>
       </DataGrid.Columns>
     </DataGrid>
-    <StackPanel Grid.Row="4" Margin="0,6,0,0">
+    <StackPanel Grid.Row="4" x:Name="LibraryFooter" Margin="0,6,0,0">
       <CheckBox x:Name="Authorized" Content="Tenho autorização para baixar estes vídeos e para executar a ferramenta neste computador." Margin="0,0,0,4"/>
       <ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="1"/>
       <TextBlock x:Name="Metrics" Text="Ativos: 0 | Velocidade: — | Restante: —" Foreground="{DynamicResource StudioMuted}" Margin="0,3,0,0"/><TextBlock x:Name="Summary" Text="Selecione uma pasta com MP4 ou importe uma lista de aulas." Margin="0,3,0,4" TextWrapping="Wrap"/>
