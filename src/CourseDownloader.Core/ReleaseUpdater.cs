@@ -141,6 +141,48 @@ public static class ReleaseUpdater
            !TrustedDownloadUrl(update.DownloadUrl.AbsoluteUri,"v"+update.Version,update.AssetName))
             throw new IOException("Pacote inválido.");
     }
+    // Managed downloads use a dedicated per-user location, never the install directory.
+    public static string AutomaticDownloadRoot()
+    {
+        var basePath=OperatingSystem.IsLinux()
+            ? Environment.GetEnvironmentVariable("XDG_CACHE_HOME")
+            : Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if(string.IsNullOrWhiteSpace(basePath)||!Path.IsPathFullyQualified(basePath))
+            basePath=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),OperatingSystem.IsLinux()?".cache":"AppData/Local");
+        var root=Path.Combine(basePath,"course-downloader-studio","updates");
+        Directory.CreateDirectory(root);
+        if(File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("A pasta de atualizações não pode ser um link.");
+        return root;
+    }
+    // Only remove known, obsolete installer files in the dedicated automatic cache.
+    // Do not delete user-selected archives, portable installs, backups or shared dependencies.
+    public static void PruneOldCachedPackages(string root,Version installed)
+    {
+        if(!Path.IsPathFullyQualified(root)||!Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return;
+        var current=new Version(installed.Major,installed.Minor,Math.Max(0,installed.Build));
+        const string prefix="CourseDownloaderStudio-v";
+        string[] names=["CourseDownloaderStudio-win-x64-single.exe","CourseDownloaderStudio-linux-x64-single",
+            "CourseDownloaderStudio-linux-x64.pkg.tar.zst","CourseDownloaderStudio-linux-amd64.deb",
+            "CourseDownloaderStudio-linux-x64.AppImage"];
+        foreach(var folder in Directory.EnumerateDirectories(root,prefix+"*"))
+        {
+            var name=Path.GetFileName(folder);
+            if(!Version.TryParse(name[prefix.Length..],out var version)||version.Build<0||version.Revision>=0||
+                name!=prefix+version||version>=current||File.GetAttributes(folder).HasFlag(FileAttributes.ReparsePoint))continue;
+            foreach(var asset in names)
+            {
+                var file=Path.Combine(folder,asset);
+                if(File.Exists(file)&&!File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))File.Delete(file);
+            }
+            if(!Directory.EnumerateFileSystemEntries(folder).Any())Directory.Delete(folder);
+        }
+    }
+    public static void PruneAutomaticCache(Version installed)
+    {
+        try{PruneOldCachedPackages(AutomaticDownloadRoot(),installed);}
+        catch(IOException){}catch(UnauthorizedAccessException){}
+    }
     public static async Task<(string Path,bool Reused)> StageAsync(StudioUpdate update,string root,IProgress<double>? progress,CancellationToken token,HttpClient? client=null)
     {
         Validate(update);

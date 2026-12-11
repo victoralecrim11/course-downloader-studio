@@ -281,8 +281,28 @@ try
     var v3=update! with{Version=new Version(3,0,0),DownloadUrl=new Uri(ReleaseUpdater.ReleasesPage+"/download/v3.0.0/"+assetName)};
     var stage3=await ReleaseUpdater.StageAsync(v3,updateDir,null,CancellationToken.None,fakeClient);
     Check(stage3.Path!=stage.Path&&File.Exists(stage.Path),"Different release does not overwrite earlier package");
+    var oldFolder=Path.GetDirectoryName(stage.Path)!;
+    var knownOldPackage=Path.Combine(oldFolder,"CourseDownloaderStudio-linux-x64.pkg.tar.zst");
+    File.WriteAllBytes(knownOldPackage,[1,2,3]);
+    var unrelated=Path.Combine(oldFolder,"keep-me.txt");
+    File.WriteAllText(unrelated,"user data");
+    ReleaseUpdater.PruneOldCachedPackages(updateDir,new Version(3,0,0,0));
+    Check(!File.Exists(knownOldPackage)&&File.Exists(unrelated)&&File.Exists(stage3.Path),"Cleanup removes only obsolete managed installers, not unrelated files or the current version");
+
 }
 finally{Directory.Delete(updateDir,true);}
+var textListRoot=Directory.CreateTempSubdirectory("studio-text-list-").FullName;
+try
+{
+    var path=Path.Combine(textListRoot,"aulas.TXT");
+    var text="Introdução | https://example.com/a.m3u8\nConclusão | https://example.com/b.m3u8";
+    File.WriteAllText(path,text,new System.Text.UTF8Encoding(true));
+    var loaded=StudioHelp.ReadTextList(path);
+    Check(loaded==text&&CourseManifest.FromText(loaded,"Curso").Aulas.Count==2,"TXT editor preserves UTF-8 titles and imports valid lessons");
+    try{StudioHelp.ReadTextList(Path.Combine(textListRoot,"aulas.csv"));Check(false,"TXT loader rejects other extensions");}
+    catch(FormatException){Check(true,"TXT loader rejects other extensions");}
+}
+finally{Directory.Delete(textListRoot,true);}
 await UpdateInstallerTests.RunAsync(Check);
 await PortableUpdateTests.RunAsync(Check);
 await QueueTests.RunAsync(Check);
