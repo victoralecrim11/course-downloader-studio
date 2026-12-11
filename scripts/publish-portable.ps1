@@ -11,8 +11,19 @@ if (Test-Path -LiteralPath $out) {
 }
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $project = Join-Path $repo 'src/CourseDownloader.Desktop/CourseDownloader.Desktop.csproj'
-dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -o $out --nologo
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
+$licenseArchive = Join-Path ([IO.Path]::GetTempPath()) ("studio-notices-" + [Guid]::NewGuid().ToString('N') + ".zip")
+try {
+    dotnet restore $project -r win-x64 -p:SelfContained=true -p:Configuration=Release -p:PublishSingleFile=false -p:PublishTrimmed=false --nologo
+    if ($LASTEXITCODE -ne 0) { throw "dotnet restore failed: $LASTEXITCODE" }
+    python (Join-Path $repo 'scripts/collect-license-evidence.py') (Join-Path (Split-Path $project -Parent) 'obj/project.assets.json') $licenseArchive --bundle
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $licenseArchive -PathType Leaf)) { throw 'License archive generation failed.' }
+    dotnet publish $project -c Release -r win-x64 --self-contained true --no-restore -p:PublishSingleFile=false -p:PublishTrimmed=false "-p:CourseStudioLicenseArchive=$licenseArchive" -o $out --nologo
+    if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
+    Copy-Item -LiteralPath $licenseArchive -Destination (Join-Path $out 'THIRD-PARTY-NOTICES.zip')
+}
+finally {
+    Remove-Item -LiteralPath $licenseArchive -Force -ErrorAction SilentlyContinue
+}
 # Self-contained WPF needs native runtime and framework files alongside the app.
 $required = @('CourseDownloaderStudio.exe','CourseDownloaderStudio.dll','coreclr.dll','hostfxr.dll','PresentationFramework.dll')
 foreach ($name in $required) {
