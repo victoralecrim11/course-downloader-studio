@@ -90,3 +90,5 @@ A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opc
 A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). A revisão 1.1.1 prepara a instalação de atualizações e a nova identidade Video Downloader Studio; os nomes técnicos do pacote Arch/DEB e os diretórios existentes continuam iguais.
 
 Registro histórico: a PR #3 foi integrada experimentalmente; os workflows Windows 48610219634 e Linux 48610219590 passaram no commit `146b603d28fca9cd7c062cc83741efe72da16c50`. Isso não constitui release oficial. A revisão posterior mantém a documentação atualizada sem reverter os avanços de 1.1.1.
+
+A publicação local requer Python 3 para gerar THIRD-PARTY-NOTICES.zip com o inventário e os textos de licença da build. O ZIP acompanha o TAR.GZ e os pacotes derivados, ao lado de CourseDownloaderStudio.Avalonia. Em instalações Arch/DEB, consulte /opt/course-downloader-studio/THIRD-PARTY-NOTICES.zip. A inclusão do AppImage em releases oficiais continua opcional, pendente da revisão de seu runtime.
