@@ -75,6 +75,7 @@ public sealed class StudioWindow : Window
     private readonly Button focusLibrary=new(){Content="Expandir tabela",Margin=new Thickness(0,0,8,6)};
     private readonly Button hideLibrary=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,8,6)};
     private ScrollViewer? settingsScroll;
+    private Control? libraryTools,libraryFooter;
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
     private DataGridColumn? urlColumn;
     private readonly CheckBox showUrl=new(){Content="Mostrar URL M3U8",IsChecked=false};
@@ -234,7 +235,7 @@ public sealed class StudioWindow : Window
             Pair(Labeled("Prefixo do módulo",groupPrefix),Labeled("Número inicial",groupStart)),
             Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))
         }},false);
-        settingsScroll=new ScrollViewer{MaxHeight=260,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
+        settingsScroll=new ScrollViewer{MaxHeight=260,VerticalAlignment=VerticalAlignment.Top,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content=new StackPanel{Spacing=5,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
         focusLibrary.Classes.Add("blue");hideLibrary.Classes.Add("purple");pause.Classes.Add("amber");resume.Classes.Add("green");cancel.Classes.Add("red");
         checkUpdate.Classes.Add("blue");downloadUpdate.Classes.Add("blue");installUpdate.Classes.Add("green");cancelUpdate.Classes.Add("red");
@@ -255,13 +256,15 @@ public sealed class StudioWindow : Window
             new WrapPanel { Children = { ActionButton("Baixar / tentar novamente", StartDownloads), ActionButton("Unir vídeos existentes", CompileLocal),pause,resume,cancel } }
         }};
         locked.AddRange([course,module,root,downloader,ffmpeg,direct,paste,editTitle,editModule,authorized,concurrency,compilation,batchTitles,groupPrefix,groupStart,groupSize,renameLocal,selectedOnly]);
-        var library = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto"), Margin = new Thickness(14) };
-        libraryGrid=library;
+        var library = new Grid { RowDefinitions = new RowDefinitions("Auto,Auto,*,Auto,0"), Margin = new Thickness(14) };
+        libraryGrid=library;libraryTools=tools;libraryFooter=bottom;
         library.Children.Add(settingsScroll);Grid.SetRow(tools,1);library.Children.Add(tools);
         var tableArea=new Grid{Margin=new Thickness(0,6,0,6),Children={list,emptyLibrary}};
         libraryTableArea=tableArea;Grid.SetRow(tableArea,2);library.Children.Add(tableArea);
         Grid.SetRow(bottom,3);library.Children.Add(bottom);
-        library.SizeChanged+=(_,e)=>settingsScroll.MaxHeight=libraryTableArea?.IsVisible==false?double.PositiveInfinity:Math.Clamp(e.NewSize.Height*0.34,76,300);
+        library.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        tools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        bottom.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         var tabs = new TabControl { ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
@@ -278,7 +281,7 @@ public sealed class StudioWindow : Window
         theme.Click += (_, _) => { if (Application.Current is { } app) {app.RequestedThemeVariant = app.RequestedThemeVariant == ThemeVariant.Dark ? ThemeVariant.Light : ThemeVariant.Dark; if(!Program.VerifyUi)SaveTheme(app.RequestedThemeVariant);} };
         DockPanel.SetDock(theme,Dock.Right); header.Children.Add(theme);
         updatesHeader.Click+=(_,_)=>tabs.SelectedIndex=3;DockPanel.SetDock(updatesHeader,Dock.Right);header.Children.Add(updatesHeader);
-        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "COURSE DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)+" • Prévia multiplataforma",FontSize=12}}});
+        header.Children.Add(new StackPanel{Spacing=2,Children={new TextBlock { Text = "VIDEO DOWNLOADER STUDIO", FontSize = 19, FontWeight = Avalonia.Media.FontWeight.Bold },new TextBlock{Text="Linux • "+typeof(StudioWindow).Assembly.GetName().Version?.ToString(3)+" • Prévia multiplataforma",FontSize=12}}});
         var layout = new DockPanel(); DockPanel.SetDock(header,Dock.Top); layout.Children.Add(header); layout.Children.Add(tabs);
         Content = layout; Refresh();
         if(!Program.VerifyUi)CheckMotors();
@@ -286,7 +289,7 @@ public sealed class StudioWindow : Window
     }
     private static Expander Section(string title,Control content,bool expanded)=>new()
     {
-        Header=title,Content=content,IsExpanded=expanded,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch
+        Header=title,Content=content,IsExpanded=expanded,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Top,VerticalContentAlignment=VerticalAlignment.Top
     };
     private void SetLibraryView(string mode)
     {
@@ -295,12 +298,33 @@ public sealed class StudioWindow : Window
         libraryTableArea.IsVisible=mode!="hidden";
         if(libraryGrid!=null)
         {
-            libraryGrid.RowDefinitions[0].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            libraryGrid.RowDefinitions[0].Height=GridLength.Auto;
             libraryGrid.RowDefinitions[2].Height=mode=="hidden"?new GridLength(0):new GridLength(1,GridUnitType.Star);
-            settingsScroll.MaxHeight=mode=="hidden"?double.PositiveInfinity:Math.Clamp(libraryGrid.Bounds.Height*0.34,76,300);
+            libraryGrid.RowDefinitions[4].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):new GridLength(0);
+            ResizeLibrarySettings();
         }
         focusLibrary.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
         hideLibrary.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
+    }
+    private void ResizeLibrarySettings()
+    {
+        if(settingsScroll==null||libraryGrid==null||libraryTools==null||libraryFooter==null||libraryTableArea==null)return;
+        var height=libraryGrid.Bounds.Height;
+        if(height<=0)return;
+        var limit=!libraryTableArea.IsVisible?Math.Max(48,height-libraryTools.Bounds.Height-libraryFooter.Bounds.Height):Math.Clamp(height*0.34,76,300);
+        if(Math.Abs(settingsScroll.MaxHeight-limit)>0.5||double.IsPositiveInfinity(settingsScroll.MaxHeight))settingsScroll.MaxHeight=limit;
+    }
+    private void VerifyCompactSettings()
+    {
+        if(courseSettings==null||settingsScroll==null||libraryGrid==null)throw new InvalidOperationException("Missing course settings.");
+        courseSettings.IsExpanded=true;UpdateLayout();
+        var open=courseSettings.Bounds.Height;
+        courseSettings.IsExpanded=false;UpdateLayout();
+        var closed=courseSettings.Bounds.Height;
+        if(closed>90||open-closed<20)throw new InvalidOperationException($"Course settings reserve unused height: {open:0.0} -> {closed:0.0}.");
+        courseSettings.IsExpanded=true;UpdateLayout();
+        if(courseSettings.Bounds.Height<=closed+20)throw new InvalidOperationException("Course settings did not reopen.");
+        Console.WriteLine($"PASS: compact course settings {open:0.0} -> {closed:0.0} DIP");
     }
     private void OpenSection(Expander? section)
     {
@@ -557,10 +581,12 @@ public sealed class StudioWindow : Window
         SetLibraryView("expanded");UpdateLayout();
         if(settingsScroll?.IsVisible!=false||libraryTableArea?.IsVisible!=true)throw new InvalidOperationException("Library expand regression.");
         SetLibraryView("hidden");UpdateLayout();
-        if(libraryTableArea?.IsVisible!=false||libraryGrid?.RowDefinitions[2].Height.Value!=0||libraryGrid?.RowDefinitions[0].Height.IsStar!=true||!double.IsPositiveInfinity(settingsScroll!.MaxHeight)||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
+        if(libraryTableArea?.IsVisible!=false||libraryGrid?.RowDefinitions[2].Height.Value!=0||libraryGrid?.RowDefinitions[0].Height.IsAuto!=true||libraryGrid?.RowDefinitions[4].Height.IsStar!=true||settingsScroll?.IsVisible!=true)throw new InvalidOperationException("Library hide regression.");
+        VerifyCompactSettings();
         SetLibraryView("expanded");UpdateLayout();
-        if(libraryTableArea?.IsVisible!=true||libraryGrid?.RowDefinitions[2].Height.IsStar!=true)throw new InvalidOperationException("Library expand from hidden regression.");
+        if(libraryTableArea?.IsVisible!=true||libraryGrid?.RowDefinitions[2].Height.IsStar!=true||libraryGrid?.RowDefinitions[4].Height.Value!=0)throw new InvalidOperationException("Library expand from hidden regression.");
         SetLibraryView("normal");UpdateLayout();
+        VerifyCompactSettings();
         if(list.SelectedItems.Count!=2||rows.Count!=2)throw new InvalidOperationException("Library view lost selection.");
         rows[0].Update("Concluído",100);Refresh();
         if(totalProgress.Value!=50)throw new InvalidOperationException("Progresso geral incorreto.");
