@@ -177,8 +177,8 @@ try {
         foreach(var job in grouped)
         {
             var info=await Ffmpeg("-hide_banner","-v","info","-i",job.Output,"-map","0:v:0","-map","0:a:0","-f","null","-");
-            var actual=UploadPreflight.ParseDuration(info);
-            Check(actual.HasValue&&Math.Abs(actual.Value.TotalSeconds-job.Inputs.Count)<0.15,"Per-module duration preserved with short, long or absent audio");
+            var moduleDuration=UploadPreflight.ParseDuration(info);
+            Check(moduleDuration.HasValue&&Math.Abs(moduleDuration.Value.TotalSeconds-job.Inputs.Count)<0.15,"Per-module duration preserved with short, long or absent audio");
         }
         Check(!Directory.EnumerateDirectories(Path.GetDirectoryName(all.Output)!, ".work-*").Any(),"Compilation workspaces removed");
         Check(LocalLibrary.Read(compileRoot,true).Count == 3,"Compiled videos excluded from local lesson list");
