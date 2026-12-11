@@ -77,11 +77,12 @@ public partial class MainWindow : Window
         downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
-            availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
-            UpdateStatus.Text=availableUpdate==null?$"Versão {InstalledVersion.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.":$"Nova versão {availableUpdate.Version} disponível ({availableUpdate.Size/1048576d:0.#} MiB).";
+            var result=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
+            availableUpdate=result.Update;
+            UpdateStatus.Text=result.Message(InstalledVersion);
             UpdatesHeader.Content=availableUpdate==null?"Atualizações":"Atualização disponível";
         }
-        catch{availableUpdate=null;UpdateStatus.Text="Não foi possível consultar as versões oficiais. Verifique a rede e tente novamente.";}
+        catch{availableUpdate=null;UpdatesHeader.Content="Atualizações";UpdateStatus.Text="Não foi possível validar a consulta de atualizações. Nenhum pacote será baixado.";}
         finally{updateOperation.Dispose();updateOperation=null;CheckUpdate.IsEnabled=true;DownloadUpdate.IsEnabled=availableUpdate!=null;}
     }
     private async void DownloadUpdateClick(object sender,RoutedEventArgs e)

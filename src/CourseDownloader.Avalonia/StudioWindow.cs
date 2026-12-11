@@ -126,11 +126,12 @@ public sealed class StudioWindow : Window
         downloadedUpdate=null;downloadedUpdatePath=null;
         try
         {
-            availableUpdate=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
-            updateStatus.Text=availableUpdate==null?$"Versão {InstalledVersion.ToString(3)}. Nenhuma versão estável mais recente com pacote compatível.":$"Nova versão {availableUpdate.Version} disponível ({availableUpdate.Size/1048576d:0.#} MiB).";
+            var result=await ReleaseUpdater.CheckAsync(InstalledVersion,asset,updateOperation.Token);
+            availableUpdate=result.Update;
+            updateStatus.Text=result.Message(InstalledVersion);
             updatesHeader.Content=availableUpdate==null?"Atualizações":"Atualização disponível";
         }
-        catch{availableUpdate=null;updateStatus.Text="Não foi possível consultar as versões oficiais. Verifique a rede e tente novamente.";}
+        catch{availableUpdate=null;updatesHeader.Content="Atualizações";updateStatus.Text="Não foi possível validar a consulta de atualizações. Nenhum pacote será baixado.";}
         finally{updateOperation.Dispose();updateOperation=null;checkUpdate.IsEnabled=true;downloadUpdate.IsEnabled=availableUpdate!=null;}
     }
     private async Task DownloadUpdateAsync()
