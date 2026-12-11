@@ -45,7 +45,7 @@ jobs:
         run: sudo apt-get -o Acquire::Retries=3 update && sudo apt-get -o Acquire::Retries=3 install -y ffmpeg xvfb xauth libx11-6 libxext6 libxrandr2 libxi6 libxcursor1 libice6 libsm6 libfontconfig1 libgl1 libsecret-tools gnome-keyring dbus-daemon jq
       - name: Verify synchronized release version
         run: |
-          python3 tests/release/test_ci_release_version.py
+          python3 -m unittest discover -s tests/release -p 'test_*.py'
           bash scripts/release-version.sh
           bash tests/release/package-version-test.sh
       - name: Build Avalonia
