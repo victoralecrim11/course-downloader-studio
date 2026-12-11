@@ -14,6 +14,7 @@ package=CourseDownloaderStudio-linux-x64-preview
 version="$(bash scripts/release-version.sh)"
 commit="$(git rev-parse HEAD)"
 dotnet publish src/CourseDownloader.Avalonia/CourseDownloader.Avalonia.csproj -c Release -r linux-x64 --self-contained true -p:PublishTrimmed=false -o "$stage/$package"
+python3 scripts/collect-license-evidence.py src/CourseDownloader.Avalonia/obj/project.assets.json "$stage/$package/THIRD-PARTY-NOTICES.zip" --bundle
 install -m 644 LICENSE "$stage/$package/LICENSE"
 install -m 644 docs/LINUX.md "$stage/$package/LINUX.md"
 install -m 755 scripts/register-native-host-linux.sh "$stage/$package/register-native-host-linux.sh"
