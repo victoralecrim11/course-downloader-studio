@@ -9,7 +9,7 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 POLICY = (
-    "LICENSE", "docs/THIRD-PARTY.md", "docs/licenses",
+    "LICENSE", "Directory.Build.props", "docs/THIRD-PARTY.md", "docs/licenses",
     "scripts/release-license-fingerprint.py", ".github/workflows/prepare-release.yml",
     "scripts/collect-license-evidence.py", "scripts/publish-linux.sh",
     "scripts/publish-single-file.ps1", "scripts/publish-portable.ps1",
@@ -40,8 +40,8 @@ def fingerprint(windows, linux):
             if not file.is_file():
                 continue
             content = file.read_bytes()
-            if file.suffix == ".csproj":
-                content = re.sub(rb"<Version>[0-9]+\.[0-9]+\.[0-9]+</Version>", b"<Version>CI</Version>", content)
+            if file.suffix in (".csproj", ".props"):
+                content = re.sub(rb"<(Version|AppVersion)>[0-9]+\.[0-9]+\.[0-9]+</\1>", lambda m: b"<"+m[1]+b">CI</"+m[1]+b">", content)
             add("policy/" + file.relative_to(ROOT).as_posix(), content)
     return digest.hexdigest()
 
