@@ -20,6 +20,16 @@ internal static class Program
         {
             NativeInbox.Run(Console.OpenStandardInput(),Console.OpenStandardOutput());return 0;
         }
+        if(args.Contains("--verify-package",StringComparer.Ordinal))
+        {
+            try
+            {
+                if(!string.IsNullOrEmpty(typeof(Program).Assembly.Location))throw new InvalidDataException("Esperado executável single-file.");
+                CourseDownloader.Desktop.LicenseNotices.Verify();
+                Console.WriteLine("PASS: single-file Linux and embedded license notices");return 0;
+            }
+            catch(Exception ex){Console.Error.WriteLine(ex.Message);return 1;}
+        }
         VerifyUi = args.Contains("--verify-ui");
         using var single=new Mutex(true,"CourseDownloaderStudio.Avalonia.UI",out var first);
         if(!first&&!VerifyUi){Console.Error.WriteLine("Studio já está aberto.");return 1;}
