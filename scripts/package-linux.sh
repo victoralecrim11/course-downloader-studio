@@ -14,6 +14,9 @@ commit="$(git -c safe.directory="$repo" -C "$repo" rev-parse HEAD)"
 grep -Fxq "Version: $version" "$src/BUILD-INFO.txt" || { echo "Package version does not match checkout" >&2; exit 1; }
 grep -Fxq "Commit: $commit" "$src/BUILD-INFO.txt" || { echo "Package commit does not match checkout" >&2; exit 1; }
 test -s "$src/THIRD-PARTY-NOTICES.zip" || { echo "Missing third-party notices archive" >&2; exit 1; }
+if find "$src" -type f \( -iname "*.dll" -o -iname "*.so" -o -iname "*.so.*" -o -iname "*.pdb" \) -print -quit | grep -q .; then
+    echo "Unexpected sidecar library in single-file package" >&2; exit 1
+fi
 stage="$work/stage"
 install -d "$stage/opt/course-downloader-studio" "$stage/usr/bin" "$stage/usr/share/applications" "$stage/usr/share/icons/hicolor/scalable/apps"
 cp -a "$src/." "$stage/opt/course-downloader-studio/"
