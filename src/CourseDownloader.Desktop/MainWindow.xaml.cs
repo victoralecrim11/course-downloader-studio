@@ -958,7 +958,9 @@ public partial class MainWindow : Window
         var eta = active.Length > 0 && active.All(r => r.Eta.HasValue) ? active.Max(r => r.Eta) : null;
         Progress.Value = done + skipped + failed + canceled;
         Metrics.Text = $"Ativos: {active.Length} | Velocidade medida: {LessonRow.FormatSpeed(speed)} | Restante dos ativos: {(eta.HasValue ? eta.Value.ToString(@"hh\:mm\:ss") : "—")}";
+        StudioCounters.RenderText(Metrics,Metrics.Text);
         Summary.Text = $"Concluídas: {done} | Existentes: {skipped} | Falhas: {failed} | Pausadas: {paused} | Canceladas: {canceled}";
+        StudioCounters.RenderText(Summary,Summary.Text);
     }
     private void PauseClick(object sender, RoutedEventArgs e)
     {
