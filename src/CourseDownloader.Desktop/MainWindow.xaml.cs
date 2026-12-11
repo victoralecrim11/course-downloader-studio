@@ -556,6 +556,11 @@ public partial class MainWindow : Window
                 throw new InvalidOperationException("Detailed columns not visible.");
             ShowDetails.IsChecked = false;
             FocusTable.IsChecked = false;
+            HideTableClick(HideTable,new RoutedEventArgs());
+            if(LessonGrid.Visibility!=Visibility.Collapsed||TableHiddenNotice.Visibility!=Visibility.Visible||rows.Count!=2)throw new InvalidOperationException("Library hide regression.");
+            FocusTable.IsChecked=true;
+            if(LessonGrid.Visibility!=Visibility.Visible||TableHiddenNotice.Visibility!=Visibility.Collapsed)throw new InvalidOperationException("Library expand from hidden regression.");
+            FocusTable.IsChecked=false;
             UpdateLayout();
             if (!SettingsExpander.IsExpanded || UrlColumn.Visibility != Visibility.Collapsed)
                 throw new InvalidOperationException("Compact view not restored.");
@@ -652,9 +657,27 @@ public partial class MainWindow : Window
     {
         if (SettingsExpander == null || FocusTable == null) return;
         var expanded = FocusTable.IsChecked == true;
+        if(expanded)SetTableHidden(false);
         SettingsExpander.IsExpanded = !expanded;
         SettingsPanel.Visibility = expanded ? Visibility.Collapsed : Visibility.Visible;
         FocusTable.Content = expanded ? "Restaurar configurações" : "Expandir tabela";
+    }
+    private void SetTableHidden(bool hidden)
+    {
+        if(LessonGrid==null||HideTable==null||TableHiddenNotice==null)return;
+        LessonGrid.Visibility=hidden?Visibility.Collapsed:Visibility.Visible;
+        TableHiddenNotice.Visibility=hidden?Visibility.Visible:Visibility.Collapsed;
+        HideTable.Content=hidden?"Mostrar tabela":"Ocultar tabela";
+    }
+    private void HideTableClick(object sender,RoutedEventArgs e)
+    {
+        var hidden=LessonGrid.Visibility!=Visibility.Collapsed;
+        if(hidden)
+        {
+            if(!LessonGrid.CommitEdit(DataGridEditingUnit.Cell,true)||!LessonGrid.CommitEdit(DataGridEditingUnit.Row,true))return;
+            FocusTable.IsChecked=false;
+        }
+        SetTableHidden(hidden);
     }
     private void PasteClick(object sender, RoutedEventArgs e)
     {
