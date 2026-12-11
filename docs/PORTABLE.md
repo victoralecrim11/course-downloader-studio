@@ -4,21 +4,28 @@
 1. Abra https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-ci.yml
 2. Selecione uma execução bem-sucedida da branch main.
 3. Em Artifacts, baixe CourseDownloaderStudio-single-file-win-x64. O GitHub Actions entrega um ZIP contendo apenas CourseDownloaderStudio.exe (login pode ser necessário).
-4. Extraia o EXE e execute. Não há DLLs ou motores separados para copiar.
+4. Extraia o EXE e execute. Não há DLLs separadas do Studio para copiar. Os motores devem ser instalados separadamente.
 5. Use apenas em dispositivos autorizados e para conteúdos cujo download seja permitido.
 
-A publicação self-contained e single-file inclui o runtime .NET 10 para Windows x64, o N_m3u8DL-RE e o FFmpeg. O .NET extrai bibliotecas nativas durante a execução. Ao iniciar um download, o aplicativo extrai e verifica os motores em %LOCALAPPDATA%/CourseDownloaderStudio/tools/<hash>/, reutilizando arquivos íntegros. A preferência de tema permanece em %LOCALAPPDATA%/CourseDownloaderStudio/theme.txt. Não exige SDK, Python ou instalação separada do runtime. O arquivo não altera permissões do Windows; a extração e a execução dos motores dependem das políticas do dispositivo. O espaço em disco usado após executar será maior que o tamanho do EXE.
+A publicação self-contained inclui o runtime .NET 10 para Windows x64, mas não incorpora FFmpeg ou N_m3u8DL-RE. Instale os dois motores pelas fontes oficiais:
+
+- [FFmpeg](https://ffmpeg.org/download.html) — obtenha o executável Windows pela página indicada pelo projeto.
+- [N_m3u8DL-RE](https://github.com/nilaoda/N_m3u8DL-RE/releases) — escolha a distribuição Windows x64.
+
+Extraia os executáveis em uma pasta de ferramentas de sua confiança. Adicione essa pasta ao PATH, coloque os executáveis ao lado do Studio, ou defina `COURSE_STUDIO_FFMPEG` e `COURSE_STUDIO_DOWNLOADER` com os caminhos absolutos de `ffmpeg.exe` e `N_m3u8DL-RE.exe`. Reinicie o Studio após alterar variáveis de ambiente. Os caminhos explícitos têm prioridade, seguidos da pasta do aplicativo e do PATH. O Studio não procura executáveis no diretório de trabalho nem baixa motores automaticamente.
+
+Para uma instalação existente que usava motores embutidos, configure as ferramentas externas antes de trocar de versão. Os dados, credenciais e histórico continuam no diretório local existente. O runtime .NET continua incluído; não é preciso instalar SDK ou Python.
 
 ## Atualizações e validação
-Cada push na main gera um novo artefato depois dos testes. A pipeline exige exatamente um arquivo de saída e executa o bundle em modo --verify-package, verificando os hashes dos motores incorporados e executando apenas seus comandos de versão, sem baixar vídeos. O SHA-256 do EXE fica no log da publicação. Os artefatos têm retenção de 30 dias.
-O atualizador interno consulta somente releases oficiais publicadas; veja [UPDATES.md](UPDATES.md). Não há publicação automática em Releases enquanto a conformidade de redistribuição dos motores herdados não estiver integralmente auditada. Consulte THIRD-PARTY.md.
+Cada push na main gera um novo artefato depois dos testes. A pipeline exige exatamente um arquivo de saída e executa o bundle em modo --verify-package, confirmando a ausência de motores incorporados e testando a resolução de caminhos externos com arquivos sintéticos, sem baixar vídeos. O SHA-256 do EXE fica no log da publicação. Os artefatos têm retenção de 30 dias.
+O atualizador interno consulta somente releases oficiais publicadas; veja [UPDATES.md](UPDATES.md). A publicação oficial continua condicionada à revisão das licenças e avisos dos componentes efetivamente distribuídos. Consulte THIRD-PARTY.md.
 
 ## Compilar localmente (somente se autorizado e com SDK disponível)
 Na raiz:
 ```powershell
 ./scripts/publish-single-file.ps1
 ```
-A saída padrão é artifacts/CourseDownloaderStudio-single-file. Use um diretório vazio ou informe -OutputDirectory. O comando --verify-package é destinado à validação do pacote.
+A saída padrão é artifacts/CourseDownloaderStudio-single-file. Use um diretório vazio ou informe -OutputDirectory. O comando --verify-package é destinado à validação do pacote limpo, antes de instalar ferramentas externas ao lado do EXE. Use --verify-engines para verificar os comandos de versão dos motores já instalados.
 A versão anterior em pasta continua disponível pelo script ./scripts/publish-portable.ps1. Mantenha seus arquivos auxiliares juntos. Não altere restrições de segurança do dispositivo para executar a aplicação.
 
 ## Formatos alternativos

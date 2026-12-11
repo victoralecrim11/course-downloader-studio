@@ -48,7 +48,16 @@ jobs:
       - name: Smoke tests and synthetic FFmpeg compilation
         shell: pwsh
         run: |
-          $env:COURSE_STUDIO_TEST_FFMPEG = (Resolve-Path ffmpeg.exe).Path
+          $ffmpeg = Get-Command ffmpeg.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (!$ffmpeg) {
+            choco install ffmpeg -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'FFmpeg test dependency installation failed.' }
+            $env:Path = [Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [Environment]::GetEnvironmentVariable('Path','User') + ';' + $env:Path
+            $ffmpeg = Get-Command ffmpeg.exe -CommandType Application -ErrorAction Stop | Select-Object -First 1
+          }
+          $env:COURSE_STUDIO_TEST_FFMPEG = $ffmpeg.Source
+          & $ffmpeg.Source -version
+          if ($LASTEXITCODE -ne 0) { throw "FFmpeg unavailable" }
           dotnet run --project tests/CourseDownloader.SmokeTests -c Release --no-build
       - name: WPF interface regression on every branch
         shell: pwsh
@@ -63,10 +72,9 @@ jobs:
           }
           Write-Host 'PASS: WPF UI and protected OAuth configuration'
       - name: Publish and verify single executable
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
-          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON }}
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON || '' }}
         run: |
           $config = Join-Path $env:RUNNER_TEMP ("studio-oauth-" + [guid]::NewGuid() + ".json")
           try {
@@ -91,10 +99,9 @@ jobs:
           compression-level: 0
 
       - name: Publish and verify multi-file fallback
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         shell: pwsh
         env:
-          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON }}
+          COURSE_STUDIO_OAUTH_DESKTOP_JSON: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && secrets.COURSE_STUDIO_OAUTH_DESKTOP_JSON || '' }}
         run: |
           $config = Join-Path $env:RUNNER_TEMP ("studio-oauth-" + [guid]::NewGuid() + ".json")
           try {
@@ -108,6 +115,15 @@ jobs:
             Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
             Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
           }
+      - name: Collect Windows dependency license evidence
+        shell: pwsh
+        run: python scripts/collect-license-evidence.py src/CourseDownloader.Desktop/obj/project.assets.json "${{ runner.temp }}/studio-license-windows"
+      - name: Upload Windows license evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: Studio-license-evidence-windows
+          path: ${{ runner.temp }}/studio-license-windows/
+          if-no-files-found: error
       - name: Upload multi-file fallback
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4

@@ -22,14 +22,6 @@
     <EmbeddedResource Include="..\..\LICENSE" LogicalName="CourseStudio.Notices.LICENSE.txt"/>
     <EmbeddedResource Include="..\..\docs\THIRD-PARTY.md" LogicalName="CourseStudio.Notices.THIRD-PARTY.md"/>
   </ItemGroup>
-  <ItemGroup Condition="'$(PublishSingleFile)' != 'true'">
-    <None Include="..\..\N_m3u8DL-RE.exe" Link="N_m3u8DL-RE.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
-    <None Include="..\..\ffmpeg.exe" Link="ffmpeg.exe" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
-  </ItemGroup>
-  <ItemGroup Condition="'$(PublishSingleFile)' == 'true'">
-    <EmbeddedResource Include="..\..\N_m3u8DL-RE.exe" LogicalName="CourseStudio.Tools.N_m3u8DL-RE.exe"/>
-    <EmbeddedResource Include="..\..\ffmpeg.exe" LogicalName="CourseStudio.Tools.ffmpeg.exe"/>
-  </ItemGroup>
   <ItemGroup Condition="'$(CourseStudioOAuthConfig)' != ''">
     <EmbeddedResource Include="$(CourseStudioOAuthConfig)" LogicalName="CourseStudio.OAuth.Desktop.json"/>
   </ItemGroup>

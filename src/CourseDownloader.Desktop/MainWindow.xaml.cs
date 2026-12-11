@@ -800,7 +800,7 @@ public partial class MainWindow : Window
         var jobs = VideoCompiler.Plan(manifest,root,direct,mode,inputs);
         if (jobs.Any(job => File.Exists(job.Output) || Directory.Exists(job.Output)))
             throw new IOException("Já existe um compilado com o nome previsto. Renomeie ou mova o arquivo existente antes de gerar outro.");
-        var ffmpeg = EnginePaths.Resolve().FFmpeg;
+        var ffmpeg = EnginePaths.ResolveFFmpeg();
         PauseButton.IsEnabled = ResumeButton.IsEnabled = false;
         Progress.IsIndeterminate = true;
         try

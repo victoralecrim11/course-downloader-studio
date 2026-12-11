@@ -1,54 +1,68 @@
 using System.Diagnostics;
 using System.IO;
-using System.Reflection;
-using System.Security.Cryptography;
 
 namespace CourseDownloader.Desktop;
 
 internal sealed record EnginePaths(string Downloader, string FFmpeg)
 {
-    public static EnginePaths Resolve(bool requireEmbedded = false) =>
-        new(ResolveTool("N_m3u8DL-RE.exe", requireEmbedded), ResolveTool("ffmpeg.exe", requireEmbedded));
+    public static EnginePaths Resolve()=>new(ResolveDownloader(),ResolveFFmpeg());
+    public static string ResolveDownloader()=>ResolveTool("N_m3u8DL-RE.exe","COURSE_STUDIO_DOWNLOADER");
+    public static string ResolveFFmpeg()=>ResolveTool("ffmpeg.exe","COURSE_STUDIO_FFMPEG");
 
-    private static string ResolveTool(string name, bool requireEmbedded)
+    // No bundled motor or automatic download. Explicit local paths take priority.
+    internal static string ResolveTool(string name,string variable,string? configured=null,string? searchPath=null,string? appDirectory=null,bool useEnvironment=true)
     {
-        var assembly = typeof(EnginePaths).Assembly;
-        using var resource = assembly.GetManifestResourceStream("CourseStudio.Tools." + name);
-        if (resource is null)
+        if(useEnvironment)
         {
-            if (requireEmbedded) throw new InvalidDataException("Motor não incorporado: " + name);
-            var sibling = Path.Combine(AppContext.BaseDirectory, name);
-            return File.Exists(sibling) ? sibling : throw new FileNotFoundException("Motor não encontrado: " + name, sibling);
+            configured=Environment.GetEnvironmentVariable(variable);
+            searchPath=Environment.GetEnvironmentVariable("PATH");
+            appDirectory=AppContext.BaseDirectory;
         }
-
-        // Single-file publication does not change OS execution permissions.
-        // Use a versioned, per-user cache; do not override security or runtime settings.
-        string hash = Convert.ToHexString(SHA256.HashData(resource)).ToLowerInvariant();
-        var directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "CourseDownloaderStudio", "tools", hash);
-        Directory.CreateDirectory(directory);
-        var target = Path.Combine(directory, name);
-        if (Matches(target, hash)) return target;
-        var temporary = Path.Combine(directory, Guid.NewGuid().ToString("N") + ".tmp");
-        try
+        if(!string.IsNullOrWhiteSpace(configured))
         {
-            using (var input = assembly.GetManifestResourceStream("CourseStudio.Tools." + name)!)
-            using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                input.CopyTo(output);
-            if (!Matches(temporary, hash)) throw new InvalidDataException("Falha de integridade: " + name);
-            try { File.Move(temporary, target, overwrite: true); }
-            catch (IOException) when (Matches(target, hash)) { /* Another instance completed extraction. */ }
-            if (!Matches(target, hash)) throw new InvalidDataException("Motor extraído inválido: " + name);
-            return target;
+            if(Path.IsPathFullyQualified(configured)&&File.Exists(configured)&&
+                string.Equals(Path.GetFileName(configured),name,StringComparison.OrdinalIgnoreCase))
+                return Path.GetFullPath(configured);
+            throw new FileNotFoundException($"Caminho inválido em {variable}. Informe o caminho absoluto para {name}.");
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        if(!string.IsNullOrWhiteSpace(appDirectory)&&Path.IsPathFullyQualified(appDirectory))
+        {
+            var sibling=Path.Combine(appDirectory,name);
+            if(File.Exists(sibling))return sibling;
+        }
+        foreach(var directory in (searchPath??"").Split(Path.PathSeparator,StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+        {
+            var candidateDirectory=directory.Trim('"');
+            if(!Path.IsPathFullyQualified(candidateDirectory))continue;
+            var candidate=Path.Combine(candidateDirectory,name);
+            if(File.Exists(candidate))return candidate;
+        }
+        throw new FileNotFoundException($"Motor externo não encontrado: {name}. Instale pela fonte oficial, coloque na pasta do Studio ou no PATH, ou configure {variable} com o caminho completo. Consulte Configurações.");
     }
 
-    private static bool Matches(string path, string hash)
+    // Packaging test deliberately does not depend on user-installed executables.
+    public static void VerifyExternalPackage()
     {
-        if (!File.Exists(path)) return false;
-        using var stream = File.OpenRead(path);
-        return Convert.ToHexString(SHA256.HashData(stream)).Equals(hash, StringComparison.OrdinalIgnoreCase);
+        if(typeof(EnginePaths).Assembly.GetManifestResourceNames().Any(x=>x.StartsWith("CourseStudio.Tools.",StringComparison.Ordinal)))
+            throw new InvalidDataException("O pacote contém motores incorporados.");
+        foreach(var name in new[]{"ffmpeg.exe","N_m3u8DL-RE.exe","ffprobe.exe"})
+            if(File.Exists(Path.Combine(AppContext.BaseDirectory,name)))throw new InvalidDataException("Motor distribuído junto ao Studio: "+name);
+        var dir=Directory.CreateTempSubdirectory("studio-external-tools-").FullName;
+        try
+        {
+            var bin=Directory.CreateDirectory(Path.Combine(dir,"bin")).FullName;
+            var file=Path.Combine(bin,"ffmpeg.exe");File.WriteAllText(file,"fixture; never executed");
+            var sibling=Path.Combine(dir,"ffmpeg.exe");File.WriteAllText(sibling,"fixture; never executed");
+            if(ResolveTool("ffmpeg.exe","FIXTURE",file,dir,dir,false)!=file||
+               ResolveTool("ffmpeg.exe","FIXTURE",null,bin,dir,false)!=sibling||
+               ResolveTool("ffmpeg.exe","FIXTURE",null,bin,null,false)!=file)
+                throw new InvalidOperationException("External engine discovery regression.");
+            try{ResolveTool("ffmpeg.exe","FIXTURE","ffmpeg.exe",bin,dir,false);throw new InvalidOperationException("Relative override accepted.");}
+            catch(FileNotFoundException){}
+            try{ResolveTool("N_m3u8DL-RE.exe","FIXTURE",null,".",null,false);throw new InvalidOperationException("Missing motor accepted.");}
+            catch(FileNotFoundException){}
+        }
+        finally{Directory.Delete(dir,true);}
     }
 
     public static void VerifyExecutable(string path, string argument)

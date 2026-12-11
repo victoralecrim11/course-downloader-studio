@@ -14,13 +14,16 @@ $project = Join-Path $repo 'src/CourseDownloader.Desktop/CourseDownloader.Deskto
 dotnet publish $project -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:PublishTrimmed=false -o $out --nologo
 if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed: $LASTEXITCODE" }
 # Self-contained WPF needs native runtime and framework files alongside the app.
-$required = @('CourseDownloaderStudio.exe','CourseDownloaderStudio.dll','coreclr.dll','hostfxr.dll','PresentationFramework.dll','N_m3u8DL-RE.exe','ffmpeg.exe')
+$required = @('CourseDownloaderStudio.exe','CourseDownloaderStudio.dll','coreclr.dll','hostfxr.dll','PresentationFramework.dll')
 foreach ($name in $required) {
     $path = Join-Path $out $name
     if (!(Test-Path -LiteralPath $path -PathType Leaf) -or (Get-Item -LiteralPath $path).Length -eq 0) {
         throw "Missing package component: $name"
     }
 }
+$packageCheck = Start-Process -FilePath (Join-Path $out 'CourseDownloaderStudio.exe') -ArgumentList '--verify-package' -PassThru
+if (!$packageCheck.WaitForExit(60000)) { $packageCheck.Kill($true); throw 'Package verification timed out.' }
+if ($packageCheck.ExitCode -ne 0) { throw "Package verification failed: $($packageCheck.ExitCode)" }
 # Exercise the WPF grid with a synthetic TXT before distributing the executable.
 $importExe = Join-Path $out 'CourseDownloaderStudio.exe'
 $importCheck = Start-Process -FilePath $importExe -ArgumentList '--verify-import' -PassThru

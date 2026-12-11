@@ -156,16 +156,20 @@ try {
             var stdout=proc.StandardOutput.ReadToEndAsync(); var stderr=proc.StandardError.ReadToEndAsync();
             await proc.WaitForExitAsync(); var result=await stdout; var error=await stderr;
             if(proc.ExitCode!=0) throw new IOException(error);
-            return result;
+            return result+"\n"+error;
         }
         await Ffmpeg("-v","error","-f","lavfi","-i","color=c=red:s=160x120:r=24:d=1","-f","lavfi","-i","sine=frequency=440:sample_rate=44100:duration=1","-c:v","libx264","-c:a","aac","-shortest",input[2].Path);
         await Ffmpeg("-v","error","-f","lavfi","-i","color=c=blue:s=320x180:r=25:d=1","-c:v","libx264",input[1].Path);
         await Ffmpeg("-v","error","-f","lavfi","-i","color=c=green:s=240x160:r=30:d=1","-f","lavfi","-i","sine=frequency=660:sample_rate=48000:duration=1","-c:v","libx264","-c:a","aac","-shortest",input[0].Path);
         var hashes = input.Select(i=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(i.Path)))).ToArray();
         await VideoCompiler.CompileAsync(ffmpeg,all,720,CancellationToken.None);
-        var progress = await Ffmpeg("-v","error","-i",all.Output,"-map","0:v:0","-map","0:a:0","-progress","pipe:1","-f","null","-");
-        var duration = progress.Split('\n').Where(l=>l.StartsWith("out_time_us=")).Select(l=>long.TryParse(l[12..].Trim(),out var n)?n:0).Max();
-        Check(duration >= 2800000 && duration <= 3300000,"Real merged MP4 decodes with expected duration and audio");
+        // Decode both streams completely; read the container duration from FFmpeg's
+        // input metadata rather than interpreting version-dependent progress timestamps.
+        var diagnostic = await Ffmpeg("-hide_banner","-v","info","-i",all.Output,"-map","0:v:0","-map","0:a:0","-progress","pipe:1","-f","null","-");
+        var durationLine=diagnostic.Split('\n').FirstOrDefault(l=>l.TrimStart().StartsWith("Duration:",StringComparison.Ordinal))??"";
+        var duration=UploadPreflight.ParseDuration(durationLine);
+        Console.WriteLine("Compiled fixture: "+durationLine.Trim());
+        Check(duration.HasValue&&duration.Value.TotalSeconds>=2.8&&duration.Value.TotalSeconds<=3.3,"Real merged MP4 decodes with expected duration and audio");
         Check(input.Select(i=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(i.Path)))).SequenceEqual(hashes),"Original MP4 hashes unchanged");
         try { await VideoCompiler.CompileAsync(ffmpeg,all,720,CancellationToken.None); Check(false,"No overwrite"); } catch(IOException) { Check(true,"No overwrite"); }
         foreach(var job in grouped) await VideoCompiler.CompileAsync(ffmpeg,job,720,CancellationToken.None);

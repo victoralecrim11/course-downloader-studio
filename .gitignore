@@ -308,3 +308,8 @@ nilaoda_N_m3u8DL-RE.md
 
 # Portable publish output
 /artifacts/
+
+# External engines are installed locally, never committed or bundled.
+/ffmpeg.exe
+/ffprobe.exe
+/N_m3u8DL-RE.exe

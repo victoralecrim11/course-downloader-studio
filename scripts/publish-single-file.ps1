@@ -17,7 +17,7 @@ if ($items.Count -ne 1 -or !(Test-Path -LiteralPath $exe -PathType Leaf) -or (Ge
     $items | Select-Object Name, Length | Format-Table
     throw 'Expected exactly one executable, with no sidecar files.'
 }
-# Check the actual bundle and both embedded engines, without accessing any video.
+# Verify the bundle contains no legacy engines, and test external discovery.
 $process = Start-Process -FilePath $exe -ArgumentList '--verify-package' -PassThru
 if (!$process.WaitForExit(120000)) {
     $process.Kill($true)
