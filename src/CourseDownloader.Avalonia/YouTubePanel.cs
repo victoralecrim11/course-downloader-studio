@@ -123,9 +123,9 @@ public partial class YouTubePanel : UserControl
     private StackPanel? ToolbarHost;
     private ScrollViewer? queueSettings;
     private Grid? queueTableArea;
+    private Grid? queueLayout;
     private readonly Button focusQueue=new(){Content="Expandir tabela",Margin=new Thickness(0,0,6,4)};
     private readonly Button hideQueue=new(){Content="Ocultar tabela",Margin=new Thickness(0,0,6,4)};
-    private readonly TextBlock hiddenQueue=new(){Text="Tabela oculta. Clique em Mostrar tabela para visualizar os vídeos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12),IsVisible=false};
     private readonly TextBlock EmptyQueue=new(){Text="Nenhum vídeo na fila. Conecte sua conta e carregue a biblioteca ou adicione MP4.",TextWrapping=Avalonia.Media.TextWrapping.Wrap,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(18),IsHitTestVisible=false};
     private readonly ComboBox LoginBrowser=new(){ItemsSource=GoogleLogin.Browsers,SelectedIndex=0,MinWidth=200};
     private readonly ComboBox SavedAccounts=new(){MinWidth=270,SelectedValueBinding=new Binding(nameof(AccountChoice.Id))};
@@ -208,7 +208,8 @@ public partial class YouTubePanel : UserControl
         var grid=new Grid{Margin=new Thickness(14),RowDefinitions=new RowDefinitions("Auto,Auto,Auto,*,Auto")};
         SettingsExpander=new Expander{Header="Conta e configurações de publicação",IsExpanded=true,Content=Options,HorizontalAlignment=HorizontalAlignment.Stretch,HorizontalContentAlignment=HorizontalAlignment.Stretch};
         var scroll=new ScrollViewer{Content=SettingsExpander,MaxHeight=300,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
-        grid.SizeChanged+=(_,e)=>scroll.MaxHeight=Math.Clamp(e.NewSize.Height*0.37,90,330);
+        queueLayout=grid;
+        grid.SizeChanged+=(_,e)=>scroll.MaxHeight=queueTableArea?.IsVisible==false?double.PositiveInfinity:Math.Clamp(e.NewSize.Height*0.37,90,330);
         queueSettings=scroll;
         focusQueue.Click+=(_,_)=>SetQueueView(scroll.IsVisible?"expanded":"normal");
         hideQueue.Click+=(_,_)=>SetQueueView(queueTableArea?.IsVisible==false?"normal":"hidden");
@@ -216,7 +217,6 @@ public partial class YouTubePanel : UserControl
         Grid.SetRow(scroll,1);grid.Children.Add(scroll);Grid.SetRow(toolbarHost,2);grid.Children.Add(toolbarHost);
         var queueArea=new Grid{Children={Queue,EmptyQueue},Margin=new Thickness(0,6,0,6)};
         queueTableArea=queueArea;Grid.SetRow(queueArea,3);grid.Children.Add(queueArea);
-        Grid.SetRow(hiddenQueue,3);grid.Children.Add(hiddenQueue);
         Grid.SetRow(bottom,4);grid.Children.Add(bottom);Content=grid;
         rows.CollectionChanged+=(_,_)=>EmptyQueue.IsVisible=rows.Count==0;
     }
@@ -225,7 +225,12 @@ public partial class YouTubePanel : UserControl
         if(queueSettings==null||queueTableArea==null)return;
         queueSettings.IsVisible=mode!="expanded";
         queueTableArea.IsVisible=mode!="hidden";
-        hiddenQueue.IsVisible=mode=="hidden";
+        if(queueLayout!=null)
+        {
+            queueLayout.RowDefinitions[1].Height=mode=="hidden"?new GridLength(1,GridUnitType.Star):GridLength.Auto;
+            queueLayout.RowDefinitions[3].Height=mode=="hidden"?new GridLength(0):new GridLength(1,GridUnitType.Star);
+            queueSettings.MaxHeight=mode=="hidden"?double.PositiveInfinity:Math.Clamp(queueLayout.Bounds.Height*0.37,90,330);
+        }
         focusQueue.Content=mode=="expanded"?"Restaurar configurações":"Expandir tabela";
         hideQueue.Content=mode=="hidden"?"Mostrar tabela":"Ocultar tabela";
     }
@@ -1027,9 +1032,9 @@ public partial class YouTubePanel : UserControl
             SetQueueView("expanded");UpdateLayout();
             if(queueSettings?.IsVisible!=false||queueTableArea?.IsVisible!=true||!focusQueue.IsEnabled)throw new InvalidOperationException("Upload expand regression.");
             SetQueueView("hidden");UpdateLayout();
-            if(queueTableArea?.IsVisible!=false||!hiddenQueue.IsVisible||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
+            if(queueTableArea?.IsVisible!=false||queueLayout?.RowDefinitions[3].Height.Value!=0||queueLayout?.RowDefinitions[1].Height.IsStar!=true||!double.IsPositiveInfinity(queueSettings!.MaxHeight)||!hideQueue.IsEnabled||!Cancel.IsVisible)throw new InvalidOperationException("Upload hide regression.");
             SetQueueView("expanded");UpdateLayout();
-            if(queueTableArea?.IsVisible!=true||hiddenQueue.IsVisible)throw new InvalidOperationException("Upload expand from hidden regression.");
+            if(queueTableArea?.IsVisible!=true||queueLayout?.RowDefinitions[3].Height.IsStar!=true)throw new InvalidOperationException("Upload expand from hidden regression.");
             SetQueueView("normal");UpdateLayout();
             if(!rows.Contains(sample)||queueSettings?.IsVisible!=true)throw new InvalidOperationException("Upload view lost queue.");
             sample.SetState(UploadState.Sending);
