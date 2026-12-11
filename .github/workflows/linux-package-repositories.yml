@@ -53,8 +53,14 @@ jobs:
           fi
       - name: Install repository tooling
         run: |
-          sudo apt-get -o Acquire::Retries=3 update
-          sudo apt-get -o Acquire::Retries=3 install -y apt-utils rpm createrepo-c gnupg zstd jq
+          set -euo pipefail
+          # This job only needs Ubuntu packages. Ignore unrelated runner-provided
+          # sources (e.g. Microsoft) that can fail independently with HTTP 403.
+          source=/etc/apt/sources.list.d/ubuntu.sources
+          test -s "$source"
+          apt_options=(-o "Dir::Etc::sourcelist=$source" -o Dir::Etc::sourceparts=- -o Acquire::Retries=3)
+          sudo apt-get "${apt_options[@]}" update
+          sudo apt-get "${apt_options[@]}" install -y apt-utils rpm createrepo-c gnupg zstd jq
       - name: Pull official distribution images with bounded retries
         run: bash scripts/pull-linux-repository-images.sh
       - name: Fetch approved release
