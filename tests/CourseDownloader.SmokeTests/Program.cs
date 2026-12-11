@@ -260,7 +260,8 @@ try
     Check(UpdateInstaller.Supported("CourseDownloaderStudio-win-x64-single.exe")==OperatingSystem.IsWindows()&&
         UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.pkg.tar.zst")==OperatingSystem.IsLinux()&&
         UpdateInstaller.Supported("CourseDownloaderStudio-linux-amd64.deb")==OperatingSystem.IsLinux()&&
-        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.AppImage")==OperatingSystem.IsLinux(),"Only supported platform packages can be installed");
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64.AppImage")==OperatingSystem.IsLinux()&&
+        UpdateInstaller.Supported("CourseDownloaderStudio-linux-x64-single")==OperatingSystem.IsLinux(),"Only supported platform packages can be installed");
     try{await UpdateInstaller.PrepareAsync(update!,downloaded,CancellationToken.None);Check(false,"Unsupported package cannot be staged");}
     catch(IOException){Check(true,"Unsupported package cannot be staged");}
 
