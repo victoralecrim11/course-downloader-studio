@@ -126,6 +126,17 @@ public partial class MainWindow : Window
         using(prepared){pendingInstall=prepared;try{Close();}finally{pendingInstall=null;}}
     }
     private void CancelUpdateClick(object sender,RoutedEventArgs e)=>updateOperation?.Cancel();
+    private void ExportLicenseNoticesClick(object sender,RoutedEventArgs e)
+    {
+        Try(() =>
+        {
+            using var source=LicenseNotices.Open();
+            var dialog=new Microsoft.Win32.SaveFileDialog{Filter="ZIP|*.zip",FileName="THIRD-PARTY-NOTICES.zip",OverwritePrompt=true};
+            if(dialog.ShowDialog(this)!=true)return;
+            using var output=File.Create(dialog.FileName);
+            source.CopyTo(output);
+        });
+    }
     private void OpenReleasesClick(object sender,RoutedEventArgs e)
     {
         try{Process.Start(new ProcessStartInfo(ReleaseUpdater.ReleasesPage){UseShellExecute=true});}catch{UpdateStatus.Text=ReleaseUpdater.ReleasesPage;}
