@@ -480,6 +480,26 @@ public partial class MainWindow : Window
             StudioTabs.SelectedIndex = 2; UpdateLayout();
             if (!PublicationPanel.IsVisible) throw new InvalidOperationException("YouTube tab not visible.");
             PublicationPanel.VerifyUploadUi();
+            var savedState=WindowState;
+            var savedWidth=Width;
+            var savedHeight=Height;
+            try
+            {
+                WindowState=WindowState.Normal;
+                foreach(var (width,height) in new[]{(1000d,600d),(1200d,800d)})
+                {
+                    Width=width;Height=height;
+                    UpdateLayout();
+                    Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle,new Action(()=>{}));
+                    UpdateLayout();
+                    PublicationPanel.VerifyQueueLayout();
+                }
+            }
+            finally
+            {
+                Width=savedWidth;Height=savedHeight;WindowState=savedState;
+                UpdateLayout();
+            }
             PublicationPanel.VerifyPersistence();
             PublicationPanel.VerifyPlaylistUi();
             StudioTabs.SelectedIndex = 0; UpdateLayout();
