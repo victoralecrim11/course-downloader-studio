@@ -59,7 +59,7 @@ public sealed class StudioWindow : Window
     private readonly TextBox editModule = new() { Watermark = "Módulo da aula selecionada" };
     private readonly CheckBox direct = new() { Content = "Pasta escolhida já é a pasta do curso" };
     private readonly CheckBox authorized = new() { Content = "Tenho autorização para baixar este conteúdo, sem contornar proteção." };
-    private readonly ComboBox concurrency = new() { ItemsSource = new[] { "1", "2", "4", "8" }, SelectedIndex = 1 };
+    private readonly ComboBox concurrency = new() { ItemsSource = new[] { "1", "2", "3", "4", "6", "8", "16", "Ilimitado" }, SelectedIndex = 1 };
     private readonly ComboBox compilation = new() { ItemsSource = new[] { "Aulas separadas", "Por módulo", "Curso completo" }, SelectedIndex = 0 };
     private readonly TextBlock status = new() { Text = "Importe uma lista autorizada ou carregue seus MP4 locais.", TextWrapping = Avalonia.Media.TextWrapping.Wrap };
     private readonly WrapPanel counters = new();
@@ -619,21 +619,44 @@ public sealed class StudioWindow : Window
         foreach(var control in locked)control.IsEnabled=!value;
         cancel.IsEnabled=value;pause.IsEnabled=value&&gates.Count>0;resume.IsEnabled=value&&gates.Count>0;
     }
+    private int? DownloadLimit() => concurrency.SelectedItem is string value
+        ? value == "Ilimitado" ? null : int.Parse(value,System.Globalization.CultureInfo.InvariantCulture)
+        : throw new FormatException("Selecione um limite de downloads.");
+
+    private Task<bool> ConfirmHighConcurrency()
+    {
+        var proceed=new Button{Content="Prosseguir",MinWidth=110};
+        var cancelDialog=new Button{Content="Cancelar",MinWidth=110,IsDefault=true,IsCancel=true};
+        var dialog=new Window
+        {
+            Title="Concorrência alta",Width=470,SizeToContent=SizeToContent.Height,CanResize=false,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Content=new StackPanel{Margin=new Thickness(20),Spacing=16,Children={
+                new TextBlock{Text="Muitos downloads simultâneos podem sobrecarregar a máquina, a rede e o servidor. Continue somente com permissão e respeite os limites do serviço. Deseja prosseguir?",TextWrapping=Avalonia.Media.TextWrapping.Wrap},
+                new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Spacing=10,Children={cancelDialog,proceed}}
+            }}
+        };
+        proceed.Click+=(_,_)=>dialog.Close(true);
+        cancelDialog.Click+=(_,_)=>dialog.Close(false);
+        return dialog.ShowDialog<bool>(this);
+    }
+
     private async Task StartDownloads()
     {
         if(authorized.IsChecked!=true){status.Text="Confirme a autorização antes de baixar.";return;}
         if(rows.Count>0&&rows.All(r=>r.LocalPath!=null&&ExistingVideos.IsUsable(r.LocalPath))){status.Text="Todos os vídeos já estão disponíveis localmente.";return;}
         if(rows.Any(r=>string.IsNullOrWhiteSpace(r.Lesson.Url))){status.Text="Use uma lista de links para baixar; MP4 locais podem ser compilados separadamente.";return;}
+        var limit=DownloadLimit();
+        if((limit is null||limit>8)&&!await ConfirmHighConcurrency())return;
         var manifest=Snapshot();var destination=Root();var isDirect=direct.IsChecked==true;
         var engine=new DownloadEngine(ToolPaths.Resolve(downloader.Text,"N_m3u8DL-RE"),ToolPaths.Resolve(ffmpeg.Text,"ffmpeg"));
         var mode=(CompilationMode)compilation.SelectedIndex;
-        using var slots=new SemaphoreSlim(int.Parse((string)concurrency.SelectedItem!));
         foreach(var row in rows)gates[row]=new DownloadJobGate();
         int historyFailures=0;
         operation=new();Busy(true);var token=operation.Token;
         try
         {
-            async Task Work(LessonRow row)
+            async Task Work(LessonRow row,SemaphoreSlim? slots,CancellationToken global)
             {
                 var gate=gates[row];
                 try
@@ -641,7 +664,7 @@ public sealed class StudioWindow : Window
                     while(true)
                     {
                         await gate.WaitAsync(token);
-                        await slots.WaitAsync(token);
+                        if(slots!=null)await slots.WaitAsync(token);
                         try
                         {
                             if(gate.IsPaused)continue;
@@ -659,14 +682,14 @@ public sealed class StudioWindow : Window
                             break;
                         }
                         catch(OperationCanceledException) when(!token.IsCancellationRequested){row.Update(gate.IsPaused?"Pausado":"Aguardando");}
-                        finally{gate.End();slots.Release();Refresh();}
+                        finally{gate.End();slots?.Release();Refresh();}
                     }
                 }
                 catch(OperationCanceledException){row.Update("Cancelado");}
                 catch(Exception){row.Update("Falhou");}
                 finally{gates.Remove(row);gate.Dispose();Refresh();}
             }
-            await Task.WhenAll(rows.Select(Work));
+            await DownloadQueue.RunAsync(rows,limit,Work,token);
             if(!token.IsCancellationRequested&&mode!=CompilationMode.Separate&&rows.All(r=>r.LocalPath!=null))
                 await Compile(manifest,destination,isDirect,mode,token);
             status.Text=token.IsCancellationRequested?"Operação cancelada.":"Fila concluída; confira os estados individuais.";
@@ -693,6 +716,15 @@ public sealed class StudioWindow : Window
     internal void VerifyUi()
     {
         ToolPaths.Verify();
+        if(concurrency.SelectedItem as string!="2"||DownloadLimit()!=2)
+            throw new InvalidOperationException("Default concurrency regression.");
+        concurrency.SelectedItem="Ilimitado";
+        if(concurrency.SelectedItem as string!="Ilimitado"||DownloadLimit()!=null)
+            throw new InvalidOperationException("Unlimited concurrency regression.");
+        concurrency.SelectedItem="16";
+        if(DownloadLimit()!=16)throw new InvalidOperationException("Numeric concurrency regression.");
+        concurrency.SelectedItem="2";
+        Console.WriteLine("PASS: Linux concurrency presets, unlimited queue and default limit");
         var localTest=Directory.CreateTempSubdirectory("studio-local-detect-").FullName;
         try
         {
