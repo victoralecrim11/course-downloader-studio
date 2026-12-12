@@ -43,4 +43,6 @@ A pasta de destino da biblioteca é persistida por usuário em library-destinati
 
 ### Interface Windows
 
-Os controles WPF do Studio usam templates próprios com paleta clara/escura, incluindo dropdowns editáveis, popups, checkboxes, abas e botões. As barras de ações quebram linha e as opções da fila possuem rolagem independente. O CI valida os templates renderizados em 1000×600 e 1280×800 DIP e publica capturas sintéticas no artefato studio-windows-ui-snapshots, sem dados pessoais. O frontend Avalonia Linux permanece independente, e alterações no projeto WPF também disparam sua pipeline de regressão.
+Os controles WPF do Studio usam templates próprios com paleta clara/escura, incluindo dropdowns editáveis, popups, checkboxes, abas e botões. As barras de ações quebram linha e as opções da fila possuem rolagem independente. O CI valida os templates renderizados em 1000×600 e 1280×800 DIP e publica capturas sintéticas das cinco abas no artefato studio-windows-ui-snapshots, sem dados pessoais. O frontend Avalonia Linux permanece independente, e alterações no projeto WPF também disparam sua pipeline de regressão.
+
+Para consultar vídeos ou playlists públicas na aba Downloads YouTube, instale yt-dlp.exe separadamente pela fonte oficial, no PATH ou ao lado do Studio, ou configure COURSE_STUDIO_YTDLP com o caminho absoluto. A consulta não baixa mídia; a seleção vai para a biblioteca e exige autorização antes de baixar.

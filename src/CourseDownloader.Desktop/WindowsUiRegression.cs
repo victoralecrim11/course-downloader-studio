@@ -83,6 +83,12 @@ internal static class WindowsUiRegression
                 Require(Part<Border>(check,"CheckChrome").ActualHeight>=16,"Checkbox collapsed.");
                 var start=(Button)window.FindName("StartButton");
                 Require(Color(Part<Border>(start,"ButtonChrome").Background)=="#ff1d4ed8","Primary action palette mismatch.");
+                var header=Part<System.Windows.Controls.Primitives.TabPanel>(tabs,"HeaderPanel");
+                foreach(TabItem item in tabs.Items)
+                {
+                    var position=item.TranslatePoint(new Point(0,0),header);
+                    Require(position.Y>=-1&&position.Y+item.ActualHeight<=header.ActualHeight+1,"Tab header clipped.");
+                }
                 var tab=(TabItem)tabs.Items[0];
                 Require(Color(Part<Border>(tab,"TabChrome").Background)=="#ff1d4ed8","Selected tab is not blue.");
                 var table=(DataGrid)window.FindName("LessonGrid");
@@ -121,6 +127,8 @@ internal static class WindowsUiRegression
                 Save(window,$"{width:0}x{height:0}-{(dark?"dark":"light")}-youtube");
                 tabs.SelectedIndex=3;Layout(window);
                 Save(window,$"{width:0}x{height:0}-{(dark?"dark":"light")}-settings");
+                tabs.SelectedIndex=4;Layout(window);
+                Save(window,$"{width:0}x{height:0}-{(dark?"dark":"light")}-youtube-downloads");
             }
         }
         finally

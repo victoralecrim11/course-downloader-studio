@@ -171,6 +171,7 @@ public partial class MainWindow : Window
             if (rows.Count > 0 && MessageBox.Show(this, $"Substituir a lista atual por {manifest.Aulas.Count} aulas de {manifest.Curso}? Nenhum vídeo será excluído.", "Importar da extensão", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes) return false;
             LoadManifest(manifest); StudioTabs.SelectedIndex = 0; return true;
         };
+        YouTubeDownloadsTab.Content=new YouTubeImportPanel(this,manifest=>CapturePanel.Import?.Invoke(manifest)==true);
         PublicationPanel.Course = () => CourseName.Text;
         PublicationPanel.Library = GetUploadRows;
         themeReady = true;
@@ -493,6 +494,9 @@ public partial class MainWindow : Window
     internal void VerifyImportRendering(string path)
     {
         WindowsUiRegression.Verify(this,StudioTabs,ApplyTheme,CapturePanel,PublicationPanel,ThemeToggle.IsChecked==true);
+        StudioTabs.SelectedIndex=4;UpdateLayout();
+        ((YouTubeImportPanel)YouTubeDownloadsTab.Content).VerifyUi();
+        StudioTabs.SelectedIndex=0;UpdateLayout();
         VerifyDialogThemes();
         if (SelectedCompilation != CompilationMode.Separate) throw new InvalidOperationException("Default download mode changed.");
         OutputMode.SelectedIndex = 1;
