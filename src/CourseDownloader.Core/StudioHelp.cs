@@ -8,7 +8,7 @@ public static class StudioHelp
         "Módulo padrão (opcional)" => "Módulo aplicado às aulas que não têm módulo próprio.",
         "Pasta de destino" => "Diretório onde os MP4 serão salvos.",
         "Procurar..." => "Abre o seletor de pasta de destino.",
-        "Downloads simultâneos" => "Quantidade máxima de aulas baixadas em paralelo. Use 1 para baixar uma por vez.",
+        "Downloads simultâneos" => "Quantidade máxima de aulas baixadas em paralelo. Use 1 para baixar uma por vez ou Ilimitado para não impor um teto pelo aplicativo. Acima de 8 ou em Ilimitado, confirme o aviso de concorrência alta.",
         "Formato de saída" => "Mantém MP4 separados ou gera compilados por módulo/curso.",
         "Motor N_m3u8DL-RE" => "Caminho do motor de download; vazio procura no PATH.",
         "FFmpeg" => "Caminho do FFmpeg para conversão e compilação.",
