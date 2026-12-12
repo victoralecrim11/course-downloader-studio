@@ -54,7 +54,7 @@ public sealed class StudioWindow : Window
     private readonly TextBox downloader = new() { Watermark = "Caminho absoluto de N_m3u8DL-RE (ou PATH)" };
     private readonly TextBox ffmpeg = new() { Watermark = "Caminho absoluto de ffmpeg (ou PATH)" };
     private readonly TextBlock motorStatus = new() { TextWrapping = Avalonia.Media.TextWrapping.Wrap };
-    private readonly TextBox paste = new() { AcceptsReturn = true, MinHeight = 180, Height = 230, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Watermark = "Título | URL .m3u8, uma aula por linha" };
+    private readonly TextBox paste = new() { AcceptsReturn = true, MinHeight = 180, Height = 230, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Watermark = "Título | URL de vídeo, uma aula por linha" };
     private readonly TextBox editTitle = new() { Watermark = "Novo título da aula selecionada" };
     private readonly TextBox editModule = new() { Watermark = "Módulo da aula selecionada" };
     private readonly CheckBox direct = new() { Content = "Pasta escolhida já é a pasta do curso" };
@@ -83,7 +83,7 @@ public sealed class StudioWindow : Window
     private Expander? courseSettings, pasteSettings, editSettings, batchSettings;
     private DataGridColumn? urlColumn;
     private readonly CheckBox followDownload=new(){Content="Acompanhar aula ativa",IsChecked=true};
-    private readonly CheckBox showUrl=new(){Content="Mostrar URL M3U8",IsChecked=false};
+    private readonly CheckBox showUrl=new(){Content="Mostrar URL",IsChecked=false};
     private readonly CheckBox showTelemetry=new(){Content="Mostrar velocidade e restante",IsChecked=true};
     private readonly DownloadHistory history=new();
     private readonly Dictionary<LessonRow,DownloadJobGate> gates=new();
@@ -313,6 +313,11 @@ public sealed class StudioWindow : Window
         library.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         tools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         bottom.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        var youtubeImport=new YouTubeImportPanel(this,async manifest=>{
+            if(operation!=null){status.Text="Finalize a operação atual antes de importar.";return false;}
+            if(rows.Count>0&&!await ConfirmYouTubeImport())return false;
+            SetManifest(manifest);mainTabs!.SelectedIndex=0;return true;
+        });
         var tabs = new TabControl { Margin=new Thickness(14,0,14,0), ItemsSource = new[] {
             new TabItem { Header = "Biblioteca e Downloads", Content = library },
             new TabItem { Header = "Extensão", Content = new ScrollViewer { Content = new StackPanel { Margin = new Thickness(18), Spacing = 12, HorizontalAlignment=HorizontalAlignment.Stretch, Children = {
@@ -321,10 +326,11 @@ public sealed class StudioWindow : Window
                 ActionButton("Importar mensagem selecionada",()=>RunSync(ImportInbox)),ActionButton("Importar TXT/JSON manualmente", ImportFile)
             }}}},
             new TabItem { Header = "YouTube Studio", Content = youtube },
-            new TabItem { Header = "Configurações", Content = UpdateSettings() }
+            new TabItem { Header = "Configurações", Content = UpdateSettings() },
+            new TabItem { Header = "Downloads YouTube", Content = youtubeImport }
         }};
         mainTabs=tabs;
-        var tabHelp=new[]{"Importe listas, organize aulas, acompanhe downloads e reúna vídeos locais.","Receba listas da extensão do navegador ou importe TXT/JSON autorizados.","Conecte sua conta e publique vídeos próprios ou licenciados, acompanhando a fila e playlists.","Verifique releases oficiais, instale atualizações e consulte preferências e licenças."};
+        var tabHelp=new[]{"Importe listas, organize aulas, acompanhe downloads e reúna vídeos locais.","Receba listas da extensão do navegador ou importe TXT/JSON autorizados.","Conecte sua conta e publique vídeos próprios ou licenciados, acompanhando a fila e playlists.","Verifique releases oficiais, instale atualizações e consulte preferências e licenças.","Consulte vídeos e playlists públicas, selecione apenas os vídeos autorizados e envie à biblioteca."};
         for(var i=0;i<tabHelp.Length;i++)if(tabs.ItemsSource is TabItem[] items)ToolTip.SetTip(items[i],tabHelp[i]);
         var header = new DockPanel { Margin = new Thickness(14,10), LastChildFill = true };
         var theme = new Button { Content = "Alternar tema" };ToolTip.SetTip(theme,StudioHelp.Describe("Alternar tema"));
@@ -404,7 +410,7 @@ public sealed class StudioWindow : Window
         Text("Ordem",nameof(LessonRow.Order),64);
         Text("Nome da aula",nameof(LessonRow.Title),3,true);
         Text("Módulo da aula",nameof(LessonRow.Module),1.3,true);
-        urlColumn=Text("URL M3U8",nameof(LessonRow.Url),2,true);urlColumn.IsVisible=false;
+        urlColumn=Text("URL",nameof(LessonRow.Url),2,true);urlColumn.IsVisible=false;
         Text("Situação",nameof(LessonRow.State),126);
         list.Columns.Add(new DataGridTemplateColumn{Header="Progresso",Width=new DataGridLength(120),IsReadOnly=true,
             CellTemplate=new FuncDataTemplate<LessonRow>((_,_)=>{
@@ -619,6 +625,18 @@ public sealed class StudioWindow : Window
         foreach(var control in locked)control.IsEnabled=!value;
         cancel.IsEnabled=value;pause.IsEnabled=value&&gates.Count>0;resume.IsEnabled=value&&gates.Count>0;
     }
+    private Task<bool> ConfirmYouTubeImport()
+    {
+        var yes=new Button{Content="Substituir lista",MinWidth=120};
+        var no=new Button{Content="Cancelar",IsDefault=true,IsCancel=true};
+        var dialog=new Window{Title="Importar vídeos",Width=440,SizeToContent=SizeToContent.Height,CanResize=false,
+            WindowStartupLocation=WindowStartupLocation.CenterOwner,
+            Content=new StackPanel{Margin=new Thickness(20),Spacing=12,Children={
+                new TextBlock{Text="Substituir a lista atual da biblioteca? Os arquivos locais não serão removidos.",TextWrapping=Avalonia.Media.TextWrapping.Wrap},
+                new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Spacing=10,Children={no,yes}}}}};
+        yes.Click+=(_,_)=>dialog.Close(true);no.Click+=(_,_)=>dialog.Close(false);
+        return dialog.ShowDialog<bool>(this);
+    }
     private int? DownloadLimit() => concurrency.SelectedItem is string value
         ? value == "Ilimitado" ? null : int.Parse(value,System.Globalization.CultureInfo.InvariantCulture)
         : throw new FormatException("Selecione um limite de downloads.");
@@ -649,7 +667,9 @@ public sealed class StudioWindow : Window
         var limit=DownloadLimit();
         if((limit is null||limit>8)&&!await ConfirmHighConcurrency())return;
         var manifest=Snapshot();var destination=Root();var isDirect=direct.IsChecked==true;
-        var engine=new DownloadEngine(ToolPaths.Resolve(downloader.Text,"N_m3u8DL-RE"),ToolPaths.Resolve(ffmpeg.Text,"ffmpeg"));
+        var kinds=manifest.Aulas.Select(a=>MediaSources.Classify(a.Url)).ToHashSet();
+        var engine=new DownloadEngine(kinds.Contains(MediaKind.Hls)?ToolPaths.Resolve(downloader.Text,"N_m3u8DL-RE"):"",
+            ToolPaths.Resolve(ffmpeg.Text,"ffmpeg"),kinds.Contains(MediaKind.YouTube)?ToolPaths.Resolve(null,"yt-dlp"):null);
         var mode=(CompilationMode)compilation.SelectedIndex;
         foreach(var row in rows)gates[row]=new DownloadJobGate();
         int historyFailures=0;
@@ -725,6 +745,15 @@ public sealed class StudioWindow : Window
         if(DownloadLimit()!=16)throw new InvalidOperationException("Numeric concurrency regression.");
         concurrency.SelectedItem="2";
         Console.WriteLine("PASS: Linux concurrency presets, unlimited queue and default limit");
+        if((string?)showUrl.Content!="Mostrar URL"||(string?)urlColumn?.Header!="URL")
+            throw new InvalidOperationException("Generic URL label regression.");
+        SetManifest(new("Scroll fixture",null,Enumerable.Range(1,80).Select(i=>new Lesson(i,$"Aula {i}",$"https://example.com/{i}.mp4")).ToList()));
+        SetLibraryView("expanded");UpdateLayout();
+        list.ScrollIntoView(rows[^1],null);UpdateLayout();
+        if(!list.GetVisualDescendants().OfType<Avalonia.Controls.Primitives.ScrollBar>().Any(b=>b.Orientation==Orientation.Vertical&&b.Maximum>0))
+            throw new InvalidOperationException("Library vertical scroll regression.");
+        rows.Clear();SetLibraryView("normal");
+        Console.WriteLine("PASS: library vertical scrolling with 80 synthetic rows");
         var localTest=Directory.CreateTempSubdirectory("studio-local-detect-").FullName;
         try
         {
@@ -768,7 +797,7 @@ public sealed class StudioWindow : Window
             foreach(var variant in new[]{ThemeVariant.Light,ThemeVariant.Dark})
             {
                 if(Application.Current is { } application)application.RequestedThemeVariant=variant;
-                foreach(var index in new[]{0,1,2,3})
+                foreach(var index in new[]{0,1,2,3,4})
                 {
                     mainTabs.SelectedIndex=index;UpdateLayout();
                     var selected=(TabItem)mainTabs.SelectedItem!;

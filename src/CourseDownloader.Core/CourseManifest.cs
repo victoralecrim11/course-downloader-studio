@@ -109,10 +109,11 @@ public sealed record CourseManifest(string Curso, string? Modulo, List<Lesson> A
             if (url.Length >= 2 && ((url[0] == '"' && url[^1] == '"') || (url[0] == '\'' && url[^1] == '\'')))
                 url = url[1..^1].Trim();
             if (allowMissingUrls && string.IsNullOrWhiteSpace(url)) { normalized.Add(lesson with { Url = "" }); continue; }
-            if (!Uri.TryCreate(url, UriKind.Absolute, out var uri) || (uri.Scheme != "https" && uri.Scheme != "http") ||
-                !uri.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(uri.UserInfo) ||
-                url.Any(char.IsWhiteSpace))
-                throw new FormatException($"Aula {lesson.Ordem}: link inválido. Use a URL HTTP(S) completa de uma playlist .m3u8, sem título, duração ou texto extra no campo URL. Confira a primeira linha indicada.");
+            try
+            {
+                if(MediaSources.Classify(url)==MediaKind.YouTube)url=MediaSources.YouTubeUrl(url,false);
+            }
+            catch(FormatException ex){throw new FormatException($"Aula {lesson.Ordem}: {ex.Message}");}
             if (!urls.Add(url)) throw new FormatException($"URL repetida na aula {lesson.Ordem}.");
             normalized.Add(lesson with { Url = url });
         }

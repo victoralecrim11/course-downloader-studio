@@ -891,8 +891,9 @@ public partial class MainWindow : Window
                 }
                 return;
             }
-            var paths = EnginePaths.Resolve();
-            var engine = new DownloadEngine(paths.Downloader, paths.FFmpeg);
+            var kinds=manifest.Aulas.Select(a=>MediaSources.Classify(a.Url)).ToHashSet();
+            var engine = new DownloadEngine(kinds.Contains(MediaKind.Hls)?EnginePaths.ResolveDownloader():"",
+                EnginePaths.ResolveFFmpeg(),kinds.Contains(MediaKind.YouTube)?EnginePaths.ResolveTool("yt-dlp.exe","COURSE_STUDIO_YTDLP"):null);
             var selected = rows.ToDictionary(r => r.Ordem);
             var text = Concurrency.Text.Trim();
             int? limit = null;

@@ -130,7 +130,7 @@
       <DataGrid.Columns>
         <DataGridTextColumn Header="Ordem" Binding="{Binding Ordem, UpdateSourceTrigger=PropertyChanged}" Width="64"/>
         <DataGridTextColumn Header="Nome da aula" Binding="{Binding Titulo, UpdateSourceTrigger=PropertyChanged}" Width="3*" MinWidth="190"/>
-        <DataGridTextColumn Header="Módulo da aula" Binding="{Binding Modulo, UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="100"/><DataGridTextColumn x:Name="UrlColumn" Header="URL M3U8" Visibility="Collapsed" Binding="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
+        <DataGridTextColumn Header="Módulo da aula" Binding="{Binding Modulo, UpdateSourceTrigger=PropertyChanged}" Width="*" MinWidth="100"/><DataGridTextColumn x:Name="UrlColumn" Header="URL" Visibility="Collapsed" Binding="{Binding Url, UpdateSourceTrigger=PropertyChanged}" Width="*"/>
         <DataGridTextColumn Header="Situação" Binding="{Binding Status, Mode=OneWay}" Width="140" IsReadOnly="True"/>
         <DataGridTemplateColumn Header="Progresso" Width="115" IsReadOnly="True">
           <DataGridTemplateColumn.CellTemplate><DataTemplate>
