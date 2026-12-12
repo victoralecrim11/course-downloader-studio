@@ -4,9 +4,9 @@ O Studio mantém o mesmo aplicativo e identificador de pacote em todos os format
 
 | Distribuição | Formato | Instalação após configurar | Atualização |
 | --- | --- | --- | --- |
-| Arch/CachyOS | pkg.tar.zst | sudo pacman -Syu course-downloader-studio | sudo pacman -Syu |
-| Debian 13 / Ubuntu 24.04 | DEB | sudo apt update && sudo apt install course-downloader-studio | sudo apt update && sudo apt upgrade |
-| Fedora 44 | RPM | sudo dnf install course-downloader-studio | sudo dnf upgrade |
+| Arch/CachyOS | pkg.tar.zst | sudo pacman -Syu video-downloader-studio | sudo pacman -Syu |
+| Debian 13 / Ubuntu 24.04 | DEB | sudo apt update && sudo apt install video-downloader-studio | sudo apt update && sudo apt upgrade |
+| Fedora 44 | RPM | sudo dnf install video-downloader-studio | sudo dnf upgrade |
 
 Kubuntu usa o repositório Ubuntu. Linux Mint e LMDE usam APT; a compatibilidade depende da versão base e das dependências. A validação CI usa contêineres Arch, Debian 13, Ubuntu 24.04 e Fedora 44. Isso não certifica todas as versões, outros derivados, ARM, nem o ambiente gráfico de cada distribuição. Fedora pode exigir uma instalação de FFmpeg com suporte aos codecs desejados para compilação; o RPM depende de /usr/bin/ffmpeg, não força um repositório de codecs de terceiros. N_m3u8DL-RE permanece externo.
 
@@ -32,12 +32,12 @@ bash scripts/configure-linux-repository.sh FINGERPRINT_VERIFICADO
 
 Substitua FINGERPRINT_VERIFICADO pelo valor real. O script recusa chave diferente, instala apenas a chave pública e configura o gerenciador detectado, usando sudo normal. Depois feche o Studio e execute o comando de instalação da tabela. Em Arch, não execute pacman -Sy isoladamente (evita atualização parcial). Após a instalação inicial, as atualizações chegam pelos comandos habituais. Em Fedora, use DNF para atualizar a edição RPM; o atualizador interno continua atendendo os formatos originais, não instala RPM sem assinatura.
 
-Para atualizar uma instalação nativa já existente, não é necessário desinstalá-la: o gerenciador substitui o pacote com o mesmo identificador. Não apague a pasta de dados do usuário. O Studio deve estar fechado durante a atualização pelo terminal. Em caso de metadados desatualizados após nova publicação, atualize os índices e tente novamente. A chave não é importada automaticamente sem verificação do fingerprint.
+Para atualizar uma instalação nativa já existente, não é necessário desinstalá-la: o gerenciador migra o pacote antigo para video-downloader-studio. Em Arch/CachyOS, aceite a substituição em pacman -Syu. Em APT, sudo apt full-upgrade instala o novo pacote via pacote transitório; em Fedora, sudo dnf upgrade usa Obsoletes. O caminho /opt/course-downloader-studio, os dados e o comando antigo continuam compatíveis. O novo comando é video-downloader-studio. Os nomes históricos dos assets GitHub são preservados para os atualizadores anteriores. Não apague a pasta de dados do usuário. O Studio deve estar fechado durante a atualização pelo terminal. Em caso de metadados desatualizados após nova publicação, atualize os índices e tente novamente. A chave não é importada automaticamente sem verificação do fingerprint.
 
 ## Remoção
 
-Desinstale com sudo pacman -R course-downloader-studio, sudo apt remove course-downloader-studio ou sudo dnf remove course-downloader-studio. Para desativar o repositório, remova somente a seção [video-downloader-studio] de /etc/pacman.conf, ou o arquivo /etc/apt/sources.list.d/video-downloader-studio.sources, ou /etc/yum.repos.d/video-downloader-studio.repo. Remova a chave específica se não for mais usada. Os vídeos, o OAuth e as preferências permanecem separados. Nunca desabilite a verificação de assinatura para resolver problemas de configuração.
+Desinstale com sudo pacman -R video-downloader-studio, sudo apt remove video-downloader-studio course-downloader-studio ou sudo dnf remove video-downloader-studio. Para desativar o repositório, remova somente a seção [video-downloader-studio] de /etc/pacman.conf, ou o arquivo /etc/apt/sources.list.d/video-downloader-studio.sources, ou /etc/yum.repos.d/video-downloader-studio.repo. Remova a chave específica se não for mais usada. Os vídeos, o OAuth e as preferências permanecem separados. Nunca desabilite a verificação de assinatura para resolver problemas de configuração.
 
 ### Validação das dependências DEB
 
-O pacote declara as bibliotecas nativas do .NET, inclusive ICU (76/74/72), OpenSSL, Kerberos e zlib. A validação sem publicação recompõe o DEB usando o empacotador candidato e o TAR.GZ oficial verificado; não altera releases publicadas. A publicação usa exclusivamente o DEB da release oficial e recusa metadados sem a dependência ICU. Mudanças na política de empacotamento exigem nova revisão do fingerprint de licenças.
+O pacote declara as bibliotecas nativas do .NET, inclusive ICU (76/74/72), OpenSSL, Kerberos e zlib. A validação sem publicação recompõe Arch e DEB usando o empacotador candidato e o TAR.GZ oficial verificado; não altera releases publicadas. A publicação usa exclusivamente o DEB da release oficial e recusa metadados sem a dependência ICU. Mudanças na política de empacotamento exigem nova revisão do fingerprint de licenças.
