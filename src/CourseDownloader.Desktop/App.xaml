@@ -135,8 +135,18 @@
         </ControlTemplate.Triggers>
       </ControlTemplate></Setter.Value></Setter>
     </Style>
+    <Style TargetType="TabControl">
+      <Setter Property="Background" Value="{DynamicResource StudioBackground}"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabControl">
+        <Grid Background="{TemplateBinding Background}" ClipToBounds="False">
+          <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <TabPanel x:Name="HeaderPanel" IsItemsHost="True" Margin="0,2,0,8" KeyboardNavigation.TabIndex="1" ClipToBounds="False"/>
+          <ContentPresenter x:Name="PART_SelectedContentHost" Grid.Row="1" ContentSource="SelectedContent" Margin="0,0,0,0"/>
+        </Grid>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
     <Style TargetType="TabItem">
-      <Setter Property="Foreground" Value="{DynamicResource StudioText}"/><Setter Property="Background" Value="{DynamicResource StudioAlternate}"/><Setter Property="BorderBrush" Value="{DynamicResource StudioBorder}"/><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="0,0,6,4"/><Setter Property="MinHeight" Value="34"/>
+      <Setter Property="Foreground" Value="{DynamicResource StudioText}"/><Setter Property="Background" Value="{DynamicResource StudioAlternate}"/><Setter Property="BorderBrush" Value="{DynamicResource StudioBorder}"/><Setter Property="Padding" Value="12,7"/><Setter Property="Margin" Value="0,0,8,4"/><Setter Property="MinHeight" Value="36"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TabItem">
         <Border x:Name="TabChrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter ContentSource="Header" TextElement.Foreground="{TemplateBinding Foreground}" RecognizesAccessKey="True" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
         <ControlTemplate.Triggers><Trigger Property="IsSelected" Value="True"><Setter TargetName="TabChrome" Property="Background" Value="{DynamicResource StudioActionBlue}"/><Setter TargetName="TabChrome" Property="BorderBrush" Value="{DynamicResource StudioActionBlue}"/><Setter Property="Foreground" Value="White"/></Trigger><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabChrome" Property="BorderBrush" Value="{DynamicResource StudioFocus}"/></Trigger><Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabChrome" Property="BorderBrush" Value="{DynamicResource StudioFocus}"/></Trigger></ControlTemplate.Triggers>
