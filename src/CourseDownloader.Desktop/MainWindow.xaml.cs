@@ -449,16 +449,35 @@ public partial class MainWindow : Window
                         dialog.Show();
                         dialog.UpdateLayout();
                         Dispatcher.Invoke(System.Windows.Threading.DispatcherPriority.ApplicationIdle, new Action(() => { }));
-                        var expectedBackground = dark ? "#ff111827" : "#fff3f5fa";
-                        var expectedText = dark ? "#fff1f5f9" : "#ff192337";
+                        var expectedBackground = dark ? "#ff111827" : "#ffe9edf2";
+                        var expectedText = dark ? "#fff1f5f9" : "#ff182536";
                         if (dialog.Background.ToString().ToLowerInvariant() != expectedBackground || dialog.Foreground.ToString().ToLowerInvariant() != expectedText)
                             throw new InvalidOperationException($"Wrong palette: {dialog.Title}, dark={dark}");
+                        if(dialog is TitlesWindow titles)
+                        {
+                            var fixture=Path.Combine(Path.GetTempPath(),"studio-titles-"+Guid.NewGuid()+".txt");
+                            try
+                            {
+                                File.WriteAllText(fixture,"Título importado");
+                                titles.ImportTitlesFile(fixture);
+                                if(titles.Result?.Single().Titulo!="Título importado")throw new InvalidOperationException("TXT title import regression.");
+                                File.WriteAllText(fixture,"Um\nDois");
+                                try{titles.ImportTitlesFile(fixture);throw new InvalidOperationException("Mismatched TXT accepted.");}
+                                catch(FormatException){}
+                                if(titles.Result?.Single().Titulo!="Título importado")throw new InvalidOperationException("Invalid TXT changed the result.");
+                                if(titles.FindName("Titles") is not System.Windows.Controls.TextBox editor||
+                                   editor.Foreground.ToString().ToLowerInvariant()!=expectedText||
+                                   editor.Background.ToString().ToLowerInvariant()!=(dark?"#ff1e293b":"#fff2f4f7"))
+                                    throw new InvalidOperationException("Unreadable title editor.");
+                            }
+                            finally{File.Delete(fixture);}
+                        }
                         var labelName = dialog is TitlesWindow ? "CountLabel" : "Message";
                         if (dialog.FindName(labelName) is not System.Windows.Controls.TextBlock label ||
                             label.Foreground.ToString().ToLowerInvariant() != expectedText)
                             throw new InvalidOperationException($"Unreadable validation label: {dialog.Title}, dark={dark}");
                         if (dialog.FindName("Preview") is not System.Windows.Controls.DataGrid grid ||
-                            grid.Background.ToString().ToLowerInvariant() != (dark ? "#ff1e293b" : "#ffffffff") ||
+                            grid.Background.ToString().ToLowerInvariant() != (dark ? "#ff1e293b" : "#fff2f4f7") ||
                             grid.Foreground.ToString().ToLowerInvariant() != expectedText)
                             throw new InvalidOperationException($"Wrong table palette: {dialog.Title}, dark={dark}");
                     }

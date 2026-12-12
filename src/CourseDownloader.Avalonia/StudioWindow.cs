@@ -203,6 +203,8 @@ public sealed class StudioWindow : Window
     private readonly ComboBox inbox = new(){MinWidth=300};
     private readonly TextBlock inboxStatus = new(){TextWrapping=Avalonia.Media.TextWrapping.Wrap};
     private readonly TextBox batchTitles = new(){AcceptsReturn=true,Height=95,Watermark="Um título por linha"};
+    private Button? distributeModules,importBatchTitles;
+    private YouTubeImportPanel? youtubeImportPanel;
     private readonly TextBox groupPrefix = new(){Text="Módulo"};
     private readonly NumericUpDown groupStart = new(){Minimum=1,Maximum=9999,Value=1};
     private readonly NumericUpDown groupSize = new(){Minimum=1,Maximum=9999,Value=7};
@@ -265,11 +267,20 @@ public sealed class StudioWindow : Window
             new WrapPanel{Children={ActionButton("Importar TXT",ImportTextFile),ActionButton("Adicionar à biblioteca",()=>RunSync(ImportPaste))}},paste
         }},false);
         pasteSettings.PropertyChanged+=(_,e)=>{if(e.Property==Expander.IsExpandedProperty)ResizeLibrarySettings();};
-        editSettings=Section("Editar aula selecionada",new StackPanel{Spacing=6,Children={Pair(Labeled("Título",editTitle),Labeled("Módulo",editModule)),ActionButton("Aplicar edição",()=>RunSync(EditLesson))}},false);
-        batchSettings=Section("Edição em lote e módulos",new StackPanel{Spacing=6,Children={
-            Pair(Labeled("Um título por linha",batchTitles),new StackPanel{Spacing=5,Children={selectedOnly,renameLocal,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles))}}),
+        editSettings=Section("Editar aula selecionada",new StackPanel{Spacing=6,Children={Help("Selecione uma aula na tabela para alterar seu título e módulo. Aplicar edição atualiza a lista sem renomear o MP4 local."),Pair(Labeled("Título",editTitle),Labeled("Módulo",editModule)),ActionButton("Aplicar edição",()=>RunSync(EditLesson))}},false);
+        importBatchTitles=ActionButton("Importar TXT",ImportBatchTitles);
+        ToolTip.SetTip(importBatchTitles,"Importa e aplica imediatamente os títulos do TXT às aulas escolhidas, após validar a quantidade.");
+        distributeModules=ActionButton("Distribuir módulos",()=>RunSync(BatchModules));
+        distributeModules.VerticalAlignment=VerticalAlignment.Bottom;
+        distributeModules.HorizontalAlignment=HorizontalAlignment.Left;
+        distributeModules.Margin=new Thickness(0);
+        groupSize.MinHeight=38;
+        ScrollViewer.SetVerticalScrollBarVisibility(batchTitles,Avalonia.Controls.Primitives.ScrollBarVisibility.Auto);
+        batchSettings=Section("Edição em lote e módulos",new StackPanel{Spacing=8,Children={
+            Help("Importar TXT aplica os títulos automaticamente, um por linha e na ordem das aulas. Para títulos colados no editor, use Aplicar títulos."),
+            Pair(Labeled("Um título por linha",batchTitles),new StackPanel{Spacing=5,Children={selectedOnly,renameLocal,new WrapPanel{Children={importBatchTitles,ActionButton("Aplicar títulos",()=>RunSync(BatchTitles))}}}}),
             Pair(Labeled("Prefixo do módulo",groupPrefix),Labeled("Número inicial",groupStart)),
-            Pair(Labeled("Aulas por módulo",groupSize),ActionButton("Distribuir módulos",()=>RunSync(BatchModules)))
+            Pair(Labeled("Aulas por módulo",groupSize),distributeModules)
         }},false);
         settingsScroll=new ScrollViewer{MaxHeight=260,VerticalAlignment=VerticalAlignment.Top,HorizontalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=Avalonia.Controls.Primitives.ScrollBarVisibility.Auto,
             Content=new StackPanel{Spacing=8,Children={courseSettings,pasteSettings,editSettings,batchSettings}}};
@@ -313,7 +324,7 @@ public sealed class StudioWindow : Window
         library.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         tools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         bottom.SizeChanged+=(_,_)=>ResizeLibrarySettings();
-        var youtubeImport=new YouTubeImportPanel(this,async manifest=>{
+        var youtubeImport=youtubeImportPanel=new YouTubeImportPanel(this,async manifest=>{
             if(operation!=null){status.Text="Finalize a operação atual antes de importar.";return false;}
             if(rows.Count>0&&!await ConfirmYouTubeImport())return false;
             SetManifest(manifest);mainTabs!.SelectedIndex=0;return true;
@@ -576,10 +587,23 @@ public sealed class StudioWindow : Window
         if(inbox.SelectedItem is not InboxItem item){inboxStatus.Text="Selecione uma mensagem.";return;}
         SetManifest(item.Manifest);inboxStatus.Text="Mensagem importada na biblioteca.";
     }
-    private void BatchTitles()
+    private void BatchTitles()=>ApplyBatchTitlesText(batchTitles.Text??"");
+    private void ApplyBatchTitlesText(string text)
     {
         var manifest=BatchSnapshot();
-        ApplyBatch(manifest,CourseManifest.ApplyTitles(manifest.Aulas,batchTitles.Text??""),true);
+        var edited=CourseManifest.ApplyTitles(manifest.Aulas,text);
+        ApplyBatch(manifest,edited,true);
+        status.Text=$"{edited.Count} títulos associados por ordem.";
+    }
+    private async Task ImportBatchTitles()
+    {
+        var selected=await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title="Importar títulos em lote (TXT)",AllowMultiple=false,
+            FileTypeFilter=[new FilePickerFileType("Texto"){Patterns=["*.txt"]}]
+        });
+        if(operation!=null||selected.FirstOrDefault()?.TryGetLocalPath() is not string path)return;
+        ApplyBatchTitlesText(StudioHelp.ReadTextList(path));
     }
     private void BatchModules()
     {
@@ -785,6 +809,25 @@ public sealed class StudioWindow : Window
         SetLibraryView("normal");UpdateLayout();
         VerifyCompactSettings();
         if(list.SelectedItems.Count!=2||rows.Count!=2)throw new InvalidOperationException("Library view lost selection.");
+        selectedOnly.IsChecked=true;
+        var titlesFixture=Path.Combine(Path.GetTempPath(),"studio-titles-"+Guid.NewGuid()+".txt");
+        try
+        {
+            File.WriteAllText(titlesFixture,"Novo A\nNovo B");
+            ApplyBatchTitlesText(StudioHelp.ReadTextList(titlesFixture));
+            if(rows[0].Title!="Novo A"||rows[1].Title!="Novo B")throw new InvalidOperationException("Automatic TXT titles regression.");
+            File.WriteAllText(titlesFixture,"Quantidade incorreta");
+            try{ApplyBatchTitlesText(StudioHelp.ReadTextList(titlesFixture));throw new InvalidOperationException("Mismatched title count accepted.");}
+            catch(FormatException){}
+            if(rows[0].Title!="Novo A"||rows[1].Title!="Novo B")throw new InvalidOperationException("Invalid TXT altered titles.");
+            list.SelectedItems.Clear();list.SelectedItems.Add(rows[1]);batchTitles.Text="Manual B";BatchTitles();
+            if(rows[0].Title!="Novo A"||rows[1].Title!="Manual B")throw new InvalidOperationException("Manual selected title regression.");
+        }
+        finally{File.Delete(titlesFixture);}
+        selectedOnly.IsChecked=false;
+        if(importBatchTitles?.Content as string!="Importar TXT"||distributeModules?.VerticalAlignment!=VerticalAlignment.Bottom)
+            throw new InvalidOperationException("Batch action layout regression.");
+        Console.WriteLine("PASS: automatic TXT titles, selected manual titles and module action alignment");
         rows[0].Update("Concluído",100);Refresh();
         if(totalProgress.Value!=50)throw new InvalidOperationException("Progresso geral incorreto.");
         if(Application.Current is { } app)app.RequestedThemeVariant=ThemeVariant.Light;
@@ -797,6 +840,10 @@ public sealed class StudioWindow : Window
             foreach(var variant in new[]{ThemeVariant.Light,ThemeVariant.Dark})
             {
                 if(Application.Current is { } application)application.RequestedThemeVariant=variant;
+                UpdateLayout();
+                var expected=variant==ThemeVariant.Light?Avalonia.Media.Color.Parse("#E9EDF2"):Avalonia.Media.Color.Parse("#111827");
+                if(Background is not Avalonia.Media.ISolidColorBrush background||background.Color!=expected)
+                    throw new InvalidOperationException("Window palette regression.");
                 foreach(var index in new[]{0,1,2,3,4})
                 {
                     mainTabs.SelectedIndex=index;UpdateLayout();
@@ -804,6 +851,7 @@ public sealed class StudioWindow : Window
                     var pipe=selected.GetVisualDescendants().OfType<Border>().FirstOrDefault(x=>x.Name=="PART_SelectedPipe");
                     if(pipe==null||pipe.Opacity>0.01)throw new InvalidOperationException("Selected tab underline regression.");
                     if(selected.Background is not Avalonia.Media.ISolidColorBrush brush||brush.Color!=Avalonia.Media.Color.Parse("#1D4ED8"))throw new InvalidOperationException("Selected tab color regression.");
+                    if(index==4)youtubeImportPanel!.VerifyUi(UpdateLayout);
                 }
             }
             mainTabs.SelectedIndex=2;UpdateLayout();

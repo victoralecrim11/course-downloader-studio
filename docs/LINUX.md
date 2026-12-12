@@ -117,6 +117,10 @@ O último destino, modo direto e nome do curso ficam em `~/.local/share/CourseDo
 
 O seletor oferece 1, 2, 3, 4, 6, 8, 16 e Ilimitado, com padrão 2. O modo Ilimitado não usa um semáforo de limite da fila, assim como no Windows. Acima de 8 ou em Ilimitado, confirme o aviso de concorrência alta. Pausa, retomada e cancelamento continuam funcionando; limites do servidor, da rede e da máquina permanecem válidos.
 
+### Edição de títulos e tema claro
+
+Em Edição em lote, selecione as aulas desejadas, marque Aplicar apenas às aulas selecionadas (ou desmarque para todas), e use Importar TXT para aplicar um título por linha imediatamente. A quantidade deve corresponder exatamente às aulas; arquivos locais só são renomeados se a opção explícita estiver marcada. O editor e Aplicar títulos continuam disponíveis para colagem manual. Distribuir módulos está alinhado ao campo Aulas por módulo. A aba Downloads YouTube usa a paleta do Studio e uma tabela com seleção múltipla e rolagem vertical/horizontal. O tema claro usa cinza-azulado suave, texto escuro e bordas de maior contraste.
+
 ### Fontes de vídeo e Downloads YouTube
 
 A biblioteca aceita URLs HTTP(S) de HLS (.m3u8), DASH (.mpd) e arquivos MP4, WebM, MKV, MOV, AVI, M4V, TS, MPEG/MPG. Os arquivos são normalizados para MP4 para conservar a biblioteca e a compilação. Instale FFmpeg com encoder libx264. HLS mantém o motor N_m3u8DL-RE; para YouTube, instale yt-dlp separadamente pelo gerenciador da distribuição. A aba Downloads YouTube consulta metadados públicos de até 500 vídeos, permite selecionar um ou vários e importar somente a seleção à biblioteca. Confira o destino e marque a autorização antes de baixar. Não usa cookies, credenciais, DRM ou acesso a vídeos privados. O limite de velocidade atual é exclusivo do HLS. A seleção de formato de saída por arquivo ainda não está disponível.

@@ -41,12 +41,12 @@ internal static class ThemePreferences
             brush.Freeze();
             Application.Current.Resources[key] = brush;
         }
-        Brush("StudioBackground", dark ? "#111827" : "#F3F5FA");
-        Brush("StudioSurface", dark ? "#1E293B" : "#FFFFFF");
-        Brush("StudioText", dark ? "#F1F5F9" : "#192337");
+        Brush("StudioBackground", dark ? "#111827" : "#E9EDF2");
+        Brush("StudioSurface", dark ? "#1E293B" : "#F2F4F7");
+        Brush("StudioText", dark ? "#F1F5F9" : "#182536");
         Brush("StudioMuted", dark ? "#CBD5E1" : "#475569");
-        Brush("StudioBorder", dark ? "#475569" : "#D5DCE8");
-        Brush("StudioAlternate", dark ? "#263449" : "#EFF3FA");
+        Brush("StudioBorder", dark ? "#475569" : "#AAB6C5");
+        Brush("StudioAlternate", dark ? "#263449" : "#E3E8EE");
         Brush("StudioHeader", dark ? "#0B1220" : "#192337");
         Brush("StudioPrimary", dark ? "#284B8C" : "#D8E4FF");
         Brush("StudioPrimaryText", dark ? "#FFFFFF" : "#172554");

@@ -1,4 +1,6 @@
 using System.Windows;
+using Microsoft.Win32;
+using System.IO;
 using System.Windows.Controls;
 using CourseDownloader.Core;
 
@@ -29,6 +31,22 @@ public partial class TitlesWindow : Window
         {
             Result = null; Preview.ItemsSource = null; CountLabel.Text = ex.Message; ApplyButton.IsEnabled = false;
         }
+    }
+    internal void ImportTitlesFile(string path)
+    {
+        // Validate before touching the editor or returning any result.
+        var text=StudioHelp.ReadTextList(path);
+        var validated=CourseManifest.ApplyTitles(lessons,text);
+        Titles.Text=text;
+        Result=validated;
+    }
+    private void ImportTitlesClick(object sender,RoutedEventArgs e)
+    {
+        var picker=new OpenFileDialog{Filter="Arquivo de texto (*.txt)|*.txt",Multiselect=false};
+        if(picker.ShowDialog(this)!=true)return;
+        try{ImportTitlesFile(picker.FileName);DialogResult=true;}
+        catch(Exception ex) when(ex is FormatException or IOException or UnauthorizedAccessException)
+        {CountLabel.Text=ex.Message;}
     }
     private void ApplyClick(object sender, RoutedEventArgs e)
     {

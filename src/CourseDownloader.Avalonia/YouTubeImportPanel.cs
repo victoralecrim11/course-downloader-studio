@@ -2,6 +2,9 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Data;
+using Avalonia.VisualTree;
+using Avalonia.Controls.Primitives;
 using CourseDownloader.Core;
 
 namespace CourseDownloader.AvaloniaDesktop;
@@ -11,7 +14,11 @@ internal sealed class YouTubeImportPanel : Grid
 {
     private readonly TextBox url=new(){Watermark="https://www.youtube.com/watch?v=... ou playlist?list=..."};
     private readonly ComboBox mode=new(){ItemsSource=new[]{"Vídeo único","Playlist"},SelectedIndex=0};
-    private readonly ListBox results=new(){SelectionMode=SelectionMode.Multiple};
+    private readonly DataGrid results=new(){AutoGenerateColumns=false,IsReadOnly=true,CanUserSortColumns=false,
+        CanUserReorderColumns=false,CanUserResizeColumns=true,SelectionMode=DataGridSelectionMode.Extended,
+        HeadersVisibility=DataGridHeadersVisibility.Column,RowHeight=36,
+        VerticalScrollBarVisibility=ScrollBarVisibility.Visible,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,
+        HorizontalAlignment=HorizontalAlignment.Stretch,VerticalAlignment=VerticalAlignment.Stretch};
     private readonly TextBlock status=new(){Text="Informe uma URL pública. Selecione os vídeos que tem autorização para baixar.",TextWrapping=TextWrapping.Wrap};
     private readonly Button query=new(){Content="Consultar",MinHeight=36};
     private readonly Button cancel=new(){Content="Cancelar consulta",MinHeight=36,IsEnabled=false};
@@ -28,10 +35,18 @@ internal sealed class YouTubeImportPanel : Grid
         foreach(var c in new Control[]{mode,query,cancel,all,add})c.Margin=new Thickness(0,0,10,8);
         Children.Add(top);
         var actions=new WrapPanel{Margin=new Thickness(0,8),Children={all,add}};SetRow(actions,1);Children.Add(actions);
-        results.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty,Avalonia.Controls.Primitives.ScrollBarVisibility.Visible);
+        query.Classes.Add("blue");cancel.Classes.Add("red");all.Classes.Add("purple");add.Classes.Add("green");
+        void Column(string header,string field,double width,bool star=false,double min=48)
+        {
+            results.Columns.Add(new DataGridTextColumn{Header=header,Binding=new Binding(field){Mode=BindingMode.OneWay},
+                Width=new DataGridLength(width,star?DataGridLengthUnitType.Star:DataGridLengthUnitType.Pixel),MinWidth=min});
+        }
+        Column("Ordem",nameof(Choice.Order),72);
+        Column("Título do vídeo",nameof(Choice.Title),2,true,460);
+        Column("URL",nameof(Choice.Url),1.4,true,410);
         SetRow(results,2);Children.Add(results);SetRow(status,3);status.Margin=new Thickness(0,8);Children.Add(status);
         results.SelectionChanged+=(_,_)=>add.IsEnabled=operation==null&&results.SelectedItems?.Count>0;
-        all.Click+=(_,_)=>{if(manifest!=null)foreach(var lesson in results.Items)if(!results.SelectedItems!.Contains(lesson))results.SelectedItems.Add(lesson);};
+        all.Click+=(_,_)=>{if(manifest!=null)foreach(var lesson in results.ItemsSource!.Cast<Choice>())if(!results.SelectedItems!.Contains(lesson))results.SelectedItems.Add(lesson);};
         cancel.Click+=(_,_)=>operation?.Cancel();
         owner.Closing+=(_,_)=>operation?.Cancel();
         query.Click+=async(_,_)=>{
@@ -59,6 +74,29 @@ internal sealed class YouTubeImportPanel : Grid
             finally{add.IsEnabled=results.SelectedItems?.Count>0;}
         };
     }
+    internal void VerifyUi(Action layout)
+    {
+        var sample=Enumerable.Range(1,80).Select(i=>new Choice(new Lesson(i,$"Vídeo de teste {i}",$"https://example.com/{i}"))).ToArray();
+        results.ItemsSource=sample;
+        results.MaxWidth=620;
+        layout();
+        results.ScrollIntoView(sample[^1],null);
+        layout();
+        var bars=results.GetVisualDescendants().OfType<ScrollBar>().ToArray();
+        if(!bars.Any(b=>b.Orientation==Orientation.Vertical&&b.Maximum>0)||
+           !bars.Any(b=>b.Orientation==Orientation.Horizontal&&b.Maximum>0))
+            throw new InvalidOperationException("YouTube results scrollbar regression.");
+        results.SelectedItems.Add(sample[0]);results.SelectedItems.Add(sample[79]);
+        if(results.SelectedItems.Count!=2)throw new InvalidOperationException("YouTube multiple selection regression.");
+        if(!query.Classes.Contains("blue")||!cancel.Classes.Contains("red")||!add.Classes.Contains("green")||!all.Classes.Contains("purple"))
+            throw new InvalidOperationException("YouTube action palette regression.");
+        results.ItemsSource=null;results.MaxWidth=double.PositiveInfinity;layout();
+        Console.WriteLine("PASS: YouTube results palette, horizontal and vertical scroll, multiple selection");
+    }
     private sealed record Choice(Lesson Lesson)
-    { public override string ToString()=>$"{Lesson.Ordem:D3} · {Lesson.Titulo}"; }
+    {
+        public int Order=>Lesson.Ordem;
+        public string Title=>Lesson.Titulo;
+        public string Url=>Lesson.Url;
+    }
 }
