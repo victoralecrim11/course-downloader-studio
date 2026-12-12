@@ -143,7 +143,7 @@ jobs:
             echo "Unexpected third-party engine in release assets." >&2; exit 1
           fi
           cp "$work/win/video-downloader-studio-single-file-win-x64/video-downloader-studio-win-x64-single.exe" "$work/release/video-downloader-studio-win-x64-single.exe"
-          (cd "$work/win/CourseDownloaderStudio-multi-file-win-x64"; zip -qr "$work/release/video-downloader-studio-win-x64-multi.zip" .)
+          (cd "$work/win/video-downloader-studio-multi-file-win-x64"; zip -qr "$work/release/video-downloader-studio-win-x64-multi.zip" .)
           cp "$work/linux/video-downloader-studio-linux-x64-preview/"*.tar.gz "$work/release/video-downloader-studio-linux-x64.tar.gz"
           single="$work/linux/video-downloader-studio-single-file-linux-x64/video-downloader-studio-linux-x64-single"
           test -s "$single"
