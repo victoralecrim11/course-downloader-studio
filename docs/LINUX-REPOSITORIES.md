@@ -41,3 +41,5 @@ Desinstale com sudo pacman -R video-downloader-studio, sudo apt remove video-dow
 ### Validação das dependências DEB
 
 O pacote declara as bibliotecas nativas do .NET, inclusive ICU (76/74/72), OpenSSL, Kerberos e zlib. A validação sem publicação recompõe Arch e DEB usando o empacotador candidato e o TAR.GZ oficial verificado; não altera releases publicadas. A publicação usa exclusivamente o DEB da release oficial e recusa metadados sem a dependência ICU. Mudanças na política de empacotamento exigem nova revisão do fingerprint de licenças.
+
+A publicação de produção só ocorre quando o commit da última release oficial corresponde ao checkout utilizado para construir os repositórios. Enquanto a revisão de uma versão nova estiver pendente, a execução apenas valida os pacotes candidatos com uma chave descartável e preserva o site já publicado.
