@@ -140,12 +140,14 @@ jobs:
               test -n "$pkg"
               pacman -U --noconfirm "$pkg"
               # makepkg requires dependencies installed at build time; also verify the package declares them.
+              bsdtar -xOf "$pkg" .PKGINFO | grep -Fx "pkgname = video-downloader-studio"
+              bsdtar -xOf "$pkg" .PKGINFO | grep -Fx "replaces = course-downloader-studio"
               bsdtar -xOf "$pkg" .PKGINFO | grep -Fx "depend = ttf-dejavu"
               bsdtar -xOf "$pkg" .PKGINFO | grep -Fx "pkgver = $(bash /repo/scripts/release-version.sh)-1"
               pacman -Q ttf-dejavu
               test -n "$(runuser -u builder -- fc-list : family)"
               runuser -u builder -- fc-match sans-serif
-              runuser -u builder -- xvfb-run -a course-downloader-studio --verify-ui
+              runuser -u builder -- xvfb-run -a video-downloader-studio --verify-ui
               cp "$pkg" /output/
             '
       - uses: actions/upload-artifact@v4

@@ -2,7 +2,7 @@
 Type=Application
 Name=Video Downloader Studio (Preview)
 Comment=Download and organize authorized HLS videos
-Exec=course-downloader-studio
+Exec=video-downloader-studio
 Icon=course-downloader-studio
 Terminal=false
 Categories=AudioVideo;Education;

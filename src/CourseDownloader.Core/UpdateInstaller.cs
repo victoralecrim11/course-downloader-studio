@@ -173,7 +173,7 @@ case "$kind" in
 esac
 if [[ "$restart" == restart ]]; then
   case "$kind" in
-    arch|deb) launcher=/usr/bin/course-downloader-studio ;;
+    arch|deb) launcher=/usr/bin/video-downloader-studio; [[ -x "$launcher" ]] || launcher=/usr/bin/course-downloader-studio ;;
     *) launcher="$target" ;;
   esac
   if [[ -x "$launcher" ]]; then

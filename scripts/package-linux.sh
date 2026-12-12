@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ ( $# -ge 2 && $# -le 3 ) || ( $# == 5 && "$1" == deb ) ]] || { echo "Uso: $0 deb|arch|appimage pacote.tar.gz [destino] (ou deb pacote.tar.gz destino versao commit para teste de release)"; exit 2; }
+[[ ( $# -ge 2 && $# -le 3 ) || ( $# == 5 && ( "$1" == deb || "$1" == arch ) ) ]] || { echo "Uso: $0 deb|arch|appimage pacote.tar.gz [destino] (ou deb|arch pacote.tar.gz destino versao commit para teste de release)"; exit 2; }
 kind="$1"; tarball="$(realpath -- "$2")"; out="${3:-$PWD/artifacts}"
 repo="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 mkdir -p -- "$out"; out="$(cd -- "$out" && pwd)"
@@ -30,26 +30,30 @@ install -m 644 "$repo/packaging/linux/course-downloader-studio.desktop" "$stage/
 install -m 644 "$repo/packaging/linux/course-downloader-studio.svg" "$stage/usr/share/icons/hicolor/scalable/apps/"
 printf '%s\n' '#!/bin/sh' 'exec /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia "$@"' > "$stage/usr/bin/course-downloader-studio"
 chmod 755 "$stage/usr/bin/course-downloader-studio"
+ln -s course-downloader-studio "$stage/usr/bin/video-downloader-studio"
 case "$kind" in
  deb)
    install -d "$stage/DEBIAN"
    cat > "$stage/DEBIAN/control" <<CONTROL
-Package: course-downloader-studio
+Package: video-downloader-studio
 Version: $version-1
+Breaks: course-downloader-studio (<< $version-1)
+Replaces: course-downloader-studio (<< $version-1)
+Suggests: yt-dlp
 Architecture: amd64
 Maintainer: Video Downloader Studio contributors
 Depends: ffmpeg, libsecret-tools, libx11-6, libxext6, libxrandr2, libxi6, libxcursor1, libice6, libsm6, libfontconfig1, fonts-dejavu-core, libgl1, libc6, libgcc-s1, libstdc++6, libicu76 | libicu74 | libicu72, libssl3t64 | libssl3, libkrb5-3, zlib1g
 Description: Video Downloader Studio experimental Avalonia edition
  Linux preview for authorized media and local libraries.
 CONTROL
-   dpkg-deb --root-owner-group --build "$stage" "$out/course-downloader-studio_${version}-1_amd64.deb"
+   dpkg-deb --root-owner-group --build "$stage" "$out/video-downloader-studio_${version}-1_amd64.deb"
    ;;
  arch)
    command -v makepkg >/dev/null
    [[ "$(id -u)" != 0 ]] || { echo "Execute makepkg como usuário normal."; exit 2; }
    mv "$stage" "$work/pkg-content"
    cat > "$work/PKGBUILD" <<'PKG'
-pkgname=course-downloader-studio
+pkgname=video-downloader-studio
 pkgver=__STUDIO_VERSION__
 pkgrel=1
 pkgdesc='Video Downloader Studio Avalonia preview'
@@ -57,6 +61,10 @@ arch=('x86_64')
 url='https://github.com/victoralecrim11/video-downloader-studio'
 license=('MIT')
 depends=('ffmpeg' 'libsecret' 'libx11' 'libxext' 'libxrandr' 'libxi' 'libxcursor' 'libice' 'libsm' 'fontconfig' 'ttf-dejavu' 'libglvnd' 'icu' 'openssl' 'zlib')
+provides=("course-downloader-studio=$pkgver")
+conflicts=('course-downloader-studio')
+replaces=('course-downloader-studio')
+optdepends=('yt-dlp: downloads de vídeos públicos do YouTube')
 options=('!strip' '!debug')
 package() {
   cp -a "$startdir/pkg-content/." "$pkgdir/"
