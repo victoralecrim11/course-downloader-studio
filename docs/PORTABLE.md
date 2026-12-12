@@ -3,7 +3,7 @@
 ## Versão em um único EXE (recomendada)
 1. Abra https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-ci.yml
 2. Selecione uma execução bem-sucedida da branch main.
-3. Em Artifacts, baixe CourseDownloaderStudio-single-file-win-x64. O GitHub Actions entrega um ZIP contendo apenas CourseDownloaderStudio.exe (login pode ser necessário).
+3. Em Artifacts, baixe video-downloader-studio-single-file-win-x64. O GitHub Actions entrega um ZIP contendo apenas video-downloader-studio-win-x64-single.exe (login pode ser necessário).
 4. Extraia o EXE e execute. Não há DLLs separadas do Studio para copiar. Os motores devem ser instalados separadamente.
 5. Use apenas em dispositivos autorizados e para conteúdos cujo download seja permitido.
 
@@ -29,7 +29,7 @@ A saída padrão é artifacts/CourseDownloaderStudio-single-file. Use um diretó
 A versão anterior em pasta continua disponível pelo script ./scripts/publish-portable.ps1. Mantenha seus arquivos auxiliares juntos. Não altere restrições de segurança do dispositivo para executar a aplicação.
 
 ## Formatos alternativos
-O workflow também disponibiliza CourseDownloaderStudio-multi-file-win-x64 como alternativa ao EXE único, com o mesmo código e funcionalidades. Os dois scripts de publicação executam o teste de regressão de importação TXT e atualização da barra de progresso WPF antes de aprovar o pacote. O problema de fechamento durante a importação era uma associação TwoWay a uma propriedade somente leitura, não o empacotamento.
+O workflow também disponibiliza video-downloader-studio-multi-file-win-x64 como alternativa ao EXE único, com o mesmo código e funcionalidades. Os dois scripts de publicação executam o teste de regressão de importação TXT e atualização da barra de progresso WPF antes de aprovar o pacote. O problema de fechamento durante a importação era uma associação TwoWay a uma propriedade somente leitura, não o empacotamento.
 
 
 ## Publicação local e limpeza de versões antigas

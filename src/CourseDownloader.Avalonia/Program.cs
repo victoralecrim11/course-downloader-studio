@@ -31,7 +31,7 @@ internal static class Program
                 if(!string.IsNullOrEmpty(typeof(Program).Assembly.Location))throw new InvalidDataException("Esperado executável single-file.");
                 CourseDownloader.Desktop.LicenseNotices.Verify();
                 if(typeof(Program).Assembly.GetName().Version?.ToString(3)!=AppVersion.ToString(3))throw new InvalidDataException("Versão do assembly e versão do Studio divergentes.");
-                if(Path.GetFileName(Environment.ProcessPath)=="CourseDownloaderStudio-linux-x64-single" && CourseDownloader.Core.ReleaseUpdater.CurrentAsset()!="CourseDownloaderStudio-linux-x64-single")throw new InvalidDataException("Atualizador não reconheceu o formato single-file.");
+                if(Path.GetFileName(Environment.ProcessPath) is ("CourseDownloaderStudio-linux-x64-single" or "video-downloader-studio-linux-x64-single") && CourseDownloader.Core.ReleaseUpdater.CurrentAsset()!="video-downloader-studio-linux-x64-single")throw new InvalidDataException("Atualizador não reconheceu o formato single-file.");
                 Console.WriteLine("PASS: single-file Linux and embedded license notices");return 0;
             }
             catch(Exception ex){Console.Error.WriteLine(ex.Message);return 1;}

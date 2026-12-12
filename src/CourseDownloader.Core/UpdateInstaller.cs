@@ -27,10 +27,11 @@ public sealed class PreparedUpdate : IDisposable
 
 public static class UpdateInstaller
 {
-    public static bool Supported(string asset) =>
-        OperatingSystem.IsWindows() && asset=="CourseDownloaderStudio-win-x64-single.exe"
-        || OperatingSystem.IsLinux() && (asset=="CourseDownloaderStudio-linux-x64.pkg.tar.zst"
-            || asset=="CourseDownloaderStudio-linux-amd64.deb" || asset=="CourseDownloaderStudio-linux-x64.AppImage" || asset=="CourseDownloaderStudio-linux-x64-single");
+    public static bool Supported(string asset) => SupportedCanonical(ReleaseUpdater.CanonicalAsset(asset));
+    private static bool SupportedCanonical(string asset) =>
+        OperatingSystem.IsWindows() && asset=="video-downloader-studio-win-x64-single.exe"
+        || OperatingSystem.IsLinux() && (asset=="video-downloader-studio-linux-x64.pkg.tar.zst"
+            || asset=="video-downloader-studio-linux-amd64.deb" || asset=="video-downloader-studio-linux-x64.AppImage" || asset=="video-downloader-studio-linux-x64-single");
 
     // Also used by tests: never install a package whose bytes have changed since download.
     public static async Task VerifyFileAsync(StudioUpdate update,string path,CancellationToken token)
@@ -46,7 +47,7 @@ public static class UpdateInstaller
 
     public static async Task<PreparedUpdate> PrepareAsync(StudioUpdate update,string path,CancellationToken token)
     {
-        if(!Supported(update.AssetName)||ReleaseUpdater.CurrentAsset()!=update.AssetName)
+        if(!Supported(update.AssetName)||!ReleaseUpdater.SameFormat(ReleaseUpdater.CurrentAsset(),update.AssetName))
             throw new IOException("Este formato requer instalação manual.");
         if(!string.Equals(Path.GetFileName(path),update.AssetName,StringComparison.Ordinal))
             throw new IOException("Nome do pacote não corresponde à atualização.");
@@ -81,7 +82,7 @@ public static class UpdateInstaller
     private static ProcessStartInfo WindowsCommand(string folder,string file,StudioUpdate update)
     {
         var target=Environment.ProcessPath??throw new IOException("Executável não identificado.");
-        if(!new[]{"CourseDownloaderStudio.exe","CourseDownloaderStudio-win-x64-single.exe"}.Contains(Path.GetFileName(target),StringComparer.OrdinalIgnoreCase)||
+        if(!new[]{"CourseDownloaderStudio.exe","CourseDownloaderStudio-win-x64-single.exe","video-downloader-studio-win-x64-single.exe"}.Contains(Path.GetFileName(target),StringComparer.OrdinalIgnoreCase)||
             !File.Exists(target)||File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint))
             throw new IOException("Executável não reconhecido; instale manualmente.");
         var exe=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System),"WindowsPowerShell","v1.0","powershell.exe");
@@ -103,13 +104,13 @@ public static class UpdateInstaller
     {
         var kind=update.AssetName.EndsWith(".deb",StringComparison.Ordinal)?"deb":
             update.AssetName.EndsWith(".pkg.tar.zst",StringComparison.Ordinal)?"arch":
-            update.AssetName=="CourseDownloaderStudio-linux-x64-single"?"single":"appimage";
+            ReleaseUpdater.CanonicalAsset(update.AssetName)=="video-downloader-studio-linux-x64-single"?"single":"appimage";
         var target=kind=="appimage"?Environment.GetEnvironmentVariable("APPIMAGE")??"":
             kind=="single"?Environment.ProcessPath??"":"";
         if((kind=="appimage"||kind=="single")&&(!Path.IsPathFullyQualified(target)||!File.Exists(target)||
             File.GetAttributes(target).HasFlag(FileAttributes.ReparsePoint)))
             throw new IOException("Executável não reconhecido; instale manualmente.");
-        if(kind=="single"&&(!new[]{"CourseDownloaderStudio.Avalonia","CourseDownloaderStudio-linux-x64-single"}.Contains(Path.GetFileName(target),StringComparer.Ordinal)||
+        if(kind=="single"&&(!new[]{"CourseDownloaderStudio.Avalonia","CourseDownloaderStudio-linux-x64-single","video-downloader-studio-linux-x64-single"}.Contains(Path.GetFileName(target),StringComparer.Ordinal)||
             target.StartsWith("/opt/",StringComparison.Ordinal)))
             throw new IOException("Executável portátil não reconhecido; instale manualmente.");
         var tool=kind=="arch"?"/usr/bin/pacman":"/usr/bin/apt";

@@ -23,17 +23,17 @@ if [[ "${STUDIO_REPO_VALIDATION_ONLY:-0}" == 1 ]]; then
       pacman -Syu --noconfirm --needed ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig ttf-dejavu libglvnd icu openssl zlib
       useradd -m builder
       install -d -o builder -g builder /home/builder/output
-      runuser -u builder -- bash /source/scripts/package-linux.sh arch /assets/CourseDownloaderStudio-linux-x64.tar.gz /home/builder/output "$VERSION" "$COMMIT"
+      runuser -u builder -- bash /source/scripts/package-linux.sh arch /assets/video-downloader-studio-linux-x64.tar.gz /home/builder/output "$VERSION" "$COMMIT"
       cp /home/builder/output/*.pkg.tar.zst /output/
     '
-    if tar --zstd -xOf "$assets/CourseDownloaderStudio-linux-x64.pkg.tar.zst" .PKGINFO | grep -Fx 'pkgname = course-downloader-studio' >/dev/null; then
+    if tar --zstd -xOf "$assets/video-downloader-studio-linux-x64.pkg.tar.zst" .PKGINFO | grep -Fx 'pkgname = course-downloader-studio' >/dev/null; then
         mkdir -p "$site/legacy"
         old="$site/legacy/course-downloader-studio-$version-1-x86_64.pkg.tar.zst"
-        install -m644 "$assets/CourseDownloaderStudio-linux-x64.pkg.tar.zst" "$old"
+        install -m644 "$assets/video-downloader-studio-linux-x64.pkg.tar.zst" "$old"
         sign "$old"
     fi
 else
-    install -m644 "$assets/CourseDownloaderStudio-linux-x64.pkg.tar.zst" "$archpkg"
+    install -m644 "$assets/video-downloader-studio-linux-x64.pkg.tar.zst" "$archpkg"
 fi
 info=$(tar --zstd -xOf "$archpkg" .PKGINFO)
 grep -Fx 'pkgname = video-downloader-studio' <<< "$info"
@@ -50,9 +50,9 @@ gpgv --keyring "$site/studio.gpg" "$arch/video-downloader-studio.db.sig" "$arch/
 deb="$apt/video-downloader-studio_${version}-1_amd64.deb"
 if [[ "${STUDIO_REPO_VALIDATION_ONLY:-0}" == 1 ]]; then
     # Candidate packaging on old approved payload; never publish these test packages.
-    bash "$repo/scripts/package-linux.sh" deb "$assets/CourseDownloaderStudio-linux-x64.tar.gz" "$apt" "$version" "$commit"
+    bash "$repo/scripts/package-linux.sh" deb "$assets/video-downloader-studio-linux-x64.tar.gz" "$apt" "$version" "$commit"
 else
-    install -m644 "$assets/CourseDownloaderStudio-linux-amd64.deb" "$deb"
+    install -m644 "$assets/video-downloader-studio-linux-amd64.deb" "$deb"
 fi
 dpkg-deb -f "$deb" Depends | grep -F 'libicu76 | libicu74 | libicu72' >/dev/null
 [[ "$(dpkg-deb -f "$deb" Package)" == video-downloader-studio && "$(dpkg-deb -f "$deb" Version)" == "$version-1" && "$(dpkg-deb -f "$deb" Architecture)" == amd64 ]]
@@ -71,9 +71,9 @@ Description: Transitional package for Video Downloader Studio
 CONTROL
 dpkg-deb --root-owner-group --build "$transition" "$apt/course-downloader-studio_${version}-1_amd64.deb"
 rm -rf "$transition"
-if [[ "${STUDIO_REPO_VALIDATION_ONLY:-0}" == 1 ]] && [[ "$(dpkg-deb -f "$assets/CourseDownloaderStudio-linux-amd64.deb" Package)" == course-downloader-studio ]]; then
+if [[ "${STUDIO_REPO_VALIDATION_ONLY:-0}" == 1 ]] && [[ "$(dpkg-deb -f "$assets/video-downloader-studio-linux-amd64.deb" Package)" == course-downloader-studio ]]; then
     fixture=$(mktemp -d); mkdir -p "$site/legacy"
-    dpkg-deb -R "$assets/CourseDownloaderStudio-linux-amd64.deb" "$fixture"
+    dpkg-deb -R "$assets/video-downloader-studio-linux-amd64.deb" "$fixture"
     sed -i "s/^Version: .*/Version: $version-0/" "$fixture/DEBIAN/control"
     dpkg-deb --root-owner-group --build "$fixture" "$site/legacy/course-downloader-studio-old.deb"
     rm -rf "$fixture"
@@ -85,7 +85,7 @@ mv "$release" "$apt/Release"
 gpg --batch --yes --local-user "$fingerprint" --digest-algo SHA256 --clearsign -o "$apt/InRelease" "$apt/Release"
 gpg --batch --yes --local-user "$fingerprint" --digest-algo SHA256 --armor --detach-sign -o "$apt/Release.gpg" "$apt/Release"
 gpgv --keyring "$site/studio.gpg" "$apt/InRelease"
-bash "$repo/scripts/package-fedora.sh" "$assets/CourseDownloaderStudio-linux-x64.tar.gz" "$version" "$commit" "$rpm_dir"
+bash "$repo/scripts/package-fedora.sh" "$assets/video-downloader-studio-linux-x64.tar.gz" "$version" "$commit" "$rpm_dir"
 rpmfile="$rpm_dir/video-downloader-studio-$version-1.x86_64.rpm"
 rpm -qp --obsoletes "$rpmfile" | grep -F 'course-downloader-studio'
 rpmsign --define "__gpg /usr/bin/gpg" --define "_gpg_name $fingerprint" --define "_gpg_digest_algo sha256" --addsign "$rpmfile"

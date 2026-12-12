@@ -237,6 +237,17 @@ var assetName="CourseDownloaderStudio-linux-x64.tar.gz";
 var releaseJson=System.Text.Json.JsonSerializer.Serialize(new{draft=false,prerelease=false,tag_name="v2.0.0",assets=new[]{new{name=assetName,state="uploaded",browser_download_url=ReleaseUpdater.ReleasesPage+"/download/v2.0.0/"+assetName,digest="sha256:"+digest,size=updateBytes.Length}}});
 var update=ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),assetName);
 Check(update?.Version==new Version(2,0,0),"New official release selected");
+var canonicalAsset=ReleaseUpdater.CanonicalAsset(assetName);
+var canonicalJson=releaseJson.Replace(assetName,canonicalAsset);
+Check(canonicalAsset=="video-downloader-studio-linux-x64.tar.gz","Canonical release name");
+Check(ReleaseUpdater.ParseRelease(canonicalJson,new Version(1,1,0),assetName)?.AssetName==canonicalAsset,"Canonical asset recognized");
+Check(ReleaseUpdater.ParseRelease(releaseJson,new Version(1,1,0),canonicalAsset)?.AssetName==assetName,"Legacy asset fallback");
+var both=releaseJson[..^2]+","+canonicalJson.Split("[",2)[1];
+Check(ReleaseUpdater.ParseRelease(both,new Version(1,1,0),assetName)?.AssetName==canonicalAsset,"Prefer canonical when both names exist");
+Check(ReleaseUpdater.CanonicalAsset("CourseDownloaderStudio-unknown.zip")=="CourseDownloaderStudio-unknown.zip","Unknown asset not aliased");
+Check(PortableUpdateInstaller.Supported(canonicalAsset)==OperatingSystem.IsLinux(),"Canonical portable installer");
+Check(UpdateInstaller.Supported("video-downloader-studio-linux-x64-single")==OperatingSystem.IsLinux(),"Canonical single installer");
+
 var renamedRelease=releaseJson.Replace(ReleaseUpdater.ReleasesPage,ReleaseUpdater.LegacyReleasesPage);
 var renamedUpdate=ReleaseUpdater.ParseRelease(renamedRelease,new Version(1,1,0),assetName);
 Check(renamedUpdate?.Version==new Version(2,0,0)&&renamedUpdate.DownloadUrl.AbsoluteUri.StartsWith(ReleaseUpdater.LegacyReleasesPage+"/download/",StringComparison.Ordinal),"Legacy repository URL preserves release discovery");

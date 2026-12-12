@@ -78,9 +78,9 @@ jobs:
           path: ${{ runner.temp }}/studio-license-linux/
           if-no-files-found: error
       - name: Verify Secret Service and Native Messaging across processes
-        run: bash scripts/verify-linux-secret-service.sh "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz"
+        run: bash scripts/verify-linux-secret-service.sh "$RUNNER_TEMP/course-studio-linux/video-downloader-studio-linux-x64-preview.tar.gz"
       - name: Build Debian package from verified portable
-        run: bash scripts/package-linux.sh deb "$RUNNER_TEMP/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/course-studio-linux"
+        run: bash scripts/package-linux.sh deb "$RUNNER_TEMP/course-studio-linux/video-downloader-studio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/course-studio-linux"
       - name: Verify Debian version and architecture
         run: |
           pkg=$(find "$RUNNER_TEMP/course-studio-linux" -maxdepth 1 -name "*.deb" -print -quit)
@@ -89,23 +89,23 @@ jobs:
       - name: Upload Debian preview
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-linux-amd64-deb-preview
+          name: video-downloader-studio-linux-amd64-deb-preview
           path: ${{ runner.temp }}/course-studio-linux/*.deb
           if-no-files-found: error
           retention-days: 30
       - name: Upload single executable Linux x64
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-single-file-linux-x64
-          path: ${{ runner.temp }}/course-studio-linux/CourseDownloaderStudio-linux-x64-single
+          name: video-downloader-studio-single-file-linux-x64
+          path: ${{ runner.temp }}/course-studio-linux/video-downloader-studio-linux-x64-single
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
       - name: Upload portable tarball
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-linux-x64-preview
-          path: ${{ runner.temp }}/course-studio-linux/CourseDownloaderStudio-linux-x64-preview.tar.gz
+          name: video-downloader-studio-linux-x64-preview
+          path: ${{ runner.temp }}/course-studio-linux/video-downloader-studio-linux-x64-preview.tar.gz
           if-no-files-found: error
           retention-days: 30
 
@@ -122,7 +122,7 @@ jobs:
         run: python scripts/ci-release-version.py --apply
       - uses: actions/download-artifact@v4
         with:
-          name: CourseDownloaderStudio-linux-x64-preview
+          name: video-downloader-studio-linux-x64-preview
           path: ${{ runner.temp }}/arch-input
       - name: Build and verify Arch package in isolated container
         run: |
@@ -135,7 +135,7 @@ jobs:
               pacman -Syu --noconfirm --needed git ffmpeg libsecret libx11 libxext libxrandr libxi libxcursor libice libsm fontconfig ttf-dejavu libglvnd icu openssl zlib xorg-server-xvfb xorg-xauth
               useradd -m builder
               install -d -o builder -g builder /home/builder/output
-              runuser -u builder -- bash /repo/scripts/package-linux.sh arch /input/CourseDownloaderStudio-linux-x64-preview.tar.gz /home/builder/output
+              runuser -u builder -- bash /repo/scripts/package-linux.sh arch /input/video-downloader-studio-linux-x64-preview.tar.gz /home/builder/output
               pkg=$(find /home/builder/output -maxdepth 1 -name "*.pkg.tar.zst" -print -quit)
               test -n "$pkg"
               pacman -U --noconfirm "$pkg"
@@ -152,7 +152,7 @@ jobs:
             '
       - uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-arch-x86_64-preview
+          name: video-downloader-studio-arch-x86_64-preview
           path: ${{ runner.temp }}/arch-output/*.pkg.tar.zst
           if-no-files-found: error
           retention-days: 30
@@ -169,7 +169,7 @@ jobs:
         run: python scripts/ci-release-version.py --apply
       - uses: actions/download-artifact@v4
         with:
-          name: CourseDownloaderStudio-linux-x64-preview
+          name: video-downloader-studio-linux-x64-preview
           path: ${{ runner.temp }}/appimage-input
       - name: Prepare versioned official AppImage tools
         env:
@@ -195,11 +195,11 @@ jobs:
         run: |
           export APPIMAGETOOL="$RUNNER_TEMP/appimagetool"
           export APPIMAGETOOL_RUNTIME_FILE="$RUNNER_TEMP/appimage-runtime"
-          bash scripts/package-linux.sh appimage "$RUNNER_TEMP/appimage-input/CourseDownloaderStudio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/appimage-output"
-          xvfb-run -a "$RUNNER_TEMP/appimage-output/CourseDownloaderStudio-x86_64-preview.AppImage" --verify-ui
+          bash scripts/package-linux.sh appimage "$RUNNER_TEMP/appimage-input/video-downloader-studio-linux-x64-preview.tar.gz" "$RUNNER_TEMP/appimage-output"
+          xvfb-run -a "$RUNNER_TEMP/appimage-output/video-downloader-studio-x86_64-preview.AppImage" --verify-ui
       - uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-AppImage-x86_64-preview
+          name: video-downloader-studio-appimage-x86_64-preview
           path: ${{ runner.temp }}/appimage-output/*.AppImage
           if-no-files-found: error
           retention-days: 30

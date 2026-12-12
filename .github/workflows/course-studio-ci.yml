@@ -47,7 +47,7 @@ jobs:
       - name: Upload extension source
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderCapture-Chrome-Edge
+          name: video-downloader-capture-chrome-edge
           path: extensions/course-downloader-capture/
           if-no-files-found: error
       - name: Build
@@ -95,12 +95,16 @@ jobs:
             Remove-Item -LiteralPath $config -Force -ErrorAction SilentlyContinue
             Remove-Item Env:CourseStudioOAuthConfig -ErrorAction SilentlyContinue
           }
+      - name: Stage release-named single EXE
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        shell: pwsh
+        run: Copy-Item -LiteralPath "${{ runner.temp }}/CourseDownloaderStudio-single-file/CourseDownloaderStudio.exe" -Destination "${{ runner.temp }}/video-downloader-studio-win-x64-single.exe"
       - name: Upload single EXE
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-single-file-win-x64
-          path: ${{ runner.temp }}/CourseDownloaderStudio-single-file/CourseDownloaderStudio.exe
+          name: video-downloader-studio-single-file-win-x64
+          path: ${{ runner.temp }}/video-downloader-studio-win-x64-single.exe
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
@@ -135,7 +139,7 @@ jobs:
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         uses: actions/upload-artifact@v4
         with:
-          name: CourseDownloaderStudio-multi-file-win-x64
+          name: video-downloader-studio-multi-file-win-x64
           path: ${{ runner.temp }}/CourseDownloaderStudio-win-x64/
           if-no-files-found: error
           retention-days: 30

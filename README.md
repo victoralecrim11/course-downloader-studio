@@ -28,13 +28,13 @@ Para Windows, o Studio é portátil x64 e não exige Python nem instalação sep
 
 1. Abra o [GitHub Actions](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-ci.yml) e selecione uma execução bem-sucedida da branch `main`.
 2. Baixe um dos artefatos abaixo (o GitHub pode solicitar login).
-3. Extraia o ZIP e execute `CourseDownloaderStudio.exe`.
+3. Extraia o ZIP e execute `video-downloader-studio-win-x64-single.exe` (single-file) ou `CourseDownloaderStudio.exe` (multi-file).
 
 | Pacote | Formato |
 | --- | --- |
-| `CourseDownloaderStudio-single-file-win-x64` | Executável único (recomendado). |
-| `CourseDownloaderStudio-multi-file-win-x64` | Executável e dependências em uma pasta; mantenha os arquivos juntos. |
-| `CourseDownloaderCapture-Chrome-Edge` | Extensão para instalação local autorizada. |
+| `video-downloader-studio-single-file-win-x64` | Executável único (recomendado). |
+| `video-downloader-studio-multi-file-win-x64` | Executável e dependências em uma pasta; mantenha os arquivos juntos. |
+| `video-downloader-capture-chrome-edge` | Extensão para instalação local autorizada. |
 
 No Windows, instale os motores externos FFmpeg e N_m3u8DL-RE conforme [PORTABLE.md](docs/PORTABLE.md). O Studio não inclui mais os binários herdados. Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Para instalações estáveis, utilize [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases) ou o atualizador interno; os artefatos do Actions expiram.
 
@@ -124,4 +124,4 @@ O Video Downloader Studio possui uma solução própria, desenvolvida a partir d
 
 O login reutiliza a configuração OAuth protegida; o atualizador consulta as versões oficiais e baixa o pacote compatível após confirmação. Consulte [Atualizações e OAuth](docs/UPDATES.md) para configuração inicial e publicação de releases.
 
-Para Linux portátil, prefira o artefato `CourseDownloaderStudio-single-file-linux-x64` (um binário ELF x64). Consulte [LINUX.md](docs/LINUX.md) para permissões de execução, motores externos e integração do navegador.
+Para Linux portátil, prefira o artefato `video-downloader-studio-single-file-linux-x64` (um binário ELF x64). Consulte [LINUX.md](docs/LINUX.md) para permissões de execução, motores externos e integração do navegador.

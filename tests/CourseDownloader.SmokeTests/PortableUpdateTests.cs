@@ -12,9 +12,11 @@ internal static class PortableUpdateTests
         try
         {
             foreach(bool zip in new[]{true,false})
+            foreach(bool legacy in new[]{true,false})
             {
-                var folder=Directory.CreateDirectory(Path.Combine(root,zip?"zip":"tar")).FullName;
-                var file=Path.Combine(folder,zip?"CourseDownloaderStudio-win-x64-multi.zip":"CourseDownloaderStudio-linux-x64.tar.gz");
+                var folder=Directory.CreateDirectory(Path.Combine(root,(zip?"zip":"tar")+(legacy?"-legacy":"-canonical"))).FullName;
+                var name=zip?"CourseDownloaderStudio-win-x64-multi.zip":"CourseDownloaderStudio-linux-x64.tar.gz";
+                var file=Path.Combine(folder,legacy?name:ReleaseUpdater.CanonicalAsset(name));
                 var executable=zip?"CourseDownloaderStudio.exe":"CourseDownloaderStudio.Avalonia";
                 var old=Directory.CreateDirectory(Path.Combine(folder,"old")).FullName;
                 File.WriteAllText(Path.Combine(old,"personal.txt"),"preserve");

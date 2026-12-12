@@ -25,19 +25,19 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 
 1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
 2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e download > Motores e opções avançadas e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
-3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), prefira o artefato **CourseDownloaderStudio-single-file-linux-x64**. Extraia o ZIP do GitHub: haverá somente o binário Linux, sem DLLs ou bibliotecas ao lado. Para instalação estável, prefira [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases); o asset avulso chama-se CourseDownloaderStudio-linux-x64-single e o pacote Arch termina em .pkg.tar.zst.
+3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), prefira o artefato **video-downloader-studio-single-file-linux-x64**. Extraia o ZIP do GitHub: haverá somente o binário Linux, sem DLLs ou bibliotecas ao lado. Para instalação estável, prefira [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases); o asset avulso chama-se video-downloader-studio-linux-x64-single e o pacote Arch termina em .pkg.tar.zst.
 
 ```bash
-chmod +x CourseDownloaderStudio-linux-x64-single
-./CourseDownloaderStudio-linux-x64-single
+chmod +x video-downloader-studio-linux-x64-single
+./video-downloader-studio-linux-x64-single
 ```
 
 O binário é um ELF Linux x86_64, não um .exe de Windows e não um AppImage. O runtime .NET está incluído; bibliotecas nativas podem ser extraídas automaticamente em cache pelo runtime. FFmpeg, N_m3u8DL-RE e dependências gráficas do sistema continuam externos. Não é necessário instalar o SDK .NET. Use Configurações > Salvar avisos de licenças para exportar os avisos incorporados. O atualizador reconhece o binário single-file e preserva backup ao substituir o arquivo. Não renomeie o binário se pretende usar a instalação automática.
 
-Como alternativa, o artefato CourseDownloaderStudio-linux-x64-preview contém o TAR.GZ com o mesmo executável único, documentação e script Native Messaging, sem DLLs externas:
+Como alternativa, o artefato video-downloader-studio-linux-x64-preview contém o TAR.GZ com o mesmo executável único, documentação e script Native Messaging, sem DLLs externas:
 
 ```bash
-tar -xzf CourseDownloaderStudio-linux-x64-preview.tar.gz
+tar -xzf video-downloader-studio-linux-x64-preview.tar.gz
 cd CourseDownloaderStudio-linux-x64-preview
 ./CourseDownloaderStudio.Avalonia
 ```
@@ -78,9 +78,9 @@ Troque chromium por chrome ou edge conforme o navegador. O script registra somen
 Com o tar.gz confiável produzido pelo script de publicação, em um checkout da branch:
 
 ```bash
-bash scripts/package-linux.sh arch artifacts/CourseDownloaderStudio-linux-x64-preview.tar.gz
-bash scripts/package-linux.sh deb artifacts/CourseDownloaderStudio-linux-x64-preview.tar.gz
-APPIMAGETOOL=/caminho/appimagetool bash scripts/package-linux.sh appimage artifacts/CourseDownloaderStudio-linux-x64-preview.tar.gz
+bash scripts/package-linux.sh arch artifacts/video-downloader-studio-linux-x64-preview.tar.gz
+bash scripts/package-linux.sh deb artifacts/video-downloader-studio-linux-x64-preview.tar.gz
+APPIMAGETOOL=/caminho/appimagetool bash scripts/package-linux.sh appimage artifacts/video-downloader-studio-linux-x64-preview.tar.gz
 ```
 
 Arch requer base-devel/makepkg, dependências instaladas e usuário não root. DEB requer dpkg-deb. AppImage requer appimagetool oficial e bibliotecas de sistema compatíveis. Os formatos não incluem FFmpeg nem N_m3u8DL-RE. Consulte os artefatos gerados e aprovados pelo CI; scripts não equivalem a pacote testado.
