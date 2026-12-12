@@ -19,17 +19,17 @@ if [[ -f /etc/arch-release ]]; then
   else
     echo "Existing repo stanza retained; verify its URL and SigLevel."
   fi
-  echo "Close Studio, then run: sudo pacman -Syu course-downloader-studio"
+  echo "Close Studio, then run: sudo pacman -Syu video-downloader-studio"
 elif [[ -f /etc/debian_version ]]; then
   sudo install -d -m755 /etc/apt/keyrings
   sudo install -m644 "$work/studio.gpg" /etc/apt/keyrings/video-downloader-studio.gpg
   printf 'Types: deb\nURIs: %s/apt\nSuites: ./\nArchitectures: amd64\nSigned-By: /etc/apt/keyrings/video-downloader-studio.gpg\n' "$base" | sudo tee /etc/apt/sources.list.d/video-downloader-studio.sources >/dev/null
-  echo "Close Studio, then run: sudo apt update && sudo apt install course-downloader-studio"
+  echo "Close Studio, then run: sudo apt update && sudo apt install video-downloader-studio"
 elif [[ -f /etc/fedora-release ]]; then
   sudo install -d -m755 /etc/pki/rpm-gpg
   sudo install -m644 "$work/studio.asc" /etc/pki/rpm-gpg/RPM-GPG-KEY-video-downloader-studio
   printf '[video-downloader-studio]\nname=Video Downloader Studio\nbaseurl=%s/fedora/$basearch\nenabled=1\ngpgcheck=1\nrepo_gpgcheck=1\ngpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-video-downloader-studio\n' "$base" | sudo tee /etc/yum.repos.d/video-downloader-studio.repo >/dev/null
-  echo "Close Studio, then run: sudo dnf install course-downloader-studio"
+  echo "Close Studio, then run: sudo dnf install video-downloader-studio"
 else
   echo "Unsupported distribution; no repository configured." >&2; exit 1
 fi

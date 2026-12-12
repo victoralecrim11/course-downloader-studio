@@ -20,11 +20,15 @@ install -m644 "$repo/packaging/linux/course-downloader-studio.desktop" "$stage/u
 install -m644 "$repo/packaging/linux/course-downloader-studio.svg" "$stage/usr/share/icons/hicolor/scalable/apps/"
 printf '%s\n' '#!/bin/sh' 'exec /opt/course-downloader-studio/CourseDownloaderStudio.Avalonia "$@"' > "$stage/usr/bin/course-downloader-studio"
 chmod 755 "$stage/usr/bin/course-downloader-studio"
+ln -s course-downloader-studio "$stage/usr/bin/video-downloader-studio"
 cat > "$work/studio.spec" <<'SPEC'
 %global debug_package %{nil}
 %global _build_id_links none
 %global __os_install_post %{nil}
-Name: course-downloader-studio
+Name: video-downloader-studio
+Provides: course-downloader-studio = %{studio_version}-%{release}
+Obsoletes: course-downloader-studio <= %{studio_version}-%{release}
+Suggests: yt-dlp
 Version: %{studio_version}
 Release: 1
 Summary: Video Downloader Studio
@@ -47,10 +51,11 @@ cp -a "%{studio_payload}/." "%{buildroot}/"
 %files
 /opt/course-downloader-studio
 /usr/bin/course-downloader-studio
+/usr/bin/video-downloader-studio
 /usr/share/applications/course-downloader-studio.desktop
 /usr/share/icons/hicolor/scalable/apps/course-downloader-studio.svg
 SPEC
 rpmbuild -bb --define "_topdir $work/rpm" --define "studio_version $version" --define "studio_payload $stage" "$work/studio.spec"
-pkg="$work/rpm/RPMS/x86_64/course-downloader-studio-$version-1.x86_64.rpm"
-test "$(rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "$pkg")" = "course-downloader-studio $version-1 x86_64"
+pkg="$work/rpm/RPMS/x86_64/video-downloader-studio-$version-1.x86_64.rpm"
+test "$(rpm -qp --qf '%{NAME} %{VERSION}-%{RELEASE} %{ARCH}' "$pkg")" = "video-downloader-studio $version-1 x86_64"
 install -m644 "$pkg" "$out/"
