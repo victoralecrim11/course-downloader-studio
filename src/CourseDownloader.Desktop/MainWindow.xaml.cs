@@ -157,6 +157,7 @@ public partial class MainWindow : Window
         LibraryTools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         LibraryFooter.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         LibraryViewControls.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        LibraryFooterActions.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         var saved=verifyImport?null:LibraryPreferences.Load();
         Destination.Text=saved?.Path??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"Cursos");
         DirectDestination.IsChecked=saved?.Direct??false;
@@ -747,20 +748,24 @@ public partial class MainWindow : Window
     }
     private void ResizeLibrarySettings()
     {
-        if(LibrarySettingsScroll==null||LibraryToolsScroll==null||LibraryFooterScroll==null||LibraryLayout==null||LibraryViewRow==null||LessonGrid==null)return;
+        if(LibrarySettingsScroll==null||LibraryToolsScroll==null||LibraryFooterScroll==null||LibraryLayout==null||LibraryViewRow==null||LessonGrid==null||LibraryFooterActions==null)return;
         var height=LibraryLayout.ActualHeight;
         if(height<=0)return;
-        // Bound every auto-sized region so wrapped action rows cannot starve the table.
+        // Reserve the fixed download actions, view controls, and a usable table.
         var viewHeight=LibraryViewRow.ActualHeight;
-        var budget=Math.Max(0,height-viewHeight-80);
-        var tools=Math.Max(40,Math.Min(180,budget*0.38));
-        var footer=Math.Max(46,Math.Min(150,budget*0.31));
+        var actionsHeight=LibraryFooterActions.ActualHeight+12;
+        var reserve=LessonGrid.Visibility==Visibility.Collapsed?0:80;
+        var budget=Math.Max(0,height-viewHeight-actionsHeight-reserve);
+        // Allocate full command rows when possible; status can scroll but actions stay pinned.
+        var status=Math.Clamp(budget*0.19,34,78);
+        var tools=Math.Clamp(budget*0.38,45,160);
         LibraryToolsScroll.MaxHeight=tools;
-        LibraryFooterScroll.MaxHeight=footer;
-        var remaining=Math.Max(40,height-viewHeight-tools-footer-80);
+        LibraryFooterScroll.MaxHeight=status;
+        var remaining=Math.Max(42,budget-tools-status);
+        // Wide/tall windows should show the entire form rather than a fixed percentage.
         var limit=LessonGrid.Visibility==Visibility.Collapsed
-            ?Math.Max(48,height-viewHeight-LibraryToolsScroll.ActualHeight-LibraryFooterScroll.ActualHeight)
-            :Math.Min(Math.Max(48,height*0.38),remaining);
+            ?Math.Max(48,height-viewHeight-actionsHeight-LibraryToolsScroll.ActualHeight-LibraryFooterScroll.ActualHeight)
+            :remaining;
         if(Math.Abs(LibrarySettingsScroll.MaxHeight-limit)>0.5||double.IsPositiveInfinity(LibrarySettingsScroll.MaxHeight))LibrarySettingsScroll.MaxHeight=limit;
     }
     private void HideTableClick(object sender,RoutedEventArgs e)

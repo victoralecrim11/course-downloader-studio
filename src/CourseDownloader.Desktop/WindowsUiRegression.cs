@@ -50,7 +50,14 @@ internal static class WindowsUiRegression
         var height=(int)Math.Ceiling(visual.ActualHeight);
         Require(width>0&&height>0,"Invalid screenshot bounds");
         var bitmap=new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
-        bitmap.Render(visual);
+        var drawing=new DrawingVisual();
+        using(var dc=drawing.RenderOpen())
+        {
+            var bounds=new Rect(0,0,width,height);
+            dc.DrawRectangle(window.Background,null,bounds);
+            dc.DrawRectangle(new VisualBrush(visual){Stretch=Stretch.Fill},null,bounds);
+        }
+        bitmap.Render(drawing);
         var encoder=new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
         using var output=File.Create(Path.Combine(folder,name+".png"));
@@ -79,6 +86,9 @@ internal static class WindowsUiRegression
                 var tab=(TabItem)tabs.Items[0];
                 Require(Color(Part<Border>(tab,"TabChrome").Background)=="#ff1d4ed8","Selected tab is not blue.");
                 var table=(DataGrid)window.FindName("LessonGrid");
+                var action=(Button)window.FindName("StartButton");
+                var actionBottom=action.TranslatePoint(new Point(0,action.ActualHeight),window).Y;
+                Require(actionBottom<=window.ActualHeight-8,$"Download action outside window: {actionBottom} / {window.ActualHeight}");
                 Require(table.ActualHeight>=64&&((RowDefinition)window.FindName("LibraryTableRow")).ActualHeight>=64,$"Library table collapsed or clipped: {width}x{height}, row={((RowDefinition)window.FindName("LibraryTableRow")).ActualHeight}, window={window.ActualHeight}.");
                 Save(window,$"{width:0}x{height:0}-{(dark?"dark":"light")}-library");
                 // Exercise actual editable and selected-value templates, not just Control.Background.

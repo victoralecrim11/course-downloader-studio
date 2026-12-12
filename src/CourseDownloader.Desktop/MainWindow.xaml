@@ -1,6 +1,6 @@
 <Window x:Class="CourseDownloader.Desktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:CourseDownloader.Desktop" Title="Video Downloader Studio" Width="1280" Height="800" MinWidth="850" MinHeight="560" WindowState="Maximized" Background="{DynamicResource StudioBackground}" Foreground="{DynamicResource StudioText}" WindowStartupLocation="CenterScreen" Closing="WindowClosing">
   <Window.Resources>
-    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="10,5"/><Setter Property="Margin" Value="0,0,8,6"/><Setter Property="Cursor" Value="Hand"/></Style>
+    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="9,4"/><Setter Property="MinHeight" Value="30"/><Setter Property="Margin" Value="0,0,6,4"/><Setter Property="Cursor" Value="Hand"/></Style>
     <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}"><Setter Property="Padding" Value="6,4"/><Setter Property="Margin" Value="0,3,0,5"/></Style>
     <Style x:Key="ThemeSwitchStyle" TargetType="ToggleButton">
       <Setter Property="Foreground" Value="#F8FAFC"/>
@@ -57,7 +57,7 @@
       </Setter>
     </Style>
   </Window.Resources>
-  <Grid Margin="12">
+  <Grid Margin="12" Background="{DynamicResource StudioBackground}">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
     <Border Background="{DynamicResource StudioHeader}" CornerRadius="10" Padding="12,6" Margin="0,0,0,8">
       <DockPanel LastChildFill="True"><ToggleButton x:Name="ThemeToggle" Style="{StaticResource ThemeSwitchStyle}" DockPanel.Dock="Right" VerticalAlignment="Center" Margin="12,0,0,0" Content="Tema escuro" ToolTip="Alternar entre tema claro e escuro" AutomationProperties.Name="Tema escuro" Checked="ThemeChanged" Unchecked="ThemeChanged"/><Button x:Name="UpdatesHeader" Content="Atualizações" DockPanel.Dock="Right" VerticalAlignment="Center" Click="UpdatesOpenClick" Margin="8,0"/><StackPanel><TextBlock Text="VIDEO DOWNLOADER STUDIO" Foreground="White" FontSize="20" FontWeight="Bold"/><TextBlock Text="Biblioteca de aulas • .NET 10" Foreground="#B8C5DB" Margin="0,5,0,0"/></StackPanel></DockPanel>
@@ -106,7 +106,7 @@
       </Expander>
     </Border></ScrollViewer>
     <ScrollViewer Grid.Row="2" x:Name="LibraryToolsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="LibraryTools" Margin="0,0,0,5">
-            <WrapPanel Margin="0,0,0,5" x:Name="CompilationOptions">
+            <WrapPanel Margin="0,0,0,3" x:Name="CompilationOptions">
         <TextBlock Text="Formato de saída" VerticalAlignment="Center" Margin="0,0,8,0" Foreground="{DynamicResource StudioText}"/>
         <ComboBox x:Name="OutputMode" SelectedIndex="0" Width="245" Margin="0,0,8,4">
           <ComboBoxItem Content="MP4 por aula (original)"/><ComboBoxItem Content="MP4 único por módulo"/><ComboBoxItem Content="MP4 único do curso"/>
@@ -144,12 +144,13 @@
         <DataGridTextColumn x:Name="EtaColumn" Header="Restante" Visibility="Collapsed" Binding="{Binding EtaText, Mode=OneWay}" Width="90" IsReadOnly="True"/>
       </DataGrid.Columns>
     </DataGrid>
-    <ScrollViewer Grid.Row="5" x:Name="LibraryFooterScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel x:Name="LibraryFooter" Margin="0,6,0,0">
+    <StackPanel Grid.Row="5" x:Name="LibraryFooter" Margin="0,6,0,0"><ScrollViewer x:Name="LibraryFooterScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
       <CheckBox x:Name="Authorized" Content="Tenho autorização para baixar estes vídeos e para executar a ferramenta neste computador." Margin="0,0,0,4"/>
       <ProgressBar x:Name="Progress" Height="8" Minimum="0" Maximum="1"/>
       <TextBlock x:Name="Metrics" Text="Ativos: 0 | Velocidade: — | Restante: —" Foreground="{DynamicResource StudioMuted}" Margin="0,3,0,0"/><TextBlock x:Name="Summary" Text="Selecione uma pasta com MP4 ou importe uma lista de aulas." Margin="0,3,0,4" TextWrapping="Wrap"/>
-      <WrapPanel><Button x:Name="StartButton" Content="Baixar / tentar novamente" Background="{DynamicResource StudioActionBlue}" Foreground="White" FontWeight="SemiBold" Click="StartClick" ToolTip="Inicia downloads autorizados ou tenta novamente os que falharam."/><Button x:Name="CancelButton" Content="Cancelar" Click="CancelClick" IsEnabled="False" Background="{DynamicResource StudioActionRed}" Foreground="White" ToolTip="Cancela a operação ou fecha a janela sem confirmar."/><Button x:Name="PauseButton" Content="Pausar aula" Click="PauseClick" IsEnabled="False" Background="{DynamicResource StudioActionAmber}" Foreground="White" ToolTip="Pausa o download selecionado."/><Button x:Name="ResumeButton" Content="Retomar aula" Click="ResumeClick" IsEnabled="False" Background="{DynamicResource StudioActionGreen}" Foreground="White" ToolTip="Retoma o download selecionado."/><Button Content="Abrir pasta de destino" Click="OpenClick" ToolTip="Abre a pasta dos vídeos no explorador."/></WrapPanel>
     </StackPanel></ScrollViewer>
+      <WrapPanel x:Name="LibraryFooterActions" Margin="0,4,0,0"><Button x:Name="StartButton" Content="Baixar / tentar novamente" Background="{DynamicResource StudioActionBlue}" Foreground="White" FontWeight="SemiBold" Click="StartClick" ToolTip="Inicia downloads autorizados ou tenta novamente os que falharam."/><Button x:Name="CancelButton" Content="Cancelar" Click="CancelClick" IsEnabled="False" Background="{DynamicResource StudioActionRed}" Foreground="White" ToolTip="Cancela a operação ou fecha a janela sem confirmar."/><Button x:Name="PauseButton" Content="Pausar aula" Click="PauseClick" IsEnabled="False" Background="{DynamicResource StudioActionAmber}" Foreground="White" ToolTip="Pausa o download selecionado."/><Button x:Name="ResumeButton" Content="Retomar aula" Click="ResumeClick" IsEnabled="False" Background="{DynamicResource StudioActionGreen}" Foreground="White" ToolTip="Retoma o download selecionado."/><Button Content="Abrir pasta de destino" Click="OpenClick" ToolTip="Abre a pasta dos vídeos no explorador."/></WrapPanel>
+    </StackPanel>
         </Grid>
       </TabItem>
       <TabItem Header="Extensão" ToolTip="Receba listas da extensão ou importe arquivos exportados."><local:IntegrationPanel x:Name="CapturePanel"/></TabItem>
