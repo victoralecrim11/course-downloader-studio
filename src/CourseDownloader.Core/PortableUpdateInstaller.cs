@@ -10,23 +10,24 @@ public static class PortableUpdateInstaller
 {
     private const long MaxExpandedBytes=3L*1024*1024*1024;
     private const int MaxEntries=10000;
-    private const string ZipName="CourseDownloaderStudio-win-x64-multi.zip";
-    private const string TarName="CourseDownloaderStudio-linux-x64.tar.gz";
+    private const string ZipName="video-downloader-studio-win-x64-multi.zip";
+    private const string TarName="video-downloader-studio-linux-x64.tar.gz";
     private const string TarRoot="CourseDownloaderStudio-linux-x64-preview";
 
-    public static bool Supported(string asset) =>
+    public static bool Supported(string asset) => SupportedCanonical(ReleaseUpdater.CanonicalAsset(asset));
+    private static bool SupportedCanonical(string asset) =>
         (OperatingSystem.IsWindows()&&asset==ZipName)||(OperatingSystem.IsLinux()&&asset==TarName);
 
     public static async Task<string> InstallAsync(StudioUpdate update,string path,CancellationToken token)
     {
-        if(!Supported(update.AssetName)||ReleaseUpdater.CurrentAsset()!=update.AssetName)
+        if(!Supported(update.AssetName)||!ReleaseUpdater.SameFormat(ReleaseUpdater.CurrentAsset(),update.AssetName))
             throw new IOException("Formato portátil incompatível.");
         return await InstallArchiveAsync(update,path,token);
     }
 
     internal static async Task<string> InstallArchiveAsync(StudioUpdate update,string path,CancellationToken token)
     {
-        if(update.AssetName is not (ZipName or TarName)||Path.GetFileName(path)!=update.AssetName)
+        if(ReleaseUpdater.CanonicalAsset(update.AssetName) is not (ZipName or TarName)||Path.GetFileName(path)!=update.AssetName)
             throw new IOException("Pacote portátil inválido.");
         if(update.Version.Major<0||update.Version.Minor<0||update.Version.Build<0||update.Version.Revision>=0)
             throw new IOException("Versão inválida.");
@@ -57,7 +58,7 @@ public static class PortableUpdateInstaller
                     if(++count>MaxEntries||size<0||size>MaxExpandedBytes-total)throw new IOException("Limite de extração excedido.");
                     total+=size;
                 }
-                if(update.AssetName==ZipName)
+                if(ReleaseUpdater.CanonicalAsset(update.AssetName)==ZipName)
                 {
                     using var archive=new ZipArchive(stream,ZipArchiveMode.Read);
                     foreach(var entry in archive.Entries)
@@ -102,9 +103,9 @@ public static class PortableUpdateInstaller
                     }
                 }
             },token);
-            var executable=Path.Combine(stage,update.AssetName==ZipName?"CourseDownloaderStudio.exe":"CourseDownloaderStudio.Avalonia");
+            var executable=Path.Combine(stage,ReleaseUpdater.CanonicalAsset(update.AssetName)==ZipName?"CourseDownloaderStudio.exe":"CourseDownloaderStudio.Avalonia");
             if(!File.Exists(executable)||new FileInfo(executable).Length==0)throw new IOException("Executável esperado ausente.");
-            if(update.AssetName==TarName&&OperatingSystem.IsLinux()&&!File.GetUnixFileMode(executable).HasFlag(UnixFileMode.UserExecute))
+            if(ReleaseUpdater.CanonicalAsset(update.AssetName)==TarName&&OperatingSystem.IsLinux()&&!File.GetUnixFileMode(executable).HasFlag(UnixFileMode.UserExecute))
                 throw new IOException("Executável Linux sem permissão de execução.");
             token.ThrowIfCancellationRequested();
             Directory.Move(stage,destination);

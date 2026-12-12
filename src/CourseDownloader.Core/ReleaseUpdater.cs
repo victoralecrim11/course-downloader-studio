@@ -33,21 +33,29 @@ public static class ReleaseUpdater
     internal const string ReleaseApi="https://api.github.com/repositories/1489882924/releases/latest";
     private static bool TrustedDownloadUrl(string? url,string tag,string assetName)=>
         url==ReleasesPage+"/download/"+tag+"/"+assetName||url==LegacyReleasesPage+"/download/"+tag+"/"+assetName;
+    private static readonly string[] AssetSuffixes=["win-x64-single.exe","win-x64-multi.zip","linux-x64-single","linux-x64.pkg.tar.zst","linux-amd64.deb","linux-x64.tar.gz","linux-x64.AppImage"];
+    public static string CanonicalAsset(string asset)
+    {
+        const string legacy="CourseDownloaderStudio-";
+        return asset.StartsWith(legacy,StringComparison.Ordinal)&&AssetSuffixes.Contains(asset[legacy.Length..],StringComparer.Ordinal)
+            ?"video-downloader-studio-"+asset[legacy.Length..]:asset;
+    }
+    public static bool SameFormat(string? left,string right)=>left!=null&&CanonicalAsset(left)==CanonicalAsset(right);
     private const long MaxBytes=1024L*1024*1024;
     public static string? CurrentAsset()
     {
         if(RuntimeInformation.ProcessArchitecture!=Architecture.X64)return null;
         if(OperatingSystem.IsWindows())return File.Exists(Path.Combine(AppContext.BaseDirectory,"CourseDownloaderStudio.dll"))?
-            "CourseDownloaderStudio-win-x64-multi.zip":"CourseDownloaderStudio-win-x64-single.exe";
+            "video-downloader-studio-win-x64-multi.zip":"video-downloader-studio-win-x64-single.exe";
         if(!OperatingSystem.IsLinux())return null;
-        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")))return "CourseDownloaderStudio-linux-x64.AppImage";
+        if(!string.IsNullOrEmpty(Environment.GetEnvironmentVariable("APPIMAGE")))return "video-downloader-studio-linux-x64.AppImage";
         if(AppContext.BaseDirectory.StartsWith("/opt/course-downloader-studio/",StringComparison.Ordinal))
         {
-            if(File.Exists("/etc/arch-release"))return "CourseDownloaderStudio-linux-x64.pkg.tar.zst";
-            if(File.Exists("/etc/debian_version"))return "CourseDownloaderStudio-linux-amd64.deb";
+            if(File.Exists("/etc/arch-release"))return "video-downloader-studio-linux-x64.pkg.tar.zst";
+            if(File.Exists("/etc/debian_version"))return "video-downloader-studio-linux-amd64.deb";
             return null;
         }
-        return string.IsNullOrEmpty(System.Reflection.Assembly.GetEntryAssembly()?.Location) ? "CourseDownloaderStudio-linux-x64-single" : "CourseDownloaderStudio-linux-x64.tar.gz";
+        return string.IsNullOrEmpty(System.Reflection.Assembly.GetEntryAssembly()?.Location) ? "video-downloader-studio-linux-x64-single" : "video-downloader-studio-linux-x64.tar.gz";
     }
     private static HttpClient Client()
     {
@@ -62,19 +70,22 @@ public static class ReleaseUpdater
         var tag=root.GetProperty("tag_name").GetString()??"";
         if(!tag.StartsWith("v",StringComparison.Ordinal)||!Version.TryParse(tag[1..],out var version)
             ||version.Build<0||version.Revision>=0||tag!="v"+version||version<=current)return null;
-        foreach(var asset in root.GetProperty("assets").EnumerateArray())
+        // Prefer canonical assets; legacy names remain valid for older releases.
+        var candidates=root.GetProperty("assets").EnumerateArray().Where(a=>a.GetProperty("name").GetString() is string n&&SameFormat(n,assetName))
+            .OrderByDescending(a=>a.GetProperty("name").GetString()==CanonicalAsset(assetName));
+        foreach(var asset in candidates)
         {
-            if(asset.GetProperty("name").GetString()!=assetName)continue;
+            var actualName=asset.GetProperty("name").GetString()!;
             if(asset.GetProperty("state").GetString()!="uploaded")throw new IOException("Pacote não publicado completamente.");
             var expected=asset.GetProperty("browser_download_url").GetString();
-            if(!TrustedDownloadUrl(expected,tag,assetName))
+            if(!TrustedDownloadUrl(expected,tag,actualName))
                 throw new IOException("Endereço de atualização inesperado.");
             var digest=asset.GetProperty("digest").GetString()??"";
             if(!digest.StartsWith("sha256:",StringComparison.Ordinal)||digest.Length!=71||!digest[7..].All(Uri.IsHexDigit))
                 throw new IOException("Atualização sem SHA-256 verificável.");
             var size=asset.GetProperty("size").GetInt64();
             if(size<=0||size>MaxBytes)throw new IOException("Tamanho de atualização inválido.");
-            return new(version,assetName,new Uri(expected!),digest[7..],size);
+            return new(version,actualName,new Uri(expected!),digest[7..],size);
         }
         return null;
     }
@@ -162,9 +173,8 @@ public static class ReleaseUpdater
         if(!Path.IsPathFullyQualified(root)||!Directory.Exists(root)||File.GetAttributes(root).HasFlag(FileAttributes.ReparsePoint))return;
         var current=new Version(installed.Major,installed.Minor,Math.Max(0,installed.Build));
         const string prefix="CourseDownloaderStudio-v";
-        string[] names=["CourseDownloaderStudio-win-x64-single.exe","CourseDownloaderStudio-linux-x64-single",
-            "CourseDownloaderStudio-linux-x64.pkg.tar.zst","CourseDownloaderStudio-linux-amd64.deb",
-            "CourseDownloaderStudio-linux-x64.AppImage"];
+        string[] names=AssetSuffixes.Where(x=>x is not ("win-x64-multi.zip" or "linux-x64.tar.gz"))
+            .SelectMany(x=>new[]{"video-downloader-studio-"+x,"CourseDownloaderStudio-"+x}).ToArray();
         foreach(var folder in Directory.EnumerateDirectories(root,prefix+"*"))
         {
             var name=Path.GetFileName(folder);

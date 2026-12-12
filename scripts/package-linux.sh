@@ -87,7 +87,7 @@ PKG
    chmod 755 "$appdir/AppRun"
    args=()
    if [[ -n "${APPIMAGETOOL_RUNTIME_FILE:-}" ]]; then args+=(--runtime-file "$APPIMAGETOOL_RUNTIME_FILE"); fi
-   ARCH=x86_64 "$tool" "${args[@]}" "$appdir" "$out/CourseDownloaderStudio-x86_64-preview.AppImage"
+   ARCH=x86_64 "$tool" "${args[@]}" "$appdir" "$out/video-downloader-studio-x86_64-preview.AppImage"
    ;;
  *) echo "Formato inválido."; exit 2;;
 esac

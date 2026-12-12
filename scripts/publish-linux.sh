@@ -22,11 +22,11 @@ exe="$stage/$package/CourseDownloaderStudio.Avalonia"
 test -x "$exe"
 [[ "$(find "$stage/$package" -mindepth 1 -maxdepth 1 | wc -l)" == 1 ]] || { echo "Expected exactly one Linux executable before documentation" >&2; ls -la "$stage/$package"; exit 1; }
 mkdir "$stage/isolated"
-install -m 755 "$exe" "$stage/isolated/CourseDownloaderStudio-linux-x64-single"
-[[ "$("$stage/isolated/CourseDownloaderStudio-linux-x64-single" --version)" == "$version" ]] || { echo "Executable version mismatch" >&2; exit 1; }
-"$stage/isolated/CourseDownloaderStudio-linux-x64-single" --verify-package
+install -m 755 "$exe" "$stage/isolated/video-downloader-studio-linux-x64-single"
+[[ "$("$stage/isolated/video-downloader-studio-linux-x64-single" --version)" == "$version" ]] || { echo "Executable version mismatch" >&2; exit 1; }
+"$stage/isolated/video-downloader-studio-linux-x64-single" --verify-package
 if [[ "${VERIFY_LINUX_UI:-0}" == 1 ]]; then
-    xvfb-run -a "$stage/isolated/CourseDownloaderStudio-linux-x64-single" --verify-ui
+    xvfb-run -a "$stage/isolated/video-downloader-studio-linux-x64-single" --verify-ui
 fi
 install -m 644 "$stage/THIRD-PARTY-NOTICES.zip" "$stage/$package/THIRD-PARTY-NOTICES.zip"
 install -m 644 LICENSE "$stage/$package/LICENSE"
@@ -42,8 +42,8 @@ fi
 temp="$(mktemp -- "$out/.$package.XXXXXX")"
 tar -C "$stage" -czf "$temp" "$package"
 chmod 644 "$temp"
-mv -f -- "$temp" "$out/$package.tar.gz"
+mv -f -- "$temp" "$out/video-downloader-studio-linux-x64-preview.tar.gz"
 temp=""
-install -m 755 "$stage/isolated/CourseDownloaderStudio-linux-x64-single" "$out/CourseDownloaderStudio-linux-x64-single"
-echo "Pacote: $out/$package.tar.gz"
-echo "Executável único: $out/CourseDownloaderStudio-linux-x64-single"
+install -m 755 "$stage/isolated/video-downloader-studio-linux-x64-single" "$out/video-downloader-studio-linux-x64-single"
+echo "Pacote: $out/video-downloader-studio-linux-x64-preview.tar.gz"
+echo "Executável único: $out/video-downloader-studio-linux-x64-single"
