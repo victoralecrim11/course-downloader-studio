@@ -490,6 +490,7 @@ public partial class MainWindow : Window
 
     internal void VerifyImportRendering(string path)
     {
+        WindowsUiRegression.Verify(this,StudioTabs,ApplyTheme,CapturePanel,PublicationPanel,ThemeToggle.IsChecked==true);
         VerifyDialogThemes();
         if (SelectedCompilation != CompilationMode.Separate) throw new InvalidOperationException("Default download mode changed.");
         OutputMode.SelectedIndex = 1;
@@ -750,7 +751,7 @@ public partial class MainWindow : Window
         if(height<=0)return;
         var limit=LessonGrid.Visibility==Visibility.Collapsed
             ?Math.Max(48,height-LibraryLayout.RowDefinitions[2].ActualHeight-LibraryLayout.RowDefinitions[4].ActualHeight)
-            :Math.Max(76,height*0.34);
+            :Math.Max(64,Math.Min(height*0.38,height-LibraryTools.ActualHeight-LibraryFooter.ActualHeight-92));
         if(Math.Abs(LibrarySettingsScroll.MaxHeight-limit)>0.5||double.IsPositiveInfinity(LibrarySettingsScroll.MaxHeight))LibrarySettingsScroll.MaxHeight=limit;
     }
     private void HideTableClick(object sender,RoutedEventArgs e)
