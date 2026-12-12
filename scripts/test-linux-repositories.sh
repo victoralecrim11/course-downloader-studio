@@ -15,7 +15,7 @@ docker run --pull=never --rm -v "$site:/repo:ro" -e VERSION="$version" archlinux
     pacman -U --noconfirm /repo/legacy/*.pkg.tar.zst
     pacman -Q course-downloader-studio
     pacman -Syu --noconfirm
-    if pacman -Q course-downloader-studio >/dev/null 2>&1; then echo "Legacy package not replaced"; exit 1; fi
+    if pacman -Qq | grep -Fx course-downloader-studio >/dev/null; then echo "Legacy package not replaced"; exit 1; fi
   else
     pacman -Syu --noconfirm --needed video-downloader-studio
   fi
