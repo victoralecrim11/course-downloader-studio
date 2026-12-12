@@ -39,7 +39,9 @@ try {
     var titles = CourseManifest.ApplyTitles(preserved.Aulas.AsEnumerable().Reverse(), "Introducao 00:01:13\nFastAPI 00:15:51");
     Check(titles[0].Ordem == 1 && titles[0].Titulo == "Introducao" && titles[1].Titulo == "FastAPI" && titles[0].Url == preserved.Aulas[0].Url, "Titles matched by order and duration stripped");
     Invalid(() => CourseManifest.ApplyTitles(preserved.Aulas, "Unico"), "Title count mismatch");
-    Invalid(() => CourseManifest.FromText("https://example.com/video.mp4", "C"), "Reject non-M3U8 URL");
+    Check(MediaSources.Classify("https://example.com/video.mp4?token=x")==MediaKind.Direct,"Direct MP4 supported");
+    Check(MediaSources.Classify("https://example.com/manifest.mpd")==MediaKind.Dash,"DASH supported");
+    Invalid(() => CourseManifest.FromText("https://example.com/index.html", "C"), "Reject arbitrary page");
     var oldFile = Path.Combine(metaDir, CourseManifest.FileStem(preserved.Aulas[0]) + ".mp4");
     var newFile = Path.Combine(metaDir, CourseManifest.FileStem(titles[0]) + ".mp4");
     File.WriteAllText(oldFile, "original");
@@ -110,7 +112,13 @@ try {
 var mixed = CourseManifest.FromText("Introducao | https://example.com/a.m3u8\nhttps://example.com/b.m3u8?x=1,2 | FastAPI\nhttps://example.com/c.m3u8", "Curso");
 Check(mixed.Aulas[0].Titulo == "Introducao" && mixed.Aulas[1].Titulo == "FastAPI" && mixed.Aulas[1].Url == "https://example.com/b.m3u8?x=1,2", "Both title and URL orders supported");
 Check(CourseManifest.FileStem(mixed.Aulas[1]) == "002 - FastAPI" && mixed.Aulas[2].Titulo == "Aula 003", "Imported titles become ordered filenames");
-Invalid(() => CourseManifest.FromText("https://example.com/a.mp4 | Aula", "Curso"), "Reverse format still validates M3U8");
+Check(CourseManifest.FromText("https://example.com/a.webm | Aula", "Curso").Aulas[0].Titulo=="Aula","Reverse direct video URL");
+Check(MediaSources.YouTubeUrl("https://youtu.be/abcdefghijk?list=PLtest",false)=="https://www.youtube.com/watch?v=abcdefghijk","Single video canonicalization");
+Check(MediaSources.YouTubeUrl("https://www.youtube.com/watch?v=abcdefghijk&list=PLtest",true)=="https://www.youtube.com/playlist?list=PLtest","Playlist canonicalization");
+Invalid(()=>MediaSources.YouTubeUrl("https://youtube.com.evil.test/watch?v=abcdefghijk",false),"Reject spoofed host");
+Invalid(()=>CourseManifest.FromText("https://www.youtube.com/playlist?list=PLtest","C"),"Playlist requires selective import");
+var ytFixture=MediaSources.ParseYouTubeMetadata("""{"title":"Playlist","entries":[{"id":"abcdefghijk","title":"First"},{"id":"lmnopqrstuv","title":"Second"},{"id":"abcdefghijk","title":"Duplicate"},{"id":"12345678901","title":"Private","availability":"private"}]}""",true);
+Check(ytFixture.Aulas.Count==2&&ytFixture.Aulas[1].Ordem==2,"Selective playlist metadata filters duplicates and private videos");
 var localOnly = new CourseManifest("Curso", null, new List<Lesson> { new(1, "Aula", ""), new(2, "Outra", "invalid") });
 Check(CourseManifest.Validate(localOnly, organizeOnly: true).Aulas.Count == 2, "Organization ignores URL validation");
 Invalid(() => CourseManifest.Validate(localOnly), "Network still requires valid URLs");

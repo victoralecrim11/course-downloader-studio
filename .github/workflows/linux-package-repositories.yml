@@ -40,18 +40,6 @@ jobs:
         with:
           ref: ${{ github.event_name == 'pull_request' && github.sha || 'refs/heads/main' }}
           persist-credentials: false
-      - name: Select repository mode
-        id: mode
-        env:
-          ENABLED: ${{ vars.STUDIO_PACKAGE_REPOS_ENABLED }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [[ "$EVENT" != pull_request && "$ENABLED" == true ]]; then
-            echo publish=true >> "$GITHUB_OUTPUT"
-          else
-            echo publish=false >> "$GITHUB_OUTPUT"
-            echo "Validation only; production signing and deployment are disabled."
-          fi
       - name: Install repository tooling
         run: |
           set -euo pipefail
@@ -71,6 +59,24 @@ jobs:
         run: |
           bash scripts/fetch-stable-linux-assets.sh "$GITHUB_REPOSITORY" "$RUNNER_TEMP/studio-release"
           echo "version=$(cat "$RUNNER_TEMP/studio-release/version")" >> "$GITHUB_OUTPUT"
+      - name: Select repository mode
+        id: mode
+        env:
+          ENABLED: ${{ vars.STUDIO_PACKAGE_REPOS_ENABLED }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          approved_commit=$(cat "$RUNNER_TEMP/studio-release/commit")
+          checkout_commit=$(git rev-parse HEAD)
+          if [[ "$EVENT" != pull_request && "$ENABLED" == true && "$approved_commit" == "$checkout_commit" ]]; then
+            echo publish=true >> "$GITHUB_OUTPUT"
+          else
+            echo publish=false >> "$GITHUB_OUTPUT"
+            echo "Validation only; production signing and deployment are disabled."
+            if [[ "$approved_commit" != "$checkout_commit" ]]; then
+              echo "The approved release is older than the checkout; do not publish candidate packaging."
+            fi
+          fi
       - name: Build and validate signed package repositories
         env:
           PUBLISH: ${{ steps.mode.outputs.publish }}
