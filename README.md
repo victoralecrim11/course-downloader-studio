@@ -36,17 +36,17 @@ Para Windows, o Studio é portátil x64 e não exige Python nem instalação sep
 | `CourseDownloaderStudio-multi-file-win-x64` | Executável e dependências em uma pasta; mantenha os arquivos juntos. |
 | `CourseDownloaderCapture-Chrome-Edge` | Extensão para instalação local autorizada. |
 
-No Windows, instale os motores externos FFmpeg e N_m3u8DL-RE conforme [PORTABLE.md](docs/PORTABLE.md). O Studio não inclui mais os binários herdados. Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Quando houver release oficial publicada, utilize [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases) ou o atualizador interno; os artefatos do Actions expiram.
+No Windows, instale os motores externos FFmpeg e N_m3u8DL-RE conforme [PORTABLE.md](docs/PORTABLE.md). O Studio não inclui mais os binários herdados. Para Linux, consulte o [guia CachyOS/Linux](docs/LINUX.md). Para instalações estáveis, utilize [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases) ou o atualizador interno; os artefatos do Actions expiram.
 
 Consulte o [guia de publicação portátil](docs/PORTABLE.md) para requisitos, atualização e limitações de redistribuição.
 
 ## Visualização das tabelas
 
-Nas abas Biblioteca e Downloads e YouTube Studio, em Windows e Linux, use **Expandir tabela** para ocultar as configurações, **Restaurar configurações** para voltar ao modo normal e **Ocultar tabela / Mostrar tabela** para recolher completamente a área de vídeos, liberando espaço para as configurações. Os botões têm espaçamento e cores por finalidade; os contadores usam indicadores coloridos com rótulos. Essas ações não removem itens nem interrompem operações.
+Nas abas Biblioteca e Downloads e YouTube Studio, em Windows e Linux, use **Expandir tabela** para ocultar as configurações, **Restaurar configurações** para voltar ao modo normal e **Ocultar tabela / Mostrar tabela** para recolher completamente a área de vídeos, liberando espaço para as configurações. A tabela tem rolagem própria; **Acompanhar aula ativa** é opcional. As abas e os principais controles têm ajuda ao passar o mouse. Os botões têm espaçamento e cores por finalidade; os contadores usam indicadores coloridos com rótulos. Essas ações não removem itens nem interrompem operações.
 
 ## Como utilizar
 
-1. Na aba **Biblioteca e Downloads**, importe uma lista de links autorizados ou carregue MP4 existentes.
+1. Na aba **Biblioteca e Downloads**, importe uma lista autorizada ou escolha a pasta dos MP4 para detectá-los. O último destino é salvo por usuário e restaurado entre releases e builds portáteis.
 2. Defina o curso, os módulos, a pasta de destino e o formato de saída.
 3. Confirme a autorização e inicie os downloads; para arquivos locais, utilize **Unir vídeos existentes**.
 4. Opcionalmente, use a aba **Extensão** para receber listas e a aba **YouTube Studio** para enviar vídeos cuja publicação você esteja autorizado a realizar.
@@ -58,9 +58,13 @@ Exemplo de lista TXT (URLs ilustrativas):
 002 - Fundamentos | https://example.com/b.m3u8
 ```
 
+## Repositórios de pacotes Linux
+
+O projeto prepara canais assinados Pacman (Arch/CachyOS), APT (Debian/Ubuntu) e DNF (Fedora x86_64). Consulte [Repositórios Linux](docs/LINUX-REPOSITORIES.md) para ativação, instalação e limites de compatibilidade. A publicação depende da configuração da chave e do GitHub Pages.
+
 ## Linux (prévia em migração)
 
-O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; a versão 1.1.0 foi testada no CachyOS com mídia sintética, navegador e host nativo; Google/YouTube e paridade visual foram confirmados pelo mantenedor. A homologação entre releases permanece pendente.
+O projeto Avalonia compartilha o núcleo .NET 10 e mantém a edição WPF para Windows. Consulte o [guia Linux/CachyOS](docs/LINUX.md) para o pacote experimental, dependências e funcionalidades ainda pendentes. A prévia inclui download, compilação, Native Messaging, histórico protegido e painel YouTube portado; a versão 1.1.0 foi testada no CachyOS com mídia sintética, navegador e host nativo; Google/YouTube e paridade visual foram confirmados pelo mantenedor. A release 1.1.3 foi publicada automaticamente e passou nos testes do binário em CachyOS; a homologação completa do atualizador entre releases ainda está pendente.
 
 ## Desenvolvimento local
 

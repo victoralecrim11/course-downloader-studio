@@ -16,7 +16,8 @@ A migração mantém a aplicação WPF e seu pipeline Windows intactos. O novo p
 | Edição em lote e pausa individual | Implementadas |
 | Paridade completa WPF | Ainda em revisão |
 | DEB, Arch, AppImage | Scripts de empacotamento disponíveis; consulte o CI |
-| RPM, Flatpak | Não implementados |
+| RPM e repositórios Pacman/APT/DNF | Scripts e workflow de validação; publicação depende de ativação |
+| Flatpak | Não implementado |
 
 A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em armazenamento protegido. O cofre Secret Service guarda a chave AES-256-GCM; os dados cifrados ficam em ~/.local/share/CourseDownloaderStudio/avalonia-linux (ou XDG_DATA_HOME). Não há fallback para texto puro. A opção de renomear/mover arquivos em lote deve ser marcada explicitamente. Avalonia 11 utiliza X11; no KDE Wayland, precisa de XWayland. Validação automatizada em hardware CachyOS realizada em 10/12/2026: pacote 1.1.0-1, KDE Wayland/XWayland a 1920 × 1080 e escala 100%; pacman -Qk encontrou 248 arquivos, nenhum ausente. O comando `course-downloader-studio --verify-ui` retornou 0, com importação, progresso, tema, detecção de motores, persistência cifrada e estados de upload sintéticos. A confirmação de integração Google/YouTube e paridade visual foi fornecida posteriormente pelo mantenedor.
 
@@ -24,7 +25,7 @@ A prévia salva URLs de downloads concluídos, sessão OAuth e filas somente em 
 
 1. Instale o FFmpeg pelos repositórios da distribuição: `sudo pacman -S --needed ffmpeg libsecret jq xorg-xwayland ttf-dejavu`. Se usa KDE Wayland, confirme que XWayland está disponível.
 2. Obtenha o motor N_m3u8DL-RE para Linux x64 na [página oficial de releases](https://github.com/nilaoda/N_m3u8DL-RE/releases), conferindo a procedência. Extraia o binário e permita a execução (`chmod +x N_m3u8DL-RE`). O programa não instala motores automaticamente. Na aba Biblioteca e Downloads, expanda Configurações do curso e download > Motores e opções avançadas e clique em Verificar motores. Deixe os campos vazios para localizar automaticamente N_m3u8DL-RE, n-m3u8dl-re, n_m3u8dl-re ou N-m3u8DL-RE e ffmpeg no PATH. Se instalado via AUR, confira o nome com `pacman -Ql n-m3u8dl-re-bin | grep /usr/bin/`. Um caminho absoluto explícito tem prioridade e precisa apontar para um arquivo executável.
-3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), prefira o artefato **CourseDownloaderStudio-single-file-linux-x64**. Extraia o ZIP do GitHub: haverá somente o binário Linux, sem DLLs ou bibliotecas ao lado. Na futura release oficial, baixe diretamente CourseDownloaderStudio-linux-x64-single.
+3. Em uma execução bem-sucedida do [workflow Linux](https://github.com/victoralecrim11/video-downloader-studio/actions/workflows/course-studio-linux.yml), prefira o artefato **CourseDownloaderStudio-single-file-linux-x64**. Extraia o ZIP do GitHub: haverá somente o binário Linux, sem DLLs ou bibliotecas ao lado. Para instalação estável, prefira [GitHub Releases](https://github.com/victoralecrim11/video-downloader-studio/releases); o asset avulso chama-se CourseDownloaderStudio-linux-x64-single e o pacote Arch termina em .pkg.tar.zst.
 
 ```bash
 chmod +x CourseDownloaderStudio-linux-x64-single
@@ -88,18 +89,26 @@ Arch requer base-devel/makepkg, dependências instaladas e usuário não root. D
 
 - Validar captura em plataformas externas autorizadas e atualização entre releases oficiais. Em CachyOS, os testes de mídia sintética, Chrome e host nativo passaram na versão 1.1.0; o mantenedor confirmou Google/YouTube e paridade visual.
 - Consolidar o código dos serviços YouTube atualmente portado para as duas interfaces, e revisar a redistribuição de dependências.
-- RPM e Flatpak não estão implementados.
+- Flatpak não está implementado. O RPM e os canais assinados precisam passar pela validação e ativação descritas em [Repositórios Linux](LINUX-REPOSITORIES.md).
 
 Use apenas vídeos autorizados. A autorização para baixar não implica autorização para publicar. Nenhuma proteção ou política da máquina deve ser contornada.
 
 ## Interface da biblioteca
 
-A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. Feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
+A prévia 3 utiliza tabela de aulas com colunas de ordem, nome, módulo, URL opcional, situação, progresso, velocidade e restante. As opções avançadas e de edição ficam recolhidas por padrão; a área de configurações tem altura limitada e rolagem. Expandir tabela oculta essa área. A seleção múltipla por linhas permanece disponível. A tabela tem rolagem própria; Acompanhar aula ativa é opcional. Colar links e títulos oferece Importar TXT e Adicionar à biblioteca, com editor ampliado. Feche o Studio antes de atualizar e confirme que executou o binário da versão instalada.
 
 A versão 1.1.0 introduz a aba Configurações e o atualizador por releases, além de login Google com cliente salvo. Veja [Atualizações e OAuth](UPDATES.md). A revisão 1.1.1 prepara a instalação de atualizações e a nova identidade Video Downloader Studio; os nomes técnicos do pacote Arch/DEB e os diretórios existentes continuam iguais.
+
+A release 1.1.3 foi publicada automaticamente em 11/12/2026 e o binário passou no --verify-package e --verify-ui em CachyOS. Os testes não equivalem à homologação de toda atualização entre releases.
 
 Registro histórico: a PR #3 foi integrada experimentalmente; os workflows Windows 48610219634 e Linux 48610219590 passaram no commit `146b603d28fca9cd7c062cc83741efe72da16c50`. Isso não constitui release oficial. A revisão posterior mantém a documentação atualizada sem reverter os avanços de 1.1.1.
 
 A publicação local requer Python 3 para gerar THIRD-PARTY-NOTICES.zip com o inventário e os textos de licença da build. O ZIP acompanha o TAR.GZ e os pacotes derivados, ao lado de CourseDownloaderStudio.Avalonia. Em instalações Arch/DEB, consulte /opt/course-downloader-studio/THIRD-PARTY-NOTICES.zip. A inclusão do AppImage em releases oficiais continua opcional, pendente da revisão de seu runtime.
 
 Para Native Messaging com o binário avulso, obtenha o script register-native-host-linux.sh do checkout confiável ou do TAR.GZ da mesma versão e informe o caminho absoluto do binário single-file. Não registre um caminho temporário.
+
+### Detecção de vídeos e persistência do destino
+
+Escolha a pasta em Procurar, ou digite o caminho absoluto e pressione Enter ou saia do campo. Com a biblioteca vazia, os MP4 não vazios são carregados automaticamente em ordem numérica. A pasta do curso pode ser identificada sem nome previamente preenchido; para subpastas de módulos, marque Pasta escolhida já é a pasta do curso. Arquivos ocultos de trabalho, compilados e links simbólicos não são importados. Se já houver lista importada, apenas correspondências exatas são marcadas; a lista não é substituída automaticamente. Use Carregar MP4 da pasta para recarregar explicitamente. Não há monitoramento contínuo do sistema de arquivos.
+
+O último destino, modo direto e nome do curso ficam em `~/.local/share/CourseDownloaderStudio/library-destination.json` (ou XDG_DATA_HOME). O caminho permanece mesmo se a pasta estiver temporariamente indisponível. Não depende da versão, do diretório do executável ou do cache de atualizações; não contém URLs nem OAuth. Para redefinir a preferência, feche o Studio e remova somente esse arquivo. A pasta não é criada ou apagada pela descoberta.

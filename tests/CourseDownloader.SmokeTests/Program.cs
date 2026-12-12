@@ -83,6 +83,16 @@ try {
     File.WriteAllBytes(Path.Combine(libraryRoot, "008 - Vazio.mp4"), []);
     Directory.CreateDirectory(Path.Combine(libraryRoot, ".incompletos"));
     File.WriteAllText(Path.Combine(libraryRoot, ".incompletos", "009 - Parcial.mp4"), "partial");
+    var detected=LocalLibrary.Discover(libraryRoot,null,false);
+    Check(detected.Direct&&detected.Videos.Count==7,"Selected folder with local MP4s is auto-recognized without a course name");
+    var prefs=Path.Combine(libraryRoot,"prefs.json");
+    Check(LibraryPreferences.Save(new(libraryRoot,true,"Engenharia de Prompt"),prefs)&&LibraryPreferences.Load(prefs)==new LibraryDestination(libraryRoot,true,"Engenharia de Prompt"),"Destination persists across independent instances");
+    var other=Path.Combine(libraryRoot,"unavailable");
+    Check(LibraryPreferences.Save(new(other,false,null),prefs)&&LibraryPreferences.Load(prefs)?.Path==other,"Unavailable destination is preserved");
+    File.WriteAllText(prefs,"invalid json");
+    Check(LibraryPreferences.Load(prefs)==null,"Invalid preferences are ignored safely");
+    var upper=Path.Combine(libraryRoot,"010 - Upper.MP4");File.WriteAllText(upper,"synthetic");
+    Check(LocalLibrary.Read(libraryRoot,true).Count==8,"Case-insensitive MP4 discovery");File.Delete(upper);
     var videos = LocalLibrary.Read(libraryRoot, true);
     Check(videos.Count == 7 && videos[0].Lesson.Ordem == 1 && videos[6].Lesson.Ordem == 7, "Seven local MP4s listed in original order");
     Check(videos.All(v => v.Lesson.Url == ""), "Local videos have no invented URL");
