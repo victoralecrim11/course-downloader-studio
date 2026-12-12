@@ -156,6 +156,7 @@ public partial class MainWindow : Window
         LibraryLayout.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         LibraryTools.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         LibraryFooter.SizeChanged+=(_,_)=>ResizeLibrarySettings();
+        LibraryViewControls.SizeChanged+=(_,_)=>ResizeLibrarySettings();
         var saved=verifyImport?null:LibraryPreferences.Load();
         Destination.Text=saved?.Path??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyVideos),"Cursos");
         DirectDestination.IsChecked=saved?.Direct??false;
@@ -746,12 +747,20 @@ public partial class MainWindow : Window
     }
     private void ResizeLibrarySettings()
     {
-        if(LibrarySettingsScroll==null||LibraryLayout==null||LibraryTools==null||LibraryFooter==null||LessonGrid==null)return;
+        if(LibrarySettingsScroll==null||LibraryToolsScroll==null||LibraryFooterScroll==null||LibraryLayout==null||LibraryViewRow==null||LessonGrid==null)return;
         var height=LibraryLayout.ActualHeight;
         if(height<=0)return;
+        // Bound every auto-sized region so wrapped action rows cannot starve the table.
+        var viewHeight=LibraryViewRow.ActualHeight;
+        var budget=Math.Max(0,height-viewHeight-80);
+        var tools=Math.Max(40,Math.Min(180,budget*0.38));
+        var footer=Math.Max(46,Math.Min(150,budget*0.31));
+        LibraryToolsScroll.MaxHeight=tools;
+        LibraryFooterScroll.MaxHeight=footer;
+        var remaining=Math.Max(40,height-viewHeight-tools-footer-80);
         var limit=LessonGrid.Visibility==Visibility.Collapsed
-            ?Math.Max(48,height-LibraryLayout.RowDefinitions[2].ActualHeight-LibraryLayout.RowDefinitions[4].ActualHeight)
-            :Math.Max(64,Math.Min(height*0.38,height-LibraryTools.ActualHeight-LibraryFooter.ActualHeight-92));
+            ?Math.Max(48,height-viewHeight-LibraryToolsScroll.ActualHeight-LibraryFooterScroll.ActualHeight)
+            :Math.Min(Math.Max(48,height*0.38),remaining);
         if(Math.Abs(LibrarySettingsScroll.MaxHeight-limit)>0.5||double.IsPositiveInfinity(LibrarySettingsScroll.MaxHeight))LibrarySettingsScroll.MaxHeight=limit;
     }
     private void HideTableClick(object sender,RoutedEventArgs e)

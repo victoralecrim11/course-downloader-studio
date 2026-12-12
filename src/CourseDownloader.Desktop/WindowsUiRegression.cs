@@ -79,7 +79,7 @@ internal static class WindowsUiRegression
                 var tab=(TabItem)tabs.Items[0];
                 Require(Color(Part<Border>(tab,"TabChrome").Background)=="#ff1d4ed8","Selected tab is not blue.");
                 var table=(DataGrid)window.FindName("LessonGrid");
-                Require(table.ActualHeight>=64&&((RowDefinition)window.FindName("LibraryTableRow")).ActualHeight>=64,"Library table collapsed or clipped.");
+                Require(table.ActualHeight>=64&&((RowDefinition)window.FindName("LibraryTableRow")).ActualHeight>=64,$"Library table collapsed or clipped: {width}x{height}, row={((RowDefinition)window.FindName("LibraryTableRow")).ActualHeight}, window={window.ActualHeight}.");
                 Save(window,$"{width:0}x{height:0}-{(dark?"dark":"light")}-library");
                 // Exercise actual editable and selected-value templates, not just Control.Background.
                 var text=concurrency.Text;
@@ -103,7 +103,7 @@ internal static class WindowsUiRegression
                 tabs.SelectedIndex=2;Layout(window);
                 foreach(var name in new[]{"LoginBrowser","SavedAccounts","Privacy","PlaylistMode","Audience"})Combo((ComboBox)youtube.FindName(name),dark);
                 var queue=(DataGrid)youtube.FindName("Queue");
-                Require(queue.ActualHeight>=64&&((RowDefinition)youtube.FindName("QueueTableRow")).ActualHeight>=64,"YouTube queue collapsed or clipped.");
+                Require(queue.ActualHeight>=64&&((RowDefinition)youtube.FindName("QueueTableRow")).ActualHeight>=64,$"YouTube queue collapsed or clipped: {width}x{height}, row={((RowDefinition)youtube.FindName("QueueTableRow")).ActualHeight}.");
                 var id=(TextBox)youtube.FindName("ExistingVideoId");
                 Require(Part<Border>(id,"InputChrome").ActualHeight>=32,"Video ID field collapsed.");
                 var options=(ScrollViewer)youtube.FindName("OptionsScroll");
