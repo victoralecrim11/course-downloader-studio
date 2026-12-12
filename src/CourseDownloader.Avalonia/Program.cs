@@ -58,9 +58,10 @@ public sealed class StudioApp : Application
         };
         theme.Palettes[ThemeVariant.Light]=new ColorPaletteResources
         {
-            Accent=Color.Parse("#2563EB"),RegionColor=Color.Parse("#F8FAFC"),
-            AltHigh=Colors.White,BaseHigh=Color.Parse("#172033"),
-            ChromeLow=Color.Parse("#EEF2F7"),ChromeMediumLow=Color.Parse("#E2E8F0"),
+            Accent=Color.Parse("#2563EB"),RegionColor=Color.Parse("#E9EDF2"),
+            AltHigh=Color.Parse("#F3F5F7"),BaseHigh=Color.Parse("#182536"),
+            BaseMediumHigh=Color.Parse("#334155"),BaseMedium=Color.Parse("#475569"),
+            ChromeLow=Color.Parse("#E3E8EE"),ChromeMediumLow=Color.Parse("#DCE3EB"),
             ChromeMedium=Color.Parse("#D6DFEA"),ChromeHigh=Color.Parse("#94A3B8"),
             ListLow=Color.Parse("#E2E8F0"),ListMedium=Color.Parse("#CBD5E1")
         };
@@ -78,17 +79,17 @@ public sealed class StudioApp : Application
         };
         Resources.ThemeDictionaries[ThemeVariant.Light]=new ResourceDictionary
         {
-            ["StudioBackground"]=new SolidColorBrush(Color.Parse("#F8FAFC")),
-            ["StudioSurface"]=new SolidColorBrush(Colors.White),
-            ["StudioForeground"]=new SolidColorBrush(Color.Parse("#172033")),
-            ["StudioBorder"]=new SolidColorBrush(Color.Parse("#CBD5E1")),
-            ["StudioTabHover"]=new SolidColorBrush(Color.Parse("#E2E8F0")),
+            ["StudioBackground"]=new SolidColorBrush(Color.Parse("#E9EDF2")),
+            ["StudioSurface"]=new SolidColorBrush(Color.Parse("#F2F4F7")),
+            ["StudioForeground"]=new SolidColorBrush(Color.Parse("#182536")),
+            ["StudioBorder"]=new SolidColorBrush(Color.Parse("#AAB6C5")),
+            ["StudioTabHover"]=new SolidColorBrush(Color.Parse("#DCE3EB")),
             ["StudioTabSelected"]=new SolidColorBrush(Color.Parse("#1D4ED8")),
             ["StudioTabSelectedHover"]=new SolidColorBrush(Color.Parse("#1E40AF")),
             ["TabItemHeaderSelectedPipeFill"]=Brushes.Transparent
         };
         Styles.Add(new Style(s=>s.OfType<Window>()){Setters={new Setter(Window.BackgroundProperty,new DynamicResourceExtension("StudioBackground")),new Setter(Window.ForegroundProperty,new DynamicResourceExtension("StudioForeground"))}});
-        Styles.Add(new Style(s=>s.OfType<DataGrid>()){Setters={new Setter(DataGrid.BackgroundProperty,new DynamicResourceExtension("StudioSurface")),new Setter(DataGrid.BorderBrushProperty,new DynamicResourceExtension("StudioBorder")),new Setter(DataGrid.BorderThicknessProperty,new Thickness(1))}});
+        Styles.Add(new Style(s=>s.OfType<DataGrid>()){Setters={new Setter(DataGrid.BackgroundProperty,new DynamicResourceExtension("StudioSurface")),new Setter(DataGrid.ForegroundProperty,new DynamicResourceExtension("StudioForeground")),new Setter(DataGrid.BorderBrushProperty,new DynamicResourceExtension("StudioBorder")),new Setter(DataGrid.BorderThicknessProperty,new Thickness(1))}});
         Styles.Add(new StyleInclude(new Uri("avares://CourseDownloaderStudio.Avalonia/"))
         {Source=new Uri("avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml")});
         Styles.Add(new Style(s=>s.OfType<Expander>()) {Setters={new Setter(Expander.HorizontalAlignmentProperty,HorizontalAlignment.Stretch),new Setter(Expander.HorizontalContentAlignmentProperty,HorizontalAlignment.Stretch)}});
@@ -96,8 +97,8 @@ public sealed class StudioApp : Application
             new Setter(Button.MinHeightProperty,38d),new Setter(Button.PaddingProperty,new Thickness(14,8)),
             new Setter(Button.MarginProperty,new Thickness(0,0,10,8)),new Setter(Button.CornerRadiusProperty,new CornerRadius(7)),
             new Setter(Button.VerticalContentAlignmentProperty,VerticalAlignment.Center),new Setter(Button.HorizontalContentAlignmentProperty,HorizontalAlignment.Center)}});
-        Styles.Add(new Style(s=>s.OfType<ComboBox>()) {Setters={new Setter(ComboBox.MinHeightProperty,38d),new Setter(ComboBox.CornerRadiusProperty,new CornerRadius(6)),new Setter(ComboBox.VerticalContentAlignmentProperty,VerticalAlignment.Center)}});
-        Styles.Add(new Style(s=>s.OfType<TextBox>()) {Setters={new Setter(TextBox.MinHeightProperty,38d),new Setter(TextBox.CornerRadiusProperty,new CornerRadius(6))}});
+        Styles.Add(new Style(s=>s.OfType<ComboBox>()) {Setters={new Setter(ComboBox.MinHeightProperty,38d),new Setter(ComboBox.CornerRadiusProperty,new CornerRadius(6)),new Setter(ComboBox.ForegroundProperty,new DynamicResourceExtension("StudioForeground")),new Setter(ComboBox.VerticalContentAlignmentProperty,VerticalAlignment.Center)}});
+        Styles.Add(new Style(s=>s.OfType<TextBox>()) {Setters={new Setter(TextBox.MinHeightProperty,38d),new Setter(TextBox.CornerRadiusProperty,new CornerRadius(6)),new Setter(TextBox.ForegroundProperty,new DynamicResourceExtension("StudioForeground"))}});
         Styles.Add(new Style(s=>s.OfType<CheckBox>()) {Setters={
             new Setter(CheckBox.MinHeightProperty,32d),new Setter(CheckBox.PaddingProperty,new Thickness(10,0,0,0)),
             new Setter(CheckBox.MarginProperty,new Thickness(0,2,16,4)),new Setter(CheckBox.CornerRadiusProperty,new CornerRadius(4)),
